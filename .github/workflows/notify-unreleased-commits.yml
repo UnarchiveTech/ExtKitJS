@@ -1,0 +1,49 @@
+name: Notify Unreleased Commits
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 20 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Collect unreleased commits
+        id: commits
+        run: |
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            COMMITS=$(git log --oneline -n 50)
+            RANGE="HEAD (no tags yet)"
+          else
+            COMMITS=$(git log "${LAST_TAG}..HEAD" --oneline)
+            RANGE="${LAST_TAG}..HEAD"
+          fi
+          echo "### Unreleased Commits ($RANGE)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$COMMITS" ]; then
+            echo "No unreleased commits." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "$COMMITS" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf '%s\n' "$COMMITS" > summary.txt
+
+      - name: Send Discord notification (optional)
+        if: ${{ secrets.DISCORD_WEBHOOK_UNRELEASED_COMMITS != '' }}
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_UNRELEASED_COMMITS }}
+        run: |
+          if [ -s summary.txt ]; then
+            PAYLOAD=$(jq -n --arg content "Unreleased commits are ready for release in bext." '{"content": $content}')
+            curl -fsSL -X POST -F "payload_json=${PAYLOAD}" -F "file1=@summary.txt" "$DISCORD_WEBHOOK"
+          fi

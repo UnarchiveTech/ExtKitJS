@@ -1,0 +1,428 @@
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
+export type PublishTarget = "chrome" | "firefox" | "edge";
+
+export interface PublishOptions {
+  target: PublishTarget;
+  archivePath: string;
+  dryRun?: boolean;
+  channel?: "listed" | "unlisted" | "beta";
+  poll?: boolean;
+  pollTimeoutMs?: number;
+  /** Chrome Web Store credentials */
+  chrome?: {
+    extensionId: string;
+    clientId: string;
+    clientSecret: string;
+    refreshToken: string;
+  };
+  /** Firefox AMO credentials */
+  firefox?: {
+    addonId: string;
+    jwtIssuer: string;
+    jwtSecret: string;
+  };
+  /** Edge Add-ons credentials */
+  edge?: {
+    productId: string;
+    clientId: string;
+    apiKey: string;
+  };
+}
+
+export interface PublishResult {
+  target: PublishTarget;
+  archivePath: string;
+  dryRun: boolean;
+  status: "validated" | "uploaded" | "queued" | "in_review" | "published" | "failed";
+  message: string;
+}
+
+/**
+ * Validates credentials & archive and prepares/uploads to Chrome Web Store,
+ * Firefox AMO, or Microsoft Edge Add-ons.
+ */
+async function signAmoJwt(issuer: string, secret: string): Promise<string> {
+  const b64url = (data: Uint8Array | string) => {
+    const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+    return Buffer.from(bytes).toString("base64url");
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payload = b64url(
+    JSON.stringify({
+      iss: issuer,
+      jti: crypto.randomUUID(),
+      iat: now,
+      exp: now + 300,
+    }),
+  );
+  const signingInput = `${header}.${payload}`;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(signingInput));
+  return `${signingInput}.${b64url(new Uint8Array(sig))}`;
+}
+
+export function getLastPublishedManifestPath(
+  rootDir: string,
+  target?: string,
+  channel?: string,
+): string {
+  if (!target) return join(rootDir, ".bunext", "last-published-manifest.json");
+  const safeTarget = target.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const safeChannel = channel ? `-${channel.replace(/[^a-zA-Z0-9_-]/g, "_")}` : "";
+  return join(rootDir, ".bunext", `last-published-manifest-${safeTarget}${safeChannel}.json`);
+}
+
+export async function saveLastPublishedManifest(
+  rootDir: string,
+  manifestSource: string | Uint8Array,
+  target?: string,
+  channel?: string,
+): Promise<void> {
+  const bytes =
+    typeof manifestSource === "string"
+      ? existsSync(manifestSource)
+        ? await Bun.file(manifestSource).bytes()
+        : null
+      : manifestSource;
+  if (!bytes) return;
+  const dest = getLastPublishedManifestPath(rootDir, target, channel);
+  await mkdir(join(rootDir, ".bunext"), { recursive: true });
+  await Bun.write(dest, bytes);
+}
+
+/**
+ * Fetches the currently published manifest permissions from the store API (Firefox AMO v5)
+ * and writes a temporary manifest JSON for `auditExtension({ prevManifestPath })`.
+ */
+export async function fetchStoreManifest(options: {
+  rootDir: string;
+  target: "chrome" | "firefox";
+  firefox?: PublishOptions["firefox"];
+}): Promise<string> {
+  if (options.target === "chrome") {
+    throw new Error(
+      "Chrome Web Store API v1.1 does not return published manifest.json; pass --prev <manifest.json> or use .bunext/last-published-manifest.json.",
+    );
+  }
+  const f = options.firefox;
+  if (!f?.addonId || !f.jwtIssuer || !f.jwtSecret) {
+    throw new Error("Missing Firefox AMO credentials (AMO_ADDON_ID, AMO_JWT_ISSUER, AMO_JWT_SECRET) for --against-store firefox.");
+  }
+  const jwt = await signAmoJwt(f.jwtIssuer, f.jwtSecret);
+  const res = await fetch(
+    `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(f.addonId)}/`,
+    { headers: { Authorization: `JWT ${jwt}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to fetch AMO addon metadata (${res.status}).`);
+  }
+  const data = (await res.json()) as {
+    current_version?: { file?: { permissions?: string[]; host_permissions?: string[] } };
+  };
+  const perms = data.current_version?.file?.permissions ?? [];
+  const hosts = data.current_version?.file?.host_permissions ?? [];
+  const outPath = join(options.rootDir, ".bunext", "store-manifest.json");
+  await mkdir(join(options.rootDir, ".bunext"), { recursive: true });
+  await Bun.write(outPath, JSON.stringify({ permissions: perms, host_permissions: hosts }, null, 2));
+  return outPath;
+}
+
+export async function publishExtension(options: PublishOptions): Promise<PublishResult> {
+  if (!existsSync(options.archivePath)) {
+    throw new Error(`Archive not found: ${options.archivePath}`);
+  }
+
+  if (options.target === "chrome") {
+    const c = options.chrome;
+    if (!c?.extensionId || !c.clientId || !c.clientSecret || !c.refreshToken) {
+      throw new Error(
+        "Missing Chrome Web Store credentials (extensionId, clientId, clientSecret, refreshToken).",
+      );
+    }
+    if (options.dryRun) {
+      return {
+        target: "chrome",
+        archivePath: options.archivePath,
+        dryRun: true,
+        status: "validated",
+        message: `Dry-run validated Chrome Web Store package for ${c.extensionId}.`,
+      };
+    }
+
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: c.clientId,
+        client_secret: c.clientSecret,
+        refresh_token: c.refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    if (!tokenRes.ok) {
+      throw new Error(`Chrome OAuth token exchange failed (${tokenRes.status})`);
+    }
+    const { access_token } = (await tokenRes.json()) as { access_token: string };
+    const bytes = await Bun.file(options.archivePath).bytes();
+
+    const uploadRes = await fetch(
+      `https://www.googleapis.com/upload/chromewebstore/v1.1/items/${c.extensionId}`,
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${access_token}`,
+          "x-goog-api-version": "2",
+        },
+        body: bytes,
+      },
+    );
+    if (!uploadRes.ok) {
+      throw new Error(`Chrome Web Store upload failed (${uploadRes.status})`);
+    }
+    const uploadBody = (await uploadRes.json().catch(() => ({}))) as {
+      uploadState?: string;
+      itemError?: Array<{ error_detail?: string; error_code?: string }>;
+    };
+    if (uploadBody.uploadState === "FAILURE") {
+      const detail = uploadBody.itemError?.map((e) => e.error_detail ?? e.error_code).join("; ") || "unknown error";
+      throw new Error(`Chrome Web Store upload failed: ${detail}`);
+    }
+    const publishTarget = options.channel === "unlisted" ? "trustedTesters" : "default";
+    const pubRes = await fetch(
+      `https://www.googleapis.com/chromewebstore/v1.1/items/${c.extensionId}/publish?publishTarget=${publishTarget}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${access_token}`,
+          "x-goog-api-version": "2",
+        },
+      },
+    );
+    if (!pubRes.ok) {
+      throw new Error(`Chrome Web Store publish failed (${pubRes.status})`);
+    }
+    const pubBody = (await pubRes.json().catch(() => ({}))) as {
+      status?: string[];
+      statusDetail?: string[];
+    };
+    const statuses = Array.isArray(pubBody.status) ? pubBody.status : [];
+    const detail = Array.isArray(pubBody.statusDetail) ? pubBody.statusDetail.join("; ") : "";
+    let chromeStatus: PublishResult["status"] = "published";
+    if (statuses.some((s) => s === "PENDING_REVIEW" || s === "ITEM_PENDING_REVIEW")) {
+      chromeStatus = "in_review";
+    } else if (
+      statuses.length > 0 &&
+      !statuses.some((s) => s === "OK" || s === "PUBLISHED" || s === "PUBLISHED_WITH_FRICTION")
+    ) {
+      chromeStatus = "failed";
+    }
+    return {
+      target: "chrome",
+      archivePath: options.archivePath,
+      dryRun: false,
+      status: chromeStatus,
+      message:
+        chromeStatus === "failed"
+          ? `Chrome Web Store publish failed (${statuses.join(", ")})${detail ? `: ${detail}` : ""}`
+          : `${chromeStatus === "in_review" ? "Submitted for review" : "Published"} ${options.archivePath} to Chrome Web Store (${c.extensionId}, target=${publishTarget}).`,
+    };
+  }
+
+  if (options.target === "firefox") {
+    const f = options.firefox;
+    if (!f?.addonId || !f.jwtIssuer || !f.jwtSecret) {
+      throw new Error("Missing Firefox AMO credentials (addonId, jwtIssuer, jwtSecret).");
+    }
+    if (options.dryRun) {
+      return {
+        target: "firefox",
+        archivePath: options.archivePath,
+        dryRun: true,
+        status: "validated",
+        message: `Dry-run validated Firefox AMO package for ${f.addonId}.`,
+      };
+    }
+    const jwt = await signAmoJwt(f.jwtIssuer, f.jwtSecret);
+    const form = new FormData();
+    form.append("upload", Bun.file(options.archivePath));
+    form.append("channel", options.channel ?? "listed");
+    const amoRes = await fetch("https://addons.mozilla.org/api/v5/addons/upload/", {
+      method: "POST",
+      headers: { Authorization: `JWT ${jwt}` },
+      body: form,
+    });
+    if (!amoRes.ok) {
+      throw new Error(`Firefox AMO upload failed (${amoRes.status})`);
+    }
+    const amoData = (await amoRes.json().catch(() => ({}))) as {
+      uuid?: string;
+      valid?: boolean;
+      processed?: boolean;
+    };
+    if (options.poll && amoData.uuid) {
+      const deadline = Date.now() + (options.pollTimeoutMs ?? 60_000);
+      while (Date.now() < deadline) {
+        const pollRes = await fetch(`https://addons.mozilla.org/api/v5/addons/upload/${amoData.uuid}/`, {
+          headers: { Authorization: `JWT ${await signAmoJwt(f.jwtIssuer, f.jwtSecret)}` },
+        });
+        if (pollRes.ok) {
+          const pollJson = (await pollRes.json()) as { processed?: boolean; valid?: boolean };
+          if (pollJson.processed) {
+            if (!pollJson.valid) {
+              return {
+                target: "firefox",
+                archivePath: options.archivePath,
+                dryRun: false,
+                status: "failed",
+                message: `AMO rejected upload ${amoData.uuid} during validation.`,
+              };
+            }
+            const verRes = await fetch(
+              `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(f.addonId)}/versions/`,
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `JWT ${await signAmoJwt(f.jwtIssuer, f.jwtSecret)}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ upload: amoData.uuid }),
+              },
+            );
+            if (!verRes.ok) {
+              throw new Error(`Firefox AMO version creation failed (${verRes.status})`);
+            }
+            return {
+              target: "firefox",
+              archivePath: options.archivePath,
+              dryRun: false,
+              status: "in_review",
+              message: `Submitted AMO version for ${f.addonId} from upload ${amoData.uuid} (in_review).`,
+            };
+          }
+        }
+        await Bun.sleep(2000);
+      }
+      return {
+        target: "firefox",
+        archivePath: options.archivePath,
+        dryRun: false,
+        status: "queued",
+        message: `Uploaded ${options.archivePath} to Firefox AMO (${amoData.uuid}; still queued).`,
+      };
+    }
+    return {
+      target: "firefox",
+      archivePath: options.archivePath,
+      dryRun: false,
+      status: "uploaded",
+      message: `Uploaded ${options.archivePath} to Firefox AMO (${f.addonId}).`,
+    };
+  }
+
+  const e = options.edge;
+  if (!e?.productId || !e.clientId || !e.apiKey) {
+    throw new Error("Missing Edge Add-ons credentials (productId, clientId, apiKey).");
+  }
+  if (options.dryRun) {
+    return {
+      target: "edge",
+      archivePath: options.archivePath,
+      dryRun: true,
+      status: "validated",
+      message: `Dry-run validated Edge Add-ons package for ${e.productId}.`,
+    };
+  }
+  const bytes = await Bun.file(options.archivePath).bytes();
+  const res = await fetch(
+    `https://api.addons.microsoftedge.microsoft.com/v1.1/products/${e.productId}/submissions/draft/package`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `ApiKey ${e.apiKey}`,
+        "X-ClientID": e.clientId,
+        "Content-Type": "application/zip",
+      },
+      body: bytes,
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Edge Add-ons upload failed (${res.status})`);
+  }
+  const operationId = res.headers.get("Location");
+  if (options.poll && operationId) {
+    const deadline = Date.now() + (options.pollTimeoutMs ?? 60_000);
+    while (Date.now() < deadline) {
+      const pollRes = await fetch(
+        `https://api.addons.microsoftedge.microsoft.com/v1.1/products/${e.productId}/submissions/draft/package/operations/${operationId}`,
+        { headers: { Authorization: `ApiKey ${e.apiKey}`, "X-ClientID": e.clientId } },
+      );
+      if (pollRes.ok) {
+        const pollJson = (await pollRes.json()) as { status?: string };
+        if (pollJson.status === "Succeeded") {
+          const submitRes = await fetch(
+            `https://api.addons.microsoftedge.microsoft.com/v1.1/products/${e.productId}/submissions`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `ApiKey ${e.apiKey}`,
+                "X-ClientID": e.clientId,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ notes: "Submitted via bunext" }),
+            },
+          );
+          if (!submitRes.ok) {
+            return {
+              target: "edge",
+              archivePath: options.archivePath,
+              dryRun: false,
+              status: "failed",
+              message: `Edge Add-ons draft validated (${operationId}) but submission failed (${submitRes.status}).`,
+            };
+          }
+          return {
+            target: "edge",
+            archivePath: options.archivePath,
+            dryRun: false,
+            status: "in_review",
+            message: `Edge Add-ons package validated and submitted (${operationId}).`,
+          };
+        }
+        if (pollJson.status === "Failed") {
+          return {
+            target: "edge",
+            archivePath: options.archivePath,
+            dryRun: false,
+            status: "failed",
+            message: `Edge Add-ons validation failed (${operationId}).`,
+          };
+        }
+      }
+      await Bun.sleep(2000);
+    }
+    return {
+      target: "edge",
+      archivePath: options.archivePath,
+      dryRun: false,
+      status: "queued",
+      message: `Uploaded to Edge Add-ons (${operationId}; still queued).`,
+    };
+  }
+  return {
+    target: "edge",
+    archivePath: options.archivePath,
+    dryRun: false,
+    status: "uploaded",
+    message: `Uploaded ${options.archivePath} to Edge Add-ons (${e.productId}).`,
+  };
+}

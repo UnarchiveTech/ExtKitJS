@@ -1,0 +1,36 @@
+name: Sync to GitHub
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - "*"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.GH_SYNC_TOKEN != '' && vars.GITHUB_REPO != '' }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync to GitHub (non-force)
+        env:
+          GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+          GITHUB_REPO: ${{ vars.GITHUB_REPO }}
+        run: |
+          REMOTE_URL="https://x-access-token:${GH_SYNC_TOKEN}@${GITHUB_REPO}"
+          git remote add github "$REMOTE_URL"
+          git fetch github
+          REF="${GITHUB_REF}"
+          LOCAL_SHA=$(git rev-parse HEAD)
+          REMOTE_SHA=$(git ls-remote github "$REF" | awk '{print $1}')
+          if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+            echo "GitHub already up to date at $LOCAL_SHA"
+            exit 0
+          fi
+          git push github "HEAD:${REF}" --tags

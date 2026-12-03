@@ -1,0 +1,185 @@
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { loadPlasmoEnvMap } from "./plasmo";
+
+export interface StaticAssetsResult {
+  copiedFiles: string[];
+  defaultLocale?: string;
+}
+
+function toChromeMessages(obj: Record<string, unknown>): Record<string, { message: string; description?: string }> {
+  const out: Record<string, { message: string; description?: string }> = {};
+  for (const [key, val] of Object.entries(obj)) {
+    if (typeof val === "string") {
+      out[key] = { message: val };
+    } else if (val && typeof val === "object" && "message" in val) {
+      out[key] = val as { message: string; description?: string };
+    }
+  }
+  return out;
+}
+
+/**
+ * Copies `public/` and `_locales/` (or compiles `locales/*.json` -> `_locales/<lang>/messages.json`) into `outDir`.
+ */
+/**
+ * Scans source files under `srcDir` for `i18n.t("key")` and `getMessage("key")` calls.
+ */
+export async function collectUsedI18nKeys(srcDir: string): Promise<Set<string>> {
+  const used = new Set<string>();
+  if (!existsSync(srcDir)) return used;
+  const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,vue,svelte}");
+  const keyRe = /\b(?:i18n\.t|getMessage)\(\s*["']([^"']+)["']/g;
+  for await (const rel of glob.scan({ cwd: srcDir, onlyFiles: true })) {
+    const norm = rel.replaceAll("\\", "/");
+    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".bunext/")) continue;
+    const text = await Bun.file(join(srcDir, rel)).text();
+    keyRe.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = keyRe.exec(text)) !== null) {
+      used.add(m[1]!);
+    }
+  }
+  return used;
+}
+
+/**
+ * Strips unused locale keys from a Chrome `_locales` messages object,
+ * always preserving manifest `__MSG_*` keys like `appName` / `extName`.
+ */
+export function pruneUnusedLocaleKeys<T extends Record<string, unknown>>(
+  messages: T,
+  usedKeys: Set<string>,
+): T {
+  if (usedKeys.size === 0) return messages;
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(messages)) {
+    if (usedKeys.has(key) || key === "appName" || key === "extName" || key === "appDescription") {
+      out[key] = val;
+    }
+  }
+  return out as T;
+}
+
+export async function copyStaticAssets(
+  srcDir: string,
+  outDir: string,
+  rootDir = srcDir,
+  customLocalesDir?: string,
+  copyIgnore: string[] = [],
+  pruneUnusedLocales = false,
+): Promise<StaticAssetsResult> {
+  const copiedFiles: string[] = [];
+  let defaultLocale: string | undefined;
+  const ignoreGlobs = copyIgnore.map((p) => new Bun.Glob(p));
+  const usedI18nKeys = pruneUnusedLocales ? await collectUsedI18nKeys(srcDir) : undefined;
+
+  const publicCandidates = rootDir === srcDir ? [join(srcDir, "public")] : [join(rootDir, "public"), join(srcDir, "public")];
+  for (const publicDir of publicCandidates) {
+    if (!existsSync(publicDir)) continue;
+    const glob = new Bun.Glob("**/*");
+    for await (const rel of glob.scan({ cwd: publicDir, onlyFiles: true })) {
+      const normRel = rel.replaceAll("\\", "/");
+      const segs = normRel.split("/");
+      if (segs.some((s) => s.startsWith("_") && s !== "_locales")) continue;
+      if (ignoreGlobs.some((g) => g.match(normRel))) continue;
+      const dest = join(outDir, rel);
+      await mkdir(dirname(dest), { recursive: true });
+      await Bun.write(dest, Bun.file(join(publicDir, rel)));
+      copiedFiles.push(dest);
+    }
+  }
+
+  const envMap = loadPlasmoEnvMap(rootDir);
+  const interpolateString = (text: string) =>
+    text.replace(/\$([A-Z0-9_]+)/g, (full, name: string) => envMap[name] ?? full);
+  const interpolateJsonValues = (val: unknown): unknown => {
+    if (typeof val === "string") return interpolateString(val);
+    if (Array.isArray(val)) return val.map(interpolateJsonValues);
+    if (val && typeof val === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(val)) out[k] = interpolateJsonValues(v);
+      return out;
+    }
+    return val;
+  };
+  const interpolateLocale = (text: string) => {
+    try {
+      return JSON.stringify(interpolateJsonValues(JSON.parse(text)), null, 2) + "\n";
+    } catch {
+      return text.replace(/\$([A-Z0-9_]+)/g, (full, name: string) =>
+        envMap[name] !== undefined ? JSON.stringify(envMap[name]).slice(1, -1) : full,
+      );
+    }
+  };
+
+  for (const localesDir of [join(srcDir, "_locales"), join(rootDir, "assets", "_locales")]) {
+    if (!existsSync(localesDir)) continue;
+    const glob = new Bun.Glob("**/*");
+    for await (const rel of glob.scan({ cwd: localesDir, onlyFiles: true })) {
+      const dest = join(outDir, "_locales", rel);
+      await mkdir(dirname(dest), { recursive: true });
+      if (rel.endsWith("messages.json")) {
+        const rawText = await Bun.file(join(localesDir, rel)).text();
+        await Bun.write(dest, interpolateLocale(rawText));
+      } else {
+        await Bun.write(dest, Bun.file(join(localesDir, rel)));
+      }
+      copiedFiles.push(dest);
+    }
+  }
+
+  // Also support Chrome-style `locales/<lang>/messages.json` (Plasmo) and simplified `locales/<lang>.json`
+  const simpleLocaleDirs = [
+    ...(customLocalesDir && existsSync(customLocalesDir) ? [customLocalesDir] : []),
+    join(srcDir, "locales"),
+    ...(rootDir !== srcDir ? [join(rootDir, "locales")] : []),
+  ];
+  for (const simpleLocalesDir of simpleLocaleDirs) {
+    if (!existsSync(simpleLocalesDir)) continue;
+    const nestedGlob = new Bun.Glob("*/messages.json");
+    for await (const rel of nestedGlob.scan({ cwd: simpleLocalesDir, onlyFiles: true })) {
+      const lang = rel.split(/[\\/]/)[0]!;
+      const dest = join(outDir, "_locales", lang, "messages.json");
+      if (!existsSync(dest)) {
+        const rawText = await Bun.file(join(simpleLocalesDir, rel)).text();
+        await mkdir(dirname(dest), { recursive: true });
+        await Bun.write(dest, interpolateLocale(rawText));
+        copiedFiles.push(dest);
+      }
+      if (!defaultLocale || lang === "en") defaultLocale = lang;
+    }
+    const glob = new Bun.Glob("*.json");
+    for await (const rel of glob.scan({ cwd: simpleLocalesDir, onlyFiles: true })) {
+      const lang = basename(rel, ".json");
+      const dest = join(outDir, "_locales", lang, "messages.json");
+      if (!existsSync(dest)) {
+        const raw = (await Bun.file(join(simpleLocalesDir, rel)).json()) as Record<string, unknown>;
+        const filteredRaw = usedI18nKeys ? pruneUnusedLocaleKeys(raw, usedI18nKeys) : raw;
+        const converted = toChromeMessages(filteredRaw);
+        if (Object.keys(converted).length > 0) {
+          await mkdir(dirname(dest), { recursive: true });
+          await Bun.write(dest, interpolateLocale(JSON.stringify(converted, null, 2) + "\n"));
+          copiedFiles.push(dest);
+        }
+      }
+      if (!defaultLocale || lang === "en") {
+        defaultLocale = lang;
+      }
+    }
+  }
+
+  // Auto-detect default_locale if `_locales/en/messages.json` exists
+  if (existsSync(join(outDir, "_locales", "en", "messages.json"))) {
+    defaultLocale = "en";
+  } else if (existsSync(join(outDir, "_locales"))) {
+    const glob = new Bun.Glob("*/messages.json");
+    for await (const rel of glob.scan({ cwd: join(outDir, "_locales"), onlyFiles: true })) {
+      defaultLocale = rel.split(/[\\/]/)[0];
+      break;
+    }
+  }
+
+  return { copiedFiles, defaultLocale };
+}

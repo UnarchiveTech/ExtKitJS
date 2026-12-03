@@ -1,0 +1,58 @@
+name: VHS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tapes/*.tape"
+      - ".github/workflows/vhs.yml"
+  pull_request:
+    paths:
+      - "tapes/*.tape"
+      - ".github/workflows/vhs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vhs-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  vhs:
+    name: Record Terminal Tapes
+    runs-on: ubuntu-latest
+    if: ${{ github.actor != 'github-actions[bot]' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Check for tape files
+        id: tapes
+        run: |
+          shopt -s nullglob
+          files=(tapes/*.tape)
+          echo "has_tapes=$([ ${#files[@]} -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Bun
+        if: steps.tapes.outputs.has_tapes == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.6"
+
+      - name: Render VHS tapes
+        if: steps.tapes.outputs.has_tapes == 'true'
+        uses: charmbracelet/vhs-action@v2
+        with:
+          path: "tapes/"
+
+      - name: Commit updated recordings
+        if: steps.tapes.outputs.has_tapes == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tapes/
+          git diff --cached --quiet || (git commit -m "chore(vhs): update terminal recordings" && git push)

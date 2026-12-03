@@ -1,0 +1,44 @@
+{
+  "name": "bunext",
+  "version": "1.0.0",
+  "description": "Bun-native Web Extension framework",
+  "license": "MIT",
+  "files": [
+    "src",
+    "README.md",
+    "MIGRATION.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./frameworks": "./src/frameworks.ts",
+    "./react": "./src/react.ts",
+    "./storage": "./src/storage.ts",
+    "./test": "./src/testing.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "bin": {
+    "bunext": "./src/cli.ts"
+  },
+  "scripts": {
+    "dev": "bun run src/cli.ts",
+    "build:cli": "bun build src/cli.ts src/client.ts src/react.ts src/storage.ts --outdir dist --target bun --external oxc-parser --external react",
+    "test": "bun test",
+    "bench": "bun run bench/build.bench.ts",
+    "bench:all": "bun run bench/compare-all.bench.ts",
+    "bench:plasmo": "bun run bench/plasmo-vs-bunext.bench.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "dependencies": {
+    "oxc-parser": "^0.160.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,28 @@
+stages:
+  - sync
+
+sync_to_github:
+  stage: sync
+  image: alpine/git:latest
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '($CI_COMMIT_BRANCH == "master" || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_TAG) && $GITHUB_TOKEN && $GITHUB_REPO'
+  script:
+    - REMOTE_URL="https://x-access-token:${GITHUB_TOKEN}@${GITHUB_REPO}"
+    - git remote add github "$REMOTE_URL"
+    - git fetch github
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        REF="refs/tags/${CI_COMMIT_TAG}"
+      else
+        REF="refs/heads/${CI_COMMIT_BRANCH}"
+      fi
+    - LOCAL_SHA=$(git rev-parse HEAD)
+    - REMOTE_SHA=$(git ls-remote github "$REF" | awk '{print $1}')
+    - |
+      if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+        echo "GitHub already up to date at $LOCAL_SHA"
+        exit 0
+      fi
+    - git push github "HEAD:${REF}" --tags

@@ -1,0 +1,48 @@
+name: VHS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/tapes/*.tape"
+      - ".github/workflows/vhs.yml"
+  pull_request:
+    paths:
+      - "docs/tapes/*.tape"
+      - ".github/workflows/vhs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vhs:
+    name: Record Docs Terminal Tapes
+    runs-on: ubuntu-latest
+    if: ${{ github.actor != 'github-actions[bot]' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Check for tape files
+        id: tapes
+        run: |
+          shopt -s nullglob
+          files=(docs/tapes/*.tape)
+          echo "has_tapes=$([ ${#files[@]} -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Render VHS tapes
+        if: steps.tapes.outputs.has_tapes == 'true'
+        uses: charmbracelet/vhs-action@v2
+        with:
+          path: "docs/tapes/"
+
+      - name: Commit updated recordings
+        if: steps.tapes.outputs.has_tapes == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/tapes/
+          git diff --cached --quiet || (git commit -m "chore(vhs): update docs recordings" && git push)

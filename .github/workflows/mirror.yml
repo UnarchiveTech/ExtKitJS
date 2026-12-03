@@ -1,0 +1,54 @@
+name: Mirror to GitLab & Codeberg
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - "*"
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync to GitLab (non-force)
+        if: ${{ secrets.GITLAB_TOKEN != '' && vars.GITLAB_REPO != '' }}
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_REPO: ${{ vars.GITLAB_REPO }}
+        run: |
+          REMOTE_URL="https://oauth2:${GITLAB_TOKEN}@${GITLAB_REPO}"
+          git remote add gitlab "$REMOTE_URL"
+          git fetch gitlab
+          REF="${GITHUB_REF}"
+          LOCAL_SHA=$(git rev-parse HEAD)
+          REMOTE_SHA=$(git ls-remote gitlab "$REF" | awk '{print $1}')
+          if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+            echo "GitLab already up to date at $LOCAL_SHA"
+            exit 0
+          fi
+          git push gitlab "HEAD:${REF}" --tags
+
+      - name: Sync to Codeberg (non-force)
+        if: ${{ secrets.CODEBERG_TOKEN != '' && vars.CODEBERG_REPO != '' }}
+        env:
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          CODEBERG_REPO: ${{ vars.CODEBERG_REPO }}
+        run: |
+          REMOTE_URL="https://x-access-token:${CODEBERG_TOKEN}@${CODEBERG_REPO}"
+          git remote add codeberg "$REMOTE_URL"
+          git fetch codeberg
+          REF="${GITHUB_REF}"
+          LOCAL_SHA=$(git rev-parse HEAD)
+          REMOTE_SHA=$(git ls-remote codeberg "$REF" | awk '{print $1}')
+          if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+            echo "Codeberg already up to date at $LOCAL_SHA"
+            exit 0
+          fi
+          git push codeberg "HEAD:${REF}" --tags

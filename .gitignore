@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-wxt/
+dist-bext/
+dist-bunext/
+.wxt/
+.plasmo/
+build/
+.bext/
+.bunext/
+.bunpress/
+*.zip
+*.xpi
+.DS_Store

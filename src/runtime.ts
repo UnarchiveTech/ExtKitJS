@@ -1,0 +1,540 @@
+import { splitShadowRootCss } from "./css";
+
+export interface BackgroundDefinition {
+  main: () => void | Promise<void>;
+}
+
+export interface ContentScriptContext {
+  readonly isInvalid: boolean;
+  readonly isValid: boolean;
+  readonly signal: AbortSignal;
+  onInvalidated: (cb: () => void) => () => void;
+  setTimeout: (cb: () => void, ms?: number) => ReturnType<typeof globalThis.setTimeout>;
+  setInterval: (cb: () => void, ms?: number) => ReturnType<typeof globalThis.setInterval>;
+  requestAnimationFrame: (cb: FrameRequestCallback) => number;
+  addEventListener: <T extends EventTarget>(
+    target: T,
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ) => void;
+  invalidate: () => void;
+}
+
+export interface ContentScriptDefinition {
+  matches: string[];
+  runAt?: "document_start" | "document_end" | "document_idle";
+  allFrames?: boolean;
+  cssInjectionMode?: "manifest" | "ui" | "manual";
+  main: (ctx: ContentScriptContext) => void | Promise<void>;
+}
+
+export interface UnlistedScriptDefinition {
+  main: () => void | Promise<void>;
+}
+
+export interface InjectScriptOptions {
+  keepInDom?: boolean;
+}
+
+export interface ShadowRootUiOptions {
+  name: string;
+  css?: string;
+  mode?: "open" | "closed";
+  anchor?: string | Element | (() => Element | null | undefined);
+  position?: "inline" | "overlay";
+  /** Watch the DOM via MutationObserver and auto-mount/unmount as the anchor appears or disappears in SPAs. */
+  watch?: boolean | Element;
+  onMount: (container: HTMLElement, shadow: ShadowRoot, host: HTMLElement) => void | Promise<void>;
+  onRemove?: () => void;
+}
+
+export interface ShadowRootUi {
+  mount: () => void;
+  remove: () => void;
+  shadow: ShadowRoot;
+  host: HTMLElement;
+}
+
+/**
+ * Creates a WXT-compatible `ContentScriptContext` with `isInvalid`, `signal`,
+ * `onInvalidated()`, and auto-cleaned timers/event listeners.
+ */
+export function createContentScriptContext(): ContentScriptContext {
+  const controller = new AbortController();
+  const callbacks = new Set<() => void>();
+  let invalidated = false;
+
+  const checkRuntimeInvalid = (): boolean => {
+    if (invalidated || controller.signal.aborted) return true;
+    const rt = (globalThis as any).browser?.runtime ?? (globalThis as any).chrome?.runtime;
+    if (rt && typeof rt.getURL === "function" && !rt.id) return true;
+    return false;
+  };
+
+  const invalidate = () => {
+    if (invalidated) return;
+    invalidated = true;
+    if (!controller.signal.aborted) controller.abort();
+    for (const cb of [...callbacks]) {
+      try {
+        cb();
+      } catch {}
+    }
+    callbacks.clear();
+  };
+
+  if (typeof globalThis.addEventListener === "function") {
+    globalThis.addEventListener("__bunext_cs_cleanup", () => invalidate(), {
+      once: true,
+      signal: controller.signal,
+    });
+  }
+
+  return {
+    get isInvalid() {
+      return checkRuntimeInvalid();
+    },
+    get isValid() {
+      return !checkRuntimeInvalid();
+    },
+    get signal() {
+      return controller.signal;
+    },
+    onInvalidated(cb) {
+      if (checkRuntimeInvalid()) {
+        cb();
+        return () => {};
+      }
+      callbacks.add(cb);
+      return () => callbacks.delete(cb);
+    },
+    setTimeout(cb, ms) {
+      const unsub = () => globalThis.clearTimeout(id);
+      const id = globalThis.setTimeout(() => {
+        callbacks.delete(unsub);
+        if (!checkRuntimeInvalid()) cb();
+      }, ms);
+      callbacks.add(unsub);
+      return id;
+    },
+    setInterval(cb, ms) {
+      const id = globalThis.setInterval(() => {
+        if (checkRuntimeInvalid()) {
+          globalThis.clearInterval(id);
+          return;
+        }
+        cb();
+      }, ms);
+      const unsub = () => globalThis.clearInterval(id);
+      callbacks.add(unsub);
+      return id;
+    },
+    requestAnimationFrame(cb) {
+      const raf = globalThis.requestAnimationFrame ?? ((fn: FrameRequestCallback) => globalThis.setTimeout(() => fn(performance.now()), 16) as unknown as number);
+      const cancel = globalThis.cancelAnimationFrame ?? ((id: number) => globalThis.clearTimeout(id as any));
+      const unsub = () => cancel(id);
+      const id = raf((ts) => {
+        callbacks.delete(unsub);
+        if (!checkRuntimeInvalid()) cb(ts);
+      });
+      callbacks.add(unsub);
+      return id;
+    },
+    addEventListener(target, type, listener, opts) {
+      const userSignal = typeof opts === "object" && opts !== null ? opts.signal : undefined;
+      let effectiveSignal = controller.signal;
+      if (userSignal) {
+        if (typeof (AbortSignal as any).any === "function") {
+          effectiveSignal = (AbortSignal as any).any([controller.signal, userSignal]);
+        } else {
+          const combined = new AbortController();
+          const abortCombined = () => combined.abort();
+          if (controller.signal.aborted || userSignal.aborted) combined.abort();
+          else {
+            controller.signal.addEventListener("abort", abortCombined, { once: true });
+            userSignal.addEventListener("abort", abortCombined, { once: true });
+          }
+          effectiveSignal = combined.signal;
+        }
+      }
+      const mergedOpts =
+        typeof opts === "object" && opts !== null
+          ? { ...opts, signal: effectiveSignal }
+          : { capture: Boolean(opts), signal: effectiveSignal };
+      target.addEventListener(type, listener, mergedOpts);
+    },
+    invalidate,
+  };
+}
+
+export function defineBackground(mainOrDef: (() => void | Promise<void>) | BackgroundDefinition) {
+  const fn = typeof mainOrDef === "function" ? mainOrDef : mainOrDef.main;
+  fn();
+  return mainOrDef;
+}
+
+export function defineContentScript(def: ContentScriptDefinition) {
+  const ctx = createContentScriptContext();
+  def.main(ctx);
+  return def;
+}
+
+export function defineUnlistedScript(mainOrDef: (() => void | Promise<void>) | UnlistedScriptDefinition) {
+  const fn = typeof mainOrDef === "function" ? mainOrDef : mainOrDef.main;
+  fn();
+  return mainOrDef;
+}
+
+/**
+ * Injects an unlisted page-world script (`web_accessible_resources`) into the current document.
+ */
+export async function injectScript(
+  path: string,
+  options: InjectScriptOptions = {},
+): Promise<{ script: HTMLScriptElement }> {
+  const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+  const normalized = path.startsWith("/") ? path.slice(1) : path;
+  const src = api?.runtime?.getURL ? api.runtime.getURL(normalized) : `/${normalized}`;
+  const script = document.createElement("script");
+  script.src = src;
+  return await new Promise<{ script: HTMLScriptElement }>((resolve, reject) => {
+    script.onload = () => {
+      if (!options.keepInDom) script.remove();
+      resolve({ script });
+    };
+    script.onerror = (err) => {
+      if (!options.keepInDom) script.remove();
+      reject(err instanceof Error ? err : new Error(`Failed to inject script: ${src}`));
+    };
+    (document.head ?? document.documentElement).appendChild(script);
+  });
+}
+
+/**
+ * Creates an isolated Shadow DOM container for content script UIs.
+ * Automatically injects `css` into the shadow root so host page styles don't leak.
+ */
+export function createShadowRootUi(options: ShadowRootUiOptions): ShadowRootUi;
+export function createShadowRootUi(
+  ctx: ContentScriptContext,
+  options: ShadowRootUiOptions,
+): Promise<ShadowRootUi>;
+export function createShadowRootUi(
+  optionsOrCtx: ShadowRootUiOptions | ContentScriptContext,
+  maybeOptions?: ShadowRootUiOptions,
+): ShadowRootUi | Promise<ShadowRootUi> {
+  const hasCtx =
+    maybeOptions !== undefined &&
+    typeof (optionsOrCtx as ContentScriptContext)?.onInvalidated === "function";
+  const ctx = hasCtx ? (optionsOrCtx as ContentScriptContext) : undefined;
+  const options = hasCtx ? maybeOptions! : (optionsOrCtx as ShadowRootUiOptions);
+  const host = document.createElement(options.name);
+  if (options.position === "overlay") {
+    host.style.position = "fixed";
+    host.style.zIndex = "2147483647";
+    host.style.top = "0";
+    host.style.left = "0";
+  }
+
+  const shadow = host.attachShadow({ mode: options.mode ?? "open" });
+
+  let documentStyle: HTMLStyleElement | undefined;
+  if (options.css) {
+    const { documentCss, shadowCss } = splitShadowRootCss(options.css);
+    if (documentCss && typeof document !== "undefined" && document.head) {
+      documentStyle = document.createElement("style");
+      documentStyle.dataset.bunextShadowHost = options.name;
+      documentStyle.textContent = documentCss;
+      document.head.appendChild(documentStyle);
+    }
+    if (shadowCss) {
+      const style = document.createElement("style");
+      style.textContent = shadowCss;
+      shadow.appendChild(style);
+    }
+  }
+
+  const container = document.createElement("div");
+  shadow.appendChild(container);
+
+  let observer: MutationObserver | undefined;
+  let mounted = false;
+
+  const resolveAnchor = (): Element | null => {
+    if (typeof options.anchor === "function") return options.anchor() ?? null;
+    if (typeof options.anchor === "string") return document.querySelector(options.anchor);
+    return options.anchor ?? document.body;
+  };
+
+  const attachToAnchor = (target: Element) => {
+    if (mounted && host.parentElement === target) return;
+    if (mounted) detach();
+    target.appendChild(host);
+    mounted = true;
+    void Promise.resolve(options.onMount(container, shadow, host));
+  };
+
+  const detach = () => {
+    if (!mounted) return;
+    mounted = false;
+    options.onRemove?.();
+    host.remove();
+  };
+
+  const remove = () => {
+    observer?.disconnect();
+    observer = undefined;
+    detach();
+    documentStyle?.remove();
+    const registry = (globalThis as any).__bunextShadowHosts as Map<string, () => void> | undefined;
+    if (registry?.get(options.name) === remove) {
+      registry.delete(options.name);
+    }
+  };
+
+  const mount = () => {
+    // Clean up any previous Shadow DOM host with the same name during dev hot-swaps
+    const registry = ((globalThis as any).__bunextShadowHosts ??= new Map<
+      string,
+      () => void
+    >()) as Map<string, () => void>;
+    registry.get(options.name)?.();
+    registry.set(options.name, remove);
+
+    const target = resolveAnchor();
+    if (target) {
+      attachToAnchor(target);
+    } else if (!options.watch) {
+      console.warn(
+        `[bunext/createShadowRootUi] Anchor "${typeof options.anchor === "string" ? options.anchor : "body"}" not found; "${options.name}" was not mounted.`,
+      );
+      return;
+    }
+
+    if (options.watch && typeof MutationObserver !== "undefined" && !observer) {
+      const observeRoot =
+        typeof Element !== "undefined" && options.watch instanceof Element
+          ? options.watch
+          : document.documentElement ?? document.body;
+      if (observeRoot) {
+        observer = new MutationObserver(() => {
+          const next = resolveAnchor();
+          if (next && (!mounted || !host.isConnected)) {
+            attachToAnchor(next);
+          } else if (!next && mounted) {
+            detach();
+          }
+        });
+        observer.observe(observeRoot, { childList: true, subtree: true });
+      }
+    }
+  };
+
+  const ui: ShadowRootUi = { mount, remove, shadow, host };
+  if (ctx) {
+    ctx.onInvalidated(remove);
+    return Promise.resolve(ui);
+  }
+  return ui;
+}
+
+export interface RuntimeContentScriptOptions {
+  id: string;
+  matches: string[];
+  js: string[];
+  css?: string[];
+  runAt?: "document_start" | "document_end" | "document_idle";
+  world?: "ISOLATED" | "MAIN";
+  allFrames?: boolean;
+  persistAcrossSessions?: boolean;
+}
+
+export async function registerRuntimeContentScript(
+  options: RuntimeContentScriptOptions,
+): Promise<void> {
+  const chromeApi = (globalThis as any).chrome ?? (globalThis as any).browser;
+  const scripting = chromeApi?.scripting;
+  if (!scripting?.registerContentScripts) return;
+  if (scripting.getRegisteredContentScripts && scripting.updateContentScripts) {
+    const existing = await scripting.getRegisteredContentScripts({ ids: [options.id] }).catch(() => []);
+    if (Array.isArray(existing) && existing.length > 0) {
+      await scripting.updateContentScripts([options]);
+      return;
+    }
+  }
+  await scripting.registerContentScripts([options]);
+}
+
+export interface DeclarativeNetRule {
+  id: number;
+  priority?: number;
+  action: {
+    type: "block" | "allow" | "redirect" | "modifyHeaders" | "upgradeScheme" | "allowAllRequests";
+    redirect?: { url?: string; regexSubstitution?: string };
+  };
+  condition: {
+    urlFilter?: string;
+    regexFilter?: string;
+    resourceTypes?: string[];
+    domains?: string[];
+  };
+}
+
+export function defineNetRules(rules: DeclarativeNetRule[]): DeclarativeNetRule[] {
+  return rules;
+}
+
+export function defineAppConfig<T extends Record<string, unknown>>(config: T): T {
+  (globalThis as any).__bunextAppConfig = config;
+  return config;
+}
+
+export function useAppConfig<T extends Record<string, unknown> = Record<string, unknown>>(): T {
+  return ((globalThis as any).__bunextAppConfig ?? {}) as T;
+}
+
+export interface OffscreenDocumentOptions {
+  url: string;
+  reasons: string[];
+  justification: string;
+}
+
+/**
+ * Creates an MV3 offscreen document only if one is not already active (`runtime.getContexts`).
+ */
+export async function ensureOffscreenDocument(
+  options: OffscreenDocumentOptions,
+): Promise<{ created: boolean }> {
+  const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+  if (api?.runtime?.getContexts) {
+    const existing = await api.runtime.getContexts({
+      contextTypes: ["OFFSCREEN_DOCUMENT"],
+    });
+    if (Array.isArray(existing) && existing.length > 0) {
+      return { created: false };
+    }
+  }
+  if (api?.offscreen?.createDocument) {
+    await api.offscreen.createDocument(options);
+    return { created: true };
+  }
+  return { created: false };
+}
+
+export interface UserScriptOptions {
+  id: string;
+  matches: string[];
+  js: Array<{ code?: string; file?: string }>;
+  world?: "USER_SCRIPT" | "MAIN";
+  runAt?: "document_start" | "document_end" | "document_idle";
+  allFrames?: boolean;
+}
+
+/**
+ * Registers a script via MV3 `browser.userScripts` / `chrome.userScripts`.
+ */
+export async function registerUserScript(options: UserScriptOptions): Promise<boolean> {
+  const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+  if (api?.userScripts?.register) {
+    await api.userScripts.register([options]);
+    return true;
+  }
+  return false;
+}
+
+export interface ExecuteUserScriptOptions {
+  target: {
+    tabId: number;
+    allFrames?: boolean;
+    frameIds?: number[];
+  };
+  js: Array<{ code?: string; file?: string }>;
+  world?: "USER_SCRIPT" | "MAIN";
+  injectImmediately?: boolean;
+}
+
+/**
+ * Executes a script on-demand via MV3 `browser.userScripts.execute` / `chrome.userScripts.execute`.
+ */
+export async function executeUserScript(options: ExecuteUserScriptOptions): Promise<unknown[]> {
+  const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+  if (api?.userScripts?.execute) {
+    return (await api.userScripts.execute(options)) ?? [];
+  }
+  return [];
+}
+
+export interface OpenSidePanelOptions {
+  tabId?: number;
+  windowId?: number;
+  fallbackUrl?: string;
+}
+
+/**
+ * Opens the extension side panel synchronously inside a user gesture (`chrome.sidePanel.open`),
+ * falling back to Firefox `browser.sidebarAction.open` or `tabs.create({ url: fallbackUrl })`.
+ */
+export function openSidePanel(options: OpenSidePanelOptions = {}): Promise<void> {
+  const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+  if (api?.sidePanel?.open) {
+    const target: Record<string, number> = {};
+    if (options.tabId !== undefined) target.tabId = options.tabId;
+    if (options.windowId !== undefined) target.windowId = options.windowId;
+    return Promise.resolve(api.sidePanel.open(target));
+  }
+  if (api?.sidebarAction?.open) {
+    return Promise.resolve(api.sidebarAction.open());
+  }
+  if (options.fallbackUrl && api?.tabs?.create) {
+    return Promise.resolve(api.tabs.create({ url: options.fallbackUrl })).then(() => {});
+  }
+  return Promise.resolve();
+}
+
+export interface KeepAliveOptions {
+  /** Alarm period in minutes (default: `0.4` / ~24s) */
+  intervalMinutes?: number;
+  /** Custom alarm name (default: `"__bunext_keep_alive"`) */
+  alarmName?: string;
+}
+
+/**
+ * Keeps an MV3 service worker active during long-running tasks using `alarms`
+ * (or `setInterval` fallback) and returns a `stop()` cleanup function.
+ */
+export function keepAlive(options: KeepAliveOptions = {}): () => void {
+  const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+  const intervalMinutes = options.intervalMinutes ?? 0.4;
+  const alarmName = options.alarmName ?? "__bunext_keep_alive";
+  let stopped = false;
+
+  const ping = () => {
+    try {
+      void api?.runtime?.getPlatformInfo?.();
+    } catch {}
+  };
+
+  if (api?.alarms?.create && api?.alarms?.onAlarm) {
+    const onAlarm = (alarm: { name?: string }) => {
+      if (!stopped && alarm?.name === alarmName) ping();
+    };
+    api.alarms.onAlarm.addListener(onAlarm);
+    try {
+      api.alarms.create(alarmName, { periodInMinutes: intervalMinutes });
+    } catch {}
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      api.alarms?.onAlarm?.removeListener?.(onAlarm);
+      void api.alarms?.clear?.(alarmName);
+    };
+  }
+
+  const timer = globalThis.setInterval(ping, Math.max(1000, Math.round(intervalMinutes * 60_000)));
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    globalThis.clearInterval(timer);
+  };
+}

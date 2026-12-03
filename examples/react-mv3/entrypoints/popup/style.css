@@ -1,0 +1,12 @@
+.popup-card {
+  font-family: system-ui, sans-serif;
+  min-width: 240px;
+  padding: 16px;
+}
+.popup-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #111;
+  color: #fff;
+  cursor: pointer;
+}

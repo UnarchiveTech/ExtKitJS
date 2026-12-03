@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="bext-grad" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBF0DF" />
+      <stop offset="50%" stop-color="#F472B6" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+  </defs>
+  <rect x="20" y="20" width="216" height="216" rx="48" fill="#0F172A" stroke="url(#bext-grad)" stroke-width="10" />
+  <path d="M144 48L84 136h44l-16 72 60-88h-44l16-72z" fill="url(#bext-grad)" />
+</svg>

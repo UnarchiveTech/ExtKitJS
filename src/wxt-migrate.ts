@@ -1,0 +1,504 @@
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { prepareProject } from "./prepare";
+import type { BunextConfig } from "./types";
+
+const WXT_CONFIG_FILES = [
+  "wxt.config.ts",
+  "wxt.config.mts",
+  "wxt.config.js",
+  "wxt.config.mjs",
+] as const;
+
+export interface WxtMigrationAction {
+  kind: "create" | "transform";
+  from?: string;
+  to: string;
+  description: string;
+}
+
+export interface WxtMigrateResult {
+  rootDir: string;
+  dryRun: boolean;
+  isWxt: boolean;
+  actions: WxtMigrationAction[];
+  warnings: string[];
+}
+
+export function isWxtProjectDir(rootDir: string): boolean {
+  return (
+    WXT_CONFIG_FILES.some((f) => existsSync(join(rootDir, f))) ||
+    existsSync(join(rootDir, "entrypoints")) ||
+    existsSync(join(rootDir, "src", "entrypoints"))
+  );
+}
+
+/**
+ * Best-effort reader for `wxt.config.{ts,mts,js,mjs}` when `bunext.config.*` is not yet present.
+ * Extracts `manifest`, `srcDir`, and `alias` so unmigrated WXT projects keep manifest parity.
+ */
+export async function readWxtConfigFallback(rootDir: string): Promise<BunextConfig | undefined> {
+  for (const file of WXT_CONFIG_FILES) {
+    const fullPath = join(rootDir, file);
+    if (!existsSync(fullPath)) continue;
+    const prevCwd = process.cwd();
+    try {
+      process.chdir(rootDir);
+      const mod = await import(`${pathToFileURL(fullPath).href}?t=${Date.now()}`);
+      const raw = (mod?.default ?? mod) as Record<string, any> | undefined;
+      if (!raw || typeof raw !== "object") continue;
+
+      const out: BunextConfig = {};
+      if (typeof raw.srcDir === "string") out.srcDir = raw.srcDir;
+      if (raw.alias && typeof raw.alias === "object") out.alias = raw.alias;
+      if (raw.manifest && (typeof raw.manifest === "object" || typeof raw.manifest === "function")) {
+        out.manifest = raw.manifest;
+      }
+      return out;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[bunext] Warning: failed to evaluate ${file} (${msg}); falling back to static extraction.`);
+      try {
+        const src = readFileSync(fullPath, "utf8");
+        const srcDirMatch = src.match(/\bsrcDir\s*:\s*["']([^"']+)["']/);
+        const out: BunextConfig = {};
+        if (srcDirMatch?.[1]) out.srcDir = srcDirMatch[1];
+        return Object.keys(out).length > 0 ? out : undefined;
+      } catch {
+        return undefined;
+      }
+    } finally {
+      try {
+        process.chdir(prevCwd);
+      } catch {}
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Migrates a WXT project (`wxt.config.ts`, `wxt/browser`, `wxt/storage`) to `bunext.config.ts`.
+ */
+export async function migrateWxtProject(
+  rootDir = process.cwd(),
+  options: { dryRun?: boolean } = {},
+): Promise<WxtMigrateResult> {
+  const absRoot = resolve(rootDir);
+  const dryRun = options.dryRun ?? false;
+  const isWxt = isWxtProjectDir(absRoot);
+  const actions: WxtMigrationAction[] = [];
+  const warnings: string[] = [];
+
+  if (!isWxt) {
+    warnings.push("No wxt.config.* or entrypoints/ directory found.");
+  }
+
+  const prevNodeEnv = process.env["NODE_ENV"];
+  if (prevNodeEnv === undefined) process.env["NODE_ENV"] = "production";
+  try {
+  const wxtCfg = (await readWxtConfigFallback(absRoot)) ?? {};
+
+  const configOut = join(absRoot, "bunext.config.ts");
+  if (!existsSync(configOut)) {
+    const serialized: Record<string, unknown> = {};
+    if (wxtCfg.srcDir) serialized.srcDir = wxtCfg.srcDir;
+    if (wxtCfg.alias) serialized.alias = wxtCfg.alias;
+    let dynamicManifestCode: string | undefined;
+    if (typeof wxtCfg.manifest === "object" && wxtCfg.manifest) {
+      serialized.manifest = wxtCfg.manifest;
+    } else if (typeof wxtCfg.manifest === "function") {
+      try {
+        const chromeManifest = wxtCfg.manifest({ browser: "chrome", manifestVersion: 3, mode: "production" });
+        const chromeMv2Manifest = wxtCfg.manifest({ browser: "chrome", manifestVersion: 2, mode: "production" });
+        const firefoxManifest = wxtCfg.manifest({ browser: "firefox", manifestVersion: 3, mode: "production" });
+        const safariManifest = wxtCfg.manifest({ browser: "safari", manifestVersion: 3, mode: "production" });
+        const chromeJson = JSON.stringify(chromeManifest);
+        const chromeMv2Json = JSON.stringify(chromeMv2Manifest);
+        const firefoxJson = JSON.stringify(firefoxManifest);
+        const safariJson = JSON.stringify(safariManifest);
+        if (
+          chromeJson === firefoxJson &&
+          chromeJson === safariJson &&
+          chromeJson === chromeMv2Json
+        ) {
+          serialized.manifest = chromeManifest;
+        } else {
+          const mv2Branch =
+            chromeMv2Json !== chromeJson
+              ? `env.manifestVersion === 2 ? ${JSON.stringify(chromeMv2Manifest, null, 2)} : `
+              : "";
+          const safariBranch =
+            safariJson !== chromeJson
+              ? `: env.browser === "safari"\n        ? ${JSON.stringify(safariManifest, null, 2)}\n        `
+              : "";
+          dynamicManifestCode = `(env: { browser: string; manifestVersion?: number }) =>\n    ${mv2Branch}(env.browser === "firefox" || env.browser === "firefox-android"\n      ? ${JSON.stringify(firefoxManifest, null, 2)}\n      ${safariBranch}: ${JSON.stringify(chromeManifest, null, 2)})`;
+        }
+      } catch {
+        warnings.push("Dynamic wxt.config.ts manifest() threw during static evaluation; review bunext.config.ts.");
+      }
+    }
+    let shouldPackLocales = false;
+    for (const cfgName of ["wxt.config.ts", "wxt.config.mts", "wxt.config.js", "wxt.config.mjs"]) {
+      const p = join(absRoot, cfgName);
+      if (existsSync(p)) {
+        const txt = await readFile(p, "utf8").catch(() => "");
+        if (txt.includes("packedLocalesPlugin")) shouldPackLocales = true;
+        break;
+      }
+    }
+    if (!shouldPackLocales) {
+      const locGlob = new Bun.Glob("**/locales/*.json");
+      for await (const rel of locGlob.scan({ cwd: absRoot, onlyFiles: true })) {
+        if (rel.includes("node_modules") || rel.endsWith("/en.json") || rel === "en.json") continue;
+        if (Bun.file(join(absRoot, rel)).size >= 1024) {
+          shouldPackLocales = true;
+          break;
+        }
+      }
+    }
+    const hasLocalBunext = existsSync(join(absRoot, "node_modules", "bunext"));
+    const header = hasLocalBunext
+      ? `import { defineConfig${shouldPackLocales ? ", packedLocalesPlugin" : ""} } from "bunext";\n\n`
+      : `const defineConfig = <T,>(c: T): T => c;\n\n`;
+    const extraPluginEntry =
+      shouldPackLocales && hasLocalBunext ? `plugins: [packedLocalesPlugin()],\n  ` : "";
+    const body = dynamicManifestCode
+      ? `{\n  ${extraPluginEntry}${Object.entries(serialized).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v, null, 2)},`).join("\n  ")}${Object.keys(serialized).length ? "\n  " : ""}manifest: ${dynamicManifestCode},\n}`
+      : shouldPackLocales && hasLocalBunext
+        ? `{\n  ${extraPluginEntry}${Object.entries(serialized).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v, null, 2)}`).join(",\n  ")}\n}`
+        : JSON.stringify(serialized, null, 2);
+    const configCode = `${header}export default defineConfig(${body});\n`;
+    actions.push({
+      kind: "create",
+      to: configOut,
+      description: "Generate bunext.config.ts from wxt.config.*",
+    });
+    if (!dryRun) {
+      await mkdir(absRoot, { recursive: true });
+      await writeFile(configOut, configCode, "utf8");
+    }
+  }
+  } finally {
+    if (prevNodeEnv === undefined) delete process.env["NODE_ENV"];
+  }
+
+  const scanRoot = existsSync(join(absRoot, "src", "entrypoints"))
+    ? join(absRoot, "src")
+    : absRoot;
+  const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,svelte,vue,d.ts}");
+  const wxtImportTargetRe =
+    /(from\s+|import\s*\(\s*)(["'])wxt\/(?:browser|storage|sandbox|client|utils\/(?:storage|define-background|define-content-script|define-unlisted-script|inject-script|content-script-context))\2/g;
+  for await (const rel of glob.scan({ cwd: scanRoot, onlyFiles: true })) {
+    if (rel.includes("node_modules") || rel.startsWith(".") || rel.endsWith("config.ts")) continue;
+    const full = join(scanRoot, rel);
+    const raw = await readFile(full, "utf8");
+    const rewritten = raw.replace(wxtImportTargetRe, '$1"bunext/client"');
+    if (rewritten !== raw) {
+      actions.push({
+        kind: "transform",
+        from: full,
+        to: full,
+        description: `Rewrite wxt/* imports -> bunext/client in ${rel}`,
+      });
+      if (!dryRun) await writeFile(full, rewritten, "utf8");
+    }
+  }
+
+  const rootTsconfigPath = join(absRoot, "tsconfig.json");
+  if (existsSync(rootTsconfigPath)) {
+    try {
+      const tsRaw = await readFile(rootTsconfigPath, "utf8");
+      const tsJson = Bun.JSONC.parse(tsRaw) as { include?: string[] };
+      if (
+        Array.isArray(tsJson.include) &&
+        !tsJson.include.some((inc) => inc.includes(".bunext/types"))
+      ) {
+        tsJson.include.push(".bunext/types/**/*.d.ts");
+        actions.push({
+          kind: "transform",
+          from: rootTsconfigPath,
+          to: rootTsconfigPath,
+          description: "Add .bunext/types/**/*.d.ts to tsconfig.json include",
+        });
+        if (!dryRun) {
+          const includeRe = /("include"\s*:\s*\[)([\s\S]*?)(\])/;
+          if (includeRe.test(tsRaw)) {
+            const patched = tsRaw.replace(includeRe, (_m, open, inner, close) => {
+              const trimmed = inner.trimEnd();
+              const needsComma = trimmed.length > 0 && !trimmed.endsWith(",");
+              return `${open}${trimmed}${needsComma ? "," : ""}\n    ".bunext/types/**/*.d.ts"\n  ${close}`;
+            });
+            await writeFile(rootTsconfigPath, patched, "utf8");
+          } else {
+            await writeFile(rootTsconfigPath, JSON.stringify(tsJson, null, 2) + "\n", "utf8");
+          }
+        }
+      }
+    } catch {}
+  }
+
+  const pkgPath = join(absRoot, "package.json");
+  if (existsSync(pkgPath)) {
+    try {
+      const pkgRaw = await readFile(pkgPath, "utf8");
+      const pkgJson = JSON.parse(pkgRaw) as { scripts?: Record<string, string> };
+      if (pkgJson.scripts && typeof pkgJson.scripts === "object") {
+        let changed = false;
+        for (const [k, v] of Object.entries(pkgJson.scripts)) {
+          if (typeof v !== "string") continue;
+          const next = v
+            .replace(/\bwxt\s+zip\b/g, "bunext pack")
+            .replace(/\bwxt\b/g, "bunext")
+            .replace(/\.output\//g, "dist/");
+          if (next !== v) {
+            pkgJson.scripts[k] = next;
+            changed = true;
+          }
+        }
+        if (changed) {
+          actions.push({
+            kind: "transform",
+            from: pkgPath,
+            to: pkgPath,
+            description: "Update package.json scripts from wxt/.output to bunext/dist",
+          });
+          if (!dryRun) {
+            await writeFile(pkgPath, JSON.stringify(pkgJson, null, 2) + "\n", "utf8");
+          }
+        }
+      }
+    } catch {}
+  }
+
+  if (!dryRun) {
+    const srcRoot = existsSync(join(absRoot, "src", "entrypoints")) ? join(absRoot, "src") : absRoot;
+    const epRoot = join(srcRoot, "entrypoints");
+    if (existsSync(epRoot)) {
+      const csGlob = new Bun.Glob("**/*.content.{ts,tsx,js,jsx,mts,mjs}");
+      const csIdxGlob = new Bun.Glob("**/*.content/index.{ts,tsx,js,jsx,mts,mjs}");
+      const csFiles: string[] = [];
+      for await (const rel of csGlob.scan({ cwd: epRoot, onlyFiles: true })) csFiles.push(join(epRoot, rel));
+      for await (const rel of csIdxGlob.scan({ cwd: epRoot, onlyFiles: true })) csFiles.push(join(epRoot, rel));
+
+      const loadedEnv: Record<string, string> = {};
+      for (const envDir of [resolve(absRoot, "../.."), resolve(absRoot, ".."), absRoot]) {
+        for (const envName of [".env.example", ".env"]) {
+          const envFile = join(envDir, envName);
+          if (!existsSync(envFile)) continue;
+          try {
+            for (const line of (await readFile(envFile, "utf8")).split(/\r?\n/)) {
+              const trimmed = line.trim();
+              if (!trimmed || trimmed.startsWith("#")) continue;
+              const eq = trimmed.indexOf("=");
+              if (eq <= 0) continue;
+              const k = trimmed.slice(0, eq).trim();
+              let v = trimmed.slice(eq + 1).trim();
+              if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+                v = v.slice(1, -1);
+              }
+              loadedEnv[k] = v;
+            }
+          } catch {}
+        }
+      }
+
+      for (const csFile of csFiles) {
+        const text = await readFile(csFile, "utf8");
+        const matchKey = /\bmatches\s*:/.exec(text);
+        if (!matchKey) continue;
+        const valStart = matchKey.index + matchKey[0].length;
+        const rest = text.slice(valStart);
+        const wsLead = rest.match(/^\s*/)?.[0].length ?? 0;
+        const exprStart = valStart + wsLead;
+        // Extract balanced expression up to top-level `,` or `}`
+        let depthParen = 0;
+        let depthBrack = 0;
+        let depthBrace = 0;
+        let inStr: string | null = null;
+        let exprEnd = exprStart;
+        for (let i = exprStart; i < text.length; i++) {
+          const ch = text[i]!;
+          if (inStr) {
+            if (ch === "\\" && i + 1 < text.length) {
+              i++;
+              continue;
+            }
+            if (ch === inStr) inStr = null;
+            continue;
+          }
+          if (ch === "'" || ch === '"' || ch === "`") {
+            inStr = ch;
+            continue;
+          }
+          if (ch === "(") depthParen++;
+          else if (ch === ")") depthParen--;
+          else if (ch === "[") depthBrack++;
+          else if (ch === "]") depthBrack--;
+          else if (ch === "{") depthBrace++;
+          else if (ch === "}") {
+            if (depthParen === 0 && depthBrack === 0 && depthBrace === 0) {
+              exprEnd = i;
+              break;
+            }
+            depthBrace--;
+          } else if (ch === "," && depthParen === 0 && depthBrack === 0 && depthBrace === 0) {
+            exprEnd = i;
+            break;
+          }
+        }
+        const rhs = text.slice(exprStart, exprEnd).trim();
+        if (!rhs) continue;
+        if (rhs.startsWith("[") && /^\[(?:\s*(?:"[^"]*"|'[^']*'|`[^`]*`)\s*,?)*\s*\]$/.test(rhs)) {
+          continue;
+        }
+
+        try {
+            const built = await Bun.build({
+            entrypoints: [csFile],
+            target: "bun",
+            format: "cjs",
+            define: {
+              ...Object.fromEntries(
+                Object.entries(loadedEnv).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)]),
+              ),
+              "import.meta.env.DEV": "false",
+              "import.meta.env.PROD": "true",
+              "import.meta.env.BROWSER": '"chrome"',
+              "import.meta.env.MANIFEST_VERSION": "3",
+              "import.meta.env": JSON.stringify({ DEV: false, PROD: true, BROWSER: "chrome", MANIFEST_VERSION: 3, ...loadedEnv }),
+              "import.meta": JSON.stringify({ env: { DEV: false, PROD: true, BROWSER: "chrome", MANIFEST_VERSION: 3, ...loadedEnv } }),
+            },
+            plugins: [
+              {
+                name: "wxt-cs-meta-eval",
+                setup(b) {
+                  b.onResolve({ filter: /^(#imports|wxt(\/.*)?|bunext(\/.*)?)$/ }, () => ({
+                    path: "wxt-cs-stub",
+                    namespace: "wxt-cs-stub",
+                  }));
+                  b.onLoad({ filter: /.*/, namespace: "wxt-cs-stub" }, () => ({
+                    contents: `const noop = () => {};
+const proxy = new Proxy(noop, {
+  get: (_t, p) => (p === "then" ? undefined : proxy),
+  apply: () => proxy,
+});
+export function defineContentScript(cfg) { return cfg; }
+export function defineBackground(fn) { return fn; }
+export function defineUnlistedScript(fn) { return fn; }
+export const browser = proxy;
+export const storage = proxy;
+export const i18n = { t: (k) => k, getUILanguage: () => "en" };
+`,
+                    loader: "js",
+                  }));
+                  b.onResolve({ filter: /.*/ }, (a) => {
+                    if (a.path === "#imports" || a.path === "wxt" || a.path.startsWith("wxt/") || a.path === "bunext" || a.path.startsWith("bunext/")) {
+                      return undefined;
+                    }
+                    const tsPath = join(absRoot, "tsconfig.json");
+                    if (existsSync(tsPath)) {
+                      try {
+                        const tsJson = Bun.JSONC.parse(readFileSync(tsPath, "utf8")) as {
+                          compilerOptions?: { baseUrl?: string; paths?: Record<string, string[]> };
+                        };
+                        const baseDir = tsJson.compilerOptions?.baseUrl ? resolve(absRoot, tsJson.compilerOptions.baseUrl) : absRoot;
+                        const sorted = Object.entries(tsJson.compilerOptions?.paths ?? {}).sort((x, y) => y[0].length - x[0].length);
+                        for (const [pat, targets] of sorted) {
+                          const first = targets?.[0];
+                          if (!first) continue;
+                          const k = pat === "*" ? "" : pat.endsWith("/*") ? pat.slice(0, -2) : pat;
+                          const t = first === "*" ? "." : first.endsWith("/*") ? first.slice(0, -2) : first;
+                          if (a.path === k || a.path.startsWith(`${k}/`)) {
+                            const sub = a.path === k ? resolve(baseDir, t) : resolve(baseDir, t, a.path.slice(k.length + 1));
+                            try {
+                              return { path: Bun.resolveSync(sub, absRoot) };
+                            } catch {
+                              return { path: sub };
+                            }
+                          }
+                        }
+                      } catch {}
+                    }
+                    if (a.path.startsWith("@/") || a.path.startsWith("~/")) {
+                      const target = resolve(srcRoot, a.path.slice(2));
+                      try {
+                        return { path: Bun.resolveSync(target, srcRoot) };
+                      } catch {
+                        return { path: target };
+                      }
+                    }
+                    return undefined;
+                  });
+                },
+              },
+            ],
+          });
+          if (built.success && built.outputs[0]) {
+            const js = await built.outputs[0].text();
+            const body = js.replace(/^\/\/[^\n]*\n/, "").trim();
+            const mod = { exports: {} as any };
+            const prevEnvEntries = new Map<string, string | undefined>();
+            for (const [k, v] of Object.entries(loadedEnv)) {
+              prevEnvEntries.set(k, process.env[k]);
+              if (process.env[k] === undefined) process.env[k] = v;
+            }
+            const prevDefine = (globalThis as any).defineContentScript;
+            const prevBrowser = (globalThis as any).browser;
+            const prevChrome = (globalThis as any).chrome;
+            const prevStorage = (globalThis as any).storage;
+            const prevI18n = (globalThis as any).i18n;
+            const noop = () => {};
+            const gProxy: any = new Proxy(noop, {
+              get: (_t, p) => (p === "then" ? undefined : gProxy),
+              apply: () => gProxy,
+            });
+            (globalThis as any).defineContentScript = (c: unknown) => c;
+            (globalThis as any).browser = gProxy;
+            (globalThis as any).chrome = gProxy;
+            (globalThis as any).storage = gProxy;
+            (globalThis as any).i18n = { t: (k: string) => k, getUILanguage: () => "en" };
+            try {
+              if (body.startsWith("(function(exports, require, module")) {
+                new Function(`return ${body}`)()(mod.exports, require, mod, csFile, dirname(csFile));
+              } else {
+                new Function("require", "module", "exports", js)(require, mod, mod.exports);
+              }
+            } finally {
+              for (const [k, prev] of prevEnvEntries) {
+                if (prev === undefined) delete process.env[k];
+                else process.env[k] = prev;
+              }
+              (globalThis as any).defineContentScript = prevDefine;
+              (globalThis as any).browser = prevBrowser;
+              (globalThis as any).chrome = prevChrome;
+              (globalThis as any).storage = prevStorage;
+              (globalThis as any).i18n = prevI18n;
+            }
+            const resolvedCfg = mod.exports?.default ?? mod.exports;
+            if (Array.isArray(resolvedCfg?.matches) && resolvedCfg.matches.every((x: unknown) => typeof x === "string") && resolvedCfg.matches.length > 0) {
+              const updated = text.slice(0, exprStart) + JSON.stringify(resolvedCfg.matches) + text.slice(exprEnd);
+              await writeFile(csFile, updated, "utf8");
+              actions.push({
+                kind: "transform",
+                from: csFile,
+                to: csFile,
+                description: `Inline evaluated content-script matches in ${csFile.slice(absRoot.length + 1)}`,
+              });
+            }
+          }
+        } catch {}
+      }
+    }
+    await prepareProject(absRoot).catch(() => {});
+  }
+
+  return {
+    rootDir: absRoot,
+    dryRun,
+    isWxt,
+    actions,
+    warnings,
+  };
+}

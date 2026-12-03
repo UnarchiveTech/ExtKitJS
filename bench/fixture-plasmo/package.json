@@ -1,0 +1,27 @@
+{
+  "name": "plasmo-vs-bunext-bench",
+  "displayName": "Plasmo Bench",
+  "version": "0.1.0",
+  "description": "Plasmo fixture for bext/bench/plasmo-vs-bunext.bench.ts",
+  "private": true,
+  "scripts": {
+    "build": "plasmo build",
+    "package": "plasmo package"
+  },
+  "dependencies": {
+    "plasmo": "0.90.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.0.258",
+    "@types/node": "20.11.5",
+    "@types/react": "18.2.48",
+    "@types/react-dom": "18.2.18",
+    "typescript": "5.3.3"
+  },
+  "manifest": {
+    "permissions": ["storage"],
+    "host_permissions": ["https://example.com/*"]
+  }
+}

@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test & Typecheck (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.6"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Run tests
+        run: bun test
+
+      - name: Dependency security audit
+        run: bun audit
+
+      - name: Guard runtime dependency footprint (<= 3)
+        run: |
+          bun -e 'const pkg = await Bun.file("package.json").json(); const deps = Object.keys(pkg.dependencies ?? {}); console.log("Runtime deps:", deps); if (deps.length > 3) { console.error("Too many runtime dependencies:", deps.length); process.exit(1); }'
+
+  e2e-browser-test:
+    name: Headless Browser E2E (bunext test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.6"
+      - run: bun install --frozen-lockfile
+      - name: Install headless Chromium & Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chromium-browser xvfb || sudo apt-get install -y chromium xvfb
+      - name: Scaffold extension and run bunext test
+        run: |
+          TMP_EXT=$(mktemp -d)
+          bun run src/cli.ts init "$TMP_EXT" --template vanilla-ts
+          bun add --cwd "$TMP_EXT" "$PWD"
+          xvfb-run -a bun run src/cli.ts test "$TMP_EXT" --browser chrome
+
+  zero-move-adoption:
+    name: Zero-Move Real Repo Adoption
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.6"
+      - run: bun install --frozen-lockfile
+      - run: bun run build:cli
+      - name: Build pinned WXT, Plasmo, and Extension.js examples
+        run: |
+          WORK=$(mktemp -d)
+          git clone --depth 1 https://github.com/wxt-dev/examples.git "$WORK/wxt-examples"
+          git clone --depth 1 https://github.com/PlasmoHQ/examples.git "$WORK/plasmo-examples"
+          git clone --depth 1 https://github.com/extension-js/examples.git "$WORK/extjs-examples"
+          time bun dist/cli.js build "$WORK/wxt-examples/examples/vanilla-ts"
+          test -f "$WORK/wxt-examples/examples/vanilla-ts/dist/chrome-mv3/manifest.json"
+          time bun dist/cli.js build "$WORK/plasmo-examples/with-storage"
+          test -f "$WORK/plasmo-examples/with-storage/dist/chrome-mv3/manifest.json"
+          bun dist/cli.js migrate "$WORK/extjs-examples/examples/javascript" --from extension --write
+          time bun dist/cli.js build "$WORK/extjs-examples/examples/javascript"
+          test -f "$WORK/extjs-examples/examples/javascript/dist/chrome-mv3/manifest.json"
+
+  benchmark:
+    name: Benchmark (WXT vs bunext)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.6"
+      - run: bun install --frozen-lockfile
+      - run: bun run build:cli
+      - run: bun install --cwd bench/fixture --frozen-lockfile || bun install --cwd bench/fixture
+      - name: Run cold WXT vs bunext benchmark
+        run: BUNEXT_BENCH_WARMUP=1 BUNEXT_BENCH_ITERS=5 bun run bench/wxt-vs-bunext.bench.ts

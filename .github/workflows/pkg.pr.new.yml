@@ -1,0 +1,29 @@
+name: pkg.pr.new
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  publish-preview:
+    name: Publish Preview Package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.6"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Publish preview to pkg.pr.new
+        run: bunx pkg.pr.new publish --compact --bun .

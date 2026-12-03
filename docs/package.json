@@ -1,0 +1,14 @@
+{
+  "name": "bunext-docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun node_modules/@stacksjs/bunpress/dist/bin/cli.js dev",
+    "build": "bun run scripts/build.ts",
+    "preview": "bun node_modules/@stacksjs/bunpress/dist/bin/cli.js preview"
+  },
+  "devDependencies": {
+    "@stacksjs/bunpress": "^0.2.36"
+  }
+}
