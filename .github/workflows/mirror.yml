@@ -18,11 +18,15 @@ jobs:
           fetch-depth: 0
 
       - name: Sync to GitLab (non-force)
-        if: ${{ secrets.GITLAB_TOKEN != '' && vars.GITLAB_REPO != '' }}
+        if: ${{ vars.GITLAB_REPO != '' }}
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           GITLAB_REPO: ${{ vars.GITLAB_REPO }}
         run: |
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "GITLAB_TOKEN not set; skipping GitLab mirror."
+            exit 0
+          fi
           REMOTE_URL="https://oauth2:${GITLAB_TOKEN}@${GITLAB_REPO}"
           git remote add gitlab "$REMOTE_URL"
           git fetch gitlab
@@ -36,11 +40,15 @@ jobs:
           git push gitlab "HEAD:${REF}" --tags
 
       - name: Sync to Codeberg (non-force)
-        if: ${{ secrets.CODEBERG_TOKEN != '' && vars.CODEBERG_REPO != '' }}
+        if: ${{ vars.CODEBERG_REPO != '' }}
         env:
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
           CODEBERG_REPO: ${{ vars.CODEBERG_REPO }}
         run: |
+          if [ -z "$CODEBERG_TOKEN" ]; then
+            echo "CODEBERG_TOKEN not set; skipping Codeberg mirror."
+            exit 0
+          fi
           REMOTE_URL="https://x-access-token:${CODEBERG_TOKEN}@${CODEBERG_REPO}"
           git remote add codeberg "$REMOTE_URL"
           git fetch codeberg

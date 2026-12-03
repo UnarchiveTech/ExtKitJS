@@ -11,7 +11,7 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    if: ${{ secrets.GH_SYNC_TOKEN != '' && vars.GITHUB_REPO != '' }}
+    if: ${{ vars.GITHUB_REPO != '' }}
     steps:
       - name: Checkout full history
         uses: actions/checkout@v4
@@ -23,6 +23,10 @@ jobs:
           GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
           GITHUB_REPO: ${{ vars.GITHUB_REPO }}
         run: |
+          if [ -z "$GH_SYNC_TOKEN" ]; then
+            echo "GH_SYNC_TOKEN not set; skipping GitHub sync."
+            exit 0
+          fi
           REMOTE_URL="https://x-access-token:${GH_SYNC_TOKEN}@${GITHUB_REPO}"
           git remote add github "$REMOTE_URL"
           git fetch github
