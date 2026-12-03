@@ -8,9 +8,9 @@ sync_to_github:
     GIT_DEPTH: "0"
     GIT_DEFAULT_HASH: "sha256"
   rules:
-    - if: '($CI_COMMIT_BRANCH == "master" || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_TAG) && $GITHUB_TOKEN && $GITHUB_REPO'
+    - if: '($CI_COMMIT_BRANCH == "master" || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_TAG) && $MIRROR_GITHUB_TOKEN && $MIRROR_GITHUB_REPO'
   script:
-    - REMOTE_URL="https://x-access-token:${GITHUB_TOKEN}@${GITHUB_REPO}"
+    - REMOTE_URL="https://x-access-token:${MIRROR_GITHUB_TOKEN}@${MIRROR_GITHUB_REPO}"
     - git remote add github "$REMOTE_URL"
     - git fetch github
     - |

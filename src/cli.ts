@@ -7,7 +7,7 @@ import pkg from "../package.json";
 import { auditExtension, generateReviewerNotes } from "./audit";
 import { assertSafeOutDir, buildExtension, findAffectedExtensions, type BuildSessionCache } from "./build";
 import { checkWxtProject } from "./check";
-import { compareBuildOutputs, inspectEntrypoint } from "./parity";
+import { compareBuildOutputs, inspectEntrypoint, verifyDeterministicBuild } from "./parity";
 import { loadConfig, saveProjectDefaults } from "./config";
 import { discoverEntrypoints } from "./entrypoints";
 import { startDevServer } from "./dev";
@@ -895,6 +895,12 @@ test("extension boots and service worker evaluates", async () => {
     const smoke = await runSmokeCheck(builtDir, { browser });
     console.log(JSON.stringify(smoke, null, 2));
     if (!smoke.passed) process.exit(1);
+    break;
+  }
+  case "verify-determinism": {
+    const det = await verifyDeterministicBuild(targetDir, { browser, manifestVersion });
+    console.log(JSON.stringify(det, null, 2));
+    if (!det.deterministic) process.exit(1);
     break;
   }
   case "version":

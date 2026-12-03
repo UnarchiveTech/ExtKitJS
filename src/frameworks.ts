@@ -627,41 +627,67 @@ export function unocssPlugin(rootDir = process.cwd()): BunPlugin {
  * uncompressed UTF-8 JS object literals in extension bundles.
  */
 export function packedLocalesPlugin(
-  options: { filter?: RegExp; exclude?: string[]; minBytes?: number } = {},
+  options: { filter?: RegExp; exclude?: string[]; minBytes?: number; rootDir?: string } = {},
 ): BunPlugin {
-  const filter = options.filter ?? /[\\/]locales[\\/][^\\/]+\.json$/;
+  const filter = options.filter ?? /[\\/]locales[\\/].+\.json$/;
   const exclude = new Set((options.exclude ?? ["en.json"]).map((s) => s.toLowerCase()));
   const minBytes = options.minBytes ?? 1024;
+  const cacheDir = join(options.rootDir ?? process.cwd(), ".bunext", "cache", "locales");
+  const decodeId = "bunext:packed-locale-decode";
   return {
     name: "bunext-packed-locales",
     setup(builder) {
+      builder.onResolve({ filter: /^bunext:packed-locale-decode$/ }, () => ({
+        path: decodeId,
+        namespace: "bunext-packed-locale-decode",
+      }));
+
+      builder.onLoad({ filter: /.*/, namespace: "bunext-packed-locale-decode" }, () => ({
+        contents: `export async function decodePackedLocale(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const ds = new DecompressionStream("deflate-raw");
+  const w = ds.writable.getWriter();
+  w.write(bytes);
+  w.close();
+  return JSON.parse(await new Response(ds.readable).text());
+}
+`,
+        loader: "js",
+      }));
+
       builder.onLoad({ filter }, async (args) => {
         const fileName = (args.path.replaceAll("\\", "/").split("/").pop() ?? "").toLowerCase();
         if (exclude.has(fileName)) return undefined;
         const raw = await Bun.file(args.path).text();
-        let minified = raw;
-        try {
-          minified = JSON.stringify(JSON.parse(raw));
-        } catch {
-          return undefined;
+        const cacheFile = join(cacheDir, `${Bun.hash(raw).toString(36)}-${minBytes}.b64`);
+        let b64: string | undefined;
+        if (existsSync(cacheFile)) {
+          try {
+            const cached = readFileSync(cacheFile, "utf8");
+            if (cached) b64 = cached;
+          } catch {}
         }
-        const rawBytes = new TextEncoder().encode(minified);
-        if (rawBytes.length < minBytes) return undefined;
-        const deflated = Bun.deflateSync(rawBytes, { level: 6 });
-        if (deflated.length >= rawBytes.length) return undefined;
-        const b64 = Buffer.from(deflated).toString("base64");
+        if (!b64) {
+          let minified = raw;
+          try {
+            minified = JSON.stringify(JSON.parse(raw));
+          } catch {
+            return undefined;
+          }
+          const rawBytes = new TextEncoder().encode(minified);
+          if (rawBytes.length < minBytes) return undefined;
+          const deflated = Bun.deflateSync(rawBytes, { level: 6 });
+          if (deflated.length >= rawBytes.length) return undefined;
+          b64 = Buffer.from(deflated).toString("base64");
+          try {
+            mkdirSync(cacheDir, { recursive: true });
+            writeFileSync(cacheFile, b64, "utf8");
+          } catch {}
+        }
         return {
-          contents: `const __b64 = ${JSON.stringify(b64)};
-const __bin = atob(__b64);
-const __bytes = new Uint8Array(__bin.length);
-for (let i = 0; i < __bin.length; i++) __bytes[i] = __bin.charCodeAt(i);
-const __ds = new DecompressionStream("deflate-raw");
-const __w = __ds.writable.getWriter();
-__w.write(__bytes);
-__w.close();
-const __text = await new Response(__ds.readable).text();
-export default JSON.parse(__text);
-`,
+          contents: `import { decodePackedLocale } from ${JSON.stringify(decodeId)};\nexport default await decodePackedLocale(${JSON.stringify(b64)});\n`,
           loader: "js",
         };
       });

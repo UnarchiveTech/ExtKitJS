@@ -183,3 +183,52 @@ export async function copyStaticAssets(
 
   return { copiedFiles, defaultLocale };
 }
+
+/**
+ * Reads compiled `_locales/<lang>/messages.json` files from `outDir` into a sorted map.
+ */
+export async function readBuiltLocales(outDir: string): Promise<Map<string, Record<string, string>>> {
+  const locales = new Map<string, Record<string, string>>();
+  const localesRoot = join(outDir, "_locales");
+  if (!existsSync(localesRoot)) return locales;
+
+  const entries: Array<[string, Record<string, string>]> = [];
+  const glob = new Bun.Glob("*/messages.json");
+  for await (const rel of glob.scan({ cwd: localesRoot, onlyFiles: true })) {
+    const lang = rel.split(/[\\/]/)[0]!;
+    try {
+      const raw = (await Bun.file(join(localesRoot, rel)).json()) as Record<string, { message?: unknown }>;
+      const flat: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        if (v && typeof v === "object" && typeof v.message === "string") {
+          flat[k] = v.message;
+        }
+      }
+      entries.push([lang, flat]);
+    } catch {}
+  }
+
+  entries.sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [lang, flat] of entries) {
+    locales.set(lang, flat);
+  }
+  return locales;
+}
+
+/**
+ * Resolves `__MSG_<key>__` placeholders in a manifest string against a locale message map.
+ */
+export function resolveManifestMsg(
+  value: string,
+  messages?: Record<string, string>,
+): { text: string; missingKeys: string[] } {
+  const missingKeys: string[] = [];
+  const text = value.replace(/__MSG_([A-Za-z0-9_@]+)__/g, (full, key: string) => {
+    if (messages && Object.prototype.hasOwnProperty.call(messages, key)) {
+      return messages[key]!;
+    }
+    missingKeys.push(key);
+    return full;
+  });
+  return { text, missingKeys };
+}

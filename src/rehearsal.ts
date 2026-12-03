@@ -6,7 +6,7 @@ import pkg from "../package.json";
 import { auditExtension } from "./audit";
 import { WebDriverBiDiClient } from "./bidi";
 import { buildExtension } from "./build";
-import { launchExtensionBrowser } from "./browser";
+import { findBrowserExecutable, launchExtensionBrowser } from "./browser";
 import { compareBuildOutputs, type BuildParityReport } from "./parity";
 import { prepareProject } from "./prepare";
 import { resolveExtensionPageUrl } from "./test-runner";
@@ -54,7 +54,10 @@ async function defaultRunBuildDir(
     const manifest = (await Bun.file(join(dir, "manifest.json")).json()) as Record<string, any>;
     launched = await launchExtensionBrowser(dir, dir, browser, undefined, { profileDir });
     if (!launched?.debugPort) {
-      throw new Error(`Could not launch ${browser} with remote debugging for ${dir}`);
+      const attempted = findBrowserExecutable(browser) ?? "not found";
+      throw new Error(
+        `Could not launch ${browser} with remote debugging for ${dir} (binary: ${attempted}). Set BUNEXT_BROWSER_PATH=<path> or pass --browser-path <path> to select a browser executable.`,
+      );
     }
     if (browser === "firefox") {
       client = await WebDriverBiDiClient.connect(`ws://127.0.0.1:${launched.debugPort}/session`, 5000);

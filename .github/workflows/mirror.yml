@@ -20,16 +20,16 @@ jobs:
           fetch-depth: 0
 
       - name: Sync to GitLab (non-force)
-        if: ${{ vars.GITLAB_REPO != '' }}
+        if: ${{ vars.MIRROR_GITLAB_REPO != '' }}
         env:
-          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
-          GITLAB_REPO: ${{ vars.GITLAB_REPO }}
+          MIRROR_GITLAB_TOKEN: ${{ secrets.MIRROR_GITLAB_TOKEN }}
+          MIRROR_GITLAB_REPO: ${{ vars.MIRROR_GITLAB_REPO }}
         run: |
-          if [ -z "$GITLAB_TOKEN" ]; then
-            echo "GITLAB_TOKEN not set; skipping GitLab mirror."
+          if [ -z "$MIRROR_GITLAB_TOKEN" ]; then
+            echo "MIRROR_GITLAB_TOKEN not set; skipping GitLab mirror."
             exit 0
           fi
-          REMOTE_URL="https://oauth2:${GITLAB_TOKEN}@${GITLAB_REPO}"
+          REMOTE_URL="https://oauth2:${MIRROR_GITLAB_TOKEN}@${MIRROR_GITLAB_REPO}"
           git remote add gitlab "$REMOTE_URL"
           git fetch gitlab
           REF="${GITHUB_REF}"
@@ -42,16 +42,16 @@ jobs:
           git push gitlab "HEAD:${REF}" --tags
 
       - name: Sync to Codeberg (non-force)
-        if: ${{ vars.CODEBERG_REPO != '' }}
+        if: ${{ vars.MIRROR_CODEBERG_REPO != '' }}
         env:
-          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
-          CODEBERG_REPO: ${{ vars.CODEBERG_REPO }}
+          MIRROR_CODEBERG_TOKEN: ${{ secrets.MIRROR_CODEBERG_TOKEN }}
+          MIRROR_CODEBERG_REPO: ${{ vars.MIRROR_CODEBERG_REPO }}
         run: |
-          if [ -z "$CODEBERG_TOKEN" ]; then
-            echo "CODEBERG_TOKEN not set; skipping Codeberg mirror."
+          if [ -z "$MIRROR_CODEBERG_TOKEN" ]; then
+            echo "MIRROR_CODEBERG_TOKEN not set; skipping Codeberg mirror."
             exit 0
           fi
-          REMOTE_URL="https://x-access-token:${CODEBERG_TOKEN}@${CODEBERG_REPO}"
+          REMOTE_URL="https://x-access-token:${MIRROR_CODEBERG_TOKEN}@${MIRROR_CODEBERG_REPO}"
           git remote add codeberg "$REMOTE_URL"
           git fetch codeberg
           REF="${GITHUB_REF}"

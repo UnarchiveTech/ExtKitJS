@@ -145,6 +145,18 @@ export async function migrateWxtProject(
       if (existsSync(p)) {
         const txt = await readFile(p, "utf8").catch(() => "");
         if (txt.includes("packedLocalesPlugin")) shouldPackLocales = true;
+        if (/\bvite\s*:\s*\(/.test(txt)) {
+          const hints: string[] = [];
+          if (/tailwind/i.test(txt)) hints.push("tailwindcss -> tailwindPlugin() (auto-detected)");
+          if (/svelte/i.test(txt)) hints.push("svelte -> sveltePlugin() (auto-detected)");
+          if (/modulePreload/i.test(txt)) hints.push("modulePreload -> not needed in Bun.build()");
+          if (/fromVitePlugin|plugins\s*:/i.test(txt) && hints.length === 0) {
+            hints.push("custom Vite plugins -> wrap with fromVitePlugin() or set bundler: 'vite'");
+          }
+          warnings.push(
+            `${cfgName} defines custom \`vite()\` hook (not auto-copied): ${hints.join("; ") || "review plugins and wrap with fromVitePlugin() if needed"}.`,
+          );
+        }
         break;
       }
     }
@@ -492,6 +504,30 @@ export const i18n = { t: (k) => k, getUILanguage: () => "en" };
       }
     }
     await prepareProject(absRoot).catch(() => {});
+  }
+
+  // Warn about any remaining `.output/` references in repo scripts or tests (with file:line)
+  const leftoverOutputRefs: string[] = [];
+  const scriptGlob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mjs,cjs,sh,json,yml,yaml}");
+  for (const subDir of ["scripts", "test", "tests"]) {
+    const fullSub = join(absRoot, subDir);
+    if (!existsSync(fullSub)) continue;
+    for await (const rel of scriptGlob.scan({ cwd: fullSub, onlyFiles: true })) {
+      try {
+        const text = await readFile(join(fullSub, rel), "utf8");
+        const lines = text.split(/\r?\n/);
+        lines.forEach((line, idx) => {
+          if (line.includes(".output/")) {
+            leftoverOutputRefs.push(`${subDir}/${rel.replaceAll("\\", "/")}:${idx + 1}`);
+          }
+        });
+      } catch {}
+    }
+  }
+  if (leftoverOutputRefs.length > 0) {
+    warnings.push(
+      `Remaining .output/ references found (update to dist/): ${leftoverOutputRefs.join(", ")}`,
+    );
   }
 
   return {

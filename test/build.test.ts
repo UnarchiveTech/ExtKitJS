@@ -3114,9 +3114,18 @@ test("ship readiness: page shorthand URLs, HOST_PERMISSION_ESCALATION, pack esca
   const { resolveExtensionPageUrl } = await import("../src/test-runner");
   const pkgJson = JSON.parse(await Bun.file(join(import.meta.dir, "..", "package.json")).text());
   expect(Object.keys(pkgJson.dependencies ?? {}).length).toBeLessThanOrEqual(3);
-  expect(pkgJson.exports["./test"]).toBe("./src/testing.ts");
-  expect(pkgJson.exports["./testing"]).toBe("./src/testing.ts");
-  expect(pkgJson.exports["./storage"]).toBe("./src/storage.ts");
+  expect(pkgJson.exports["./test"]).toEqual({
+    types: "./dist/testing.d.ts",
+    default: "./dist/testing.js",
+  });
+  expect(pkgJson.exports["./testing"]).toEqual({
+    types: "./dist/testing.d.ts",
+    default: "./dist/testing.js",
+  });
+  expect(pkgJson.exports["./storage"]).toEqual({
+    types: "./dist/storage.d.ts",
+    default: "./dist/storage.js",
+  });
 
   expect(resolveExtensionPageUrl("popup", "chrome", "abc123")).toBe(
     "chrome-extension://abc123/popup.html",
@@ -3378,6 +3387,602 @@ test("generateStoreListing and initProject --native-host scaffold", async () => 
     expect(listing.permissions.some((p) => p.permission === "nativeMessaging")).toBe(true);
     expect(listing.markdown).toContain("## Permission Justifications");
     expect(existsSync(join(tmpDir, "STORE_LISTING.md"))).toBe(true);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("localized store listing resolution and CWS audit checks", async () => {
+  const { auditExtension, buildExtension, generateStoreListing } = await import("../src/index");
+  const tmpDir = join(import.meta.dir, ".tmp-localized-listing");
+  await rm(tmpDir, { recursive: true, force: true });
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "locales"), { recursive: true });
+  await mkdir(join(tmpDir, "store-listing"), { recursive: true });
+
+  await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "loc-ext", version: "1.0.0" }));
+  await Bun.write(
+    join(tmpDir, "bunext.config.json"),
+    JSON.stringify(
+      {
+        manifest: {
+          name: "__MSG_appName__",
+          description: "__MSG_appDesc__",
+          version: "1.0.0",
+        },
+      },
+      null,
+      2,
+    ),
+  );
+  await Bun.write(join(tmpDir, "entrypoints", "background.ts"), "export default () => {};\n");
+  await Bun.write(
+    join(tmpDir, "locales", "en.json"),
+    JSON.stringify({ appName: "My Extension", appDesc: "Fast extension." }, null, 2),
+  );
+  await Bun.write(
+    join(tmpDir, "locales", "es.json"),
+    JSON.stringify(
+      {
+        appName: "Mi Extension Con Un Nombre Extremadamente Largo Para Probar Limite",
+        appDesc: "Descripcion corta.",
+      },
+      null,
+      2,
+    ),
+  );
+  await Bun.write(
+    join(tmpDir, "store-listing", "es.md"),
+    `---\nsubtitle: Subtitulo muy largo que supera treinta caracteres\nkeywords: uno, dos\npromoText: Oferta\nvideoUrl: https://youtu.be/demo\n---\nDescripcion detallada en espanol.\n`,
+  );
+
+  // Minimal 24-byte PNG headers: valid 1280x800 and invalid 300x200
+  const makePngHeader = (w: number, h: number) => {
+    const buf = new Uint8Array(24);
+    buf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    const view = new DataView(buf.buffer);
+    view.setUint32(16, w, false);
+    view.setUint32(20, h, false);
+    return buf;
+  };
+  await mkdir(join(tmpDir, "store-listing", "en"), { recursive: true });
+  await mkdir(join(tmpDir, "store-listing", "es"), { recursive: true });
+  await Bun.write(join(tmpDir, "store-listing", "en", "hero.png"), makePngHeader(1280, 800));
+  await Bun.write(join(tmpDir, "store-listing", "es", "bad.png"), makePngHeader(300, 200));
+
+  try {
+    await buildExtension(tmpDir);
+    const listing = await generateStoreListing(tmpDir, { write: true });
+    expect(listing.defaultLocale).toBe("en");
+    expect(listing.name).toBe("My Extension");
+    expect(listing.description).toBe("Fast extension.");
+    expect(listing.locales.length).toBe(2);
+    expect(listing.locales[0]?.locale).toBe("en");
+    expect(listing.locales[0]?.screenshots?.[0]?.validSize).toBe(true);
+    expect(listing.locales[1]?.locale).toBe("es");
+    expect(listing.locales[1]?.nameTooLong).toBe(true);
+    expect(listing.locales[1]?.subtitle).toBe("Subtitulo muy largo que supera treinta caracteres");
+    expect(listing.locales[1]?.videoUrl).toBe("https://youtu.be/demo");
+    expect(listing.locales[1]?.screenshots?.[0]?.validSize).toBe(false);
+    expect(listing.locales[1]?.detailedDescription).toBe("Descripcion detallada en espanol.");
+    expect(listing.markdown).toContain("## Localized Store Listings");
+    expect(listing.markdown).toContain("Descripcion detallada en espanol.");
+    expect(listing.markdown).toContain("Chrome Web Store Dashboard");
+    expect(listing.jsonOutPath && existsSync(listing.jsonOutPath)).toBe(true);
+    const exportedJson = JSON.parse(await Bun.file(listing.jsonOutPath!).text());
+    expect(exportedJson.locales.length).toBe(2);
+
+    const edgeListing = await generateStoreListing(tmpDir, { browser: "edge" });
+    expect(edgeListing.markdown).toContain("Microsoft Edge Partner Center (Step 7)");
+    const ffListing = await generateStoreListing(tmpDir, { browser: "firefox" });
+    expect(ffListing.markdown).toContain("Firefox AMO (Make it local)");
+    const safariListing = await generateStoreListing(tmpDir, { browser: "safari" });
+    expect(safariListing.markdown).toContain("App Store Connect (Localize app information)");
+    expect(safariListing.locales[1]?.limitWarnings.some((w) => w.startsWith("subtitle "))).toBe(true);
+
+    const auditWarn = await auditExtension(tmpDir);
+    expect(auditWarn.findings.some((f) => f.code === "CWS_NAME_TOO_LONG")).toBe(true);
+    expect(auditWarn.findings.some((f) => f.code === "INVALID_SCREENSHOT_SIZE")).toBe(true);
+
+    const safariAudit = await auditExtension(tmpDir, { browser: "safari" });
+    expect(safariAudit.findings.some((f) => f.code === "STORE_SUBTITLE_TOO_LONG")).toBe(true);
+
+    const { publishExtension } = await import("../src/index");
+    const dummyZip = join(tmpDir, "dummy.zip");
+    await Bun.write(dummyZip, "PK");
+    const amoDry = await publishExtension({
+      target: "firefox",
+      archivePath: dummyZip,
+      dryRun: true,
+      syncListingMetadata: true,
+      rootDir: tmpDir,
+      firefox: { addonId: "my-addon", jwtIssuer: "iss", jwtSecret: "sec" },
+    });
+    expect(amoDry.status).toBe("validated");
+    expect(amoDry.message).toContain("2 locale(s) ready to sync");
+
+    // Missing __MSG_*__ key in default locale should trigger an audit error
+    await Bun.write(
+      join(tmpDir, "dist", "chrome-mv3", "_locales", "en", "messages.json"),
+      JSON.stringify({ appName: { message: "My Extension" } }, null, 2),
+    );
+    const auditErr = await auditExtension(tmpDir);
+    expect(
+      auditErr.findings.some(
+        (f) => f.level === "error" && f.code === "MISSING_MANIFEST_MSG_KEY" && f.message.includes("appDesc"),
+      ),
+    ).toBe(true);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("examples/web-demo builds shared extension UI with createFakeBrowserApi adapter", async () => {
+  const { buildWebDemo } = await import("../examples/web-demo/scripts/build-web-demo");
+  const webDemoRoot = join(import.meta.dir, "..", "examples", "web-demo");
+  const tmpOut = join(import.meta.dir, ".tmp-web-demo-out");
+  await rm(tmpOut, { recursive: true, force: true });
+  try {
+    const res = await buildWebDemo(webDemoRoot, tmpOut);
+    expect(existsSync(res.indexPath)).toBe(true);
+    expect(existsSync(join(tmpOut, "web-adapter.js"))).toBe(true);
+    expect(existsSync(join(tmpOut, "chunks"))).toBe(true);
+    const html = await Bun.file(res.indexPath).text();
+    expect(html).toContain("./web-adapter.js");
+    expect(html).toContain("chunks/");
+
+    const adapterJs = await Bun.file(join(tmpOut, "web-adapter.js")).text();
+    expect(adapterJs).toContain("./");
+
+    const { createFakeBrowserApi } = await import("../src/fake-browser");
+    const fake = createFakeBrowserApi("demo-id", {
+      manifest: { version: "2.3.4", name: "Demo" },
+      messages: { extName: "Demo Extension" },
+      uiLanguage: "en-US",
+    });
+    expect(fake.runtime.id).toBe("demo-id");
+    expect(fake.runtime.getManifest().version).toBe("2.3.4");
+    expect(fake.i18n.getMessage("extName")).toBe("Demo Extension");
+    expect(fake.i18n.getUILanguage()).toBe("en-US");
+  } finally {
+    await rm(tmpOut, { recursive: true, force: true });
+    await rm(join(webDemoRoot, "dist"), { recursive: true, force: true });
+  }
+});
+
+test("convertSafariExtension reports artifact stages and svelte-test preload registers cleanly", async () => {
+  const { convertSafariExtension } = await import("../src/index");
+  const { registerSvelteTestPlugin } = await import("../src/svelte-test");
+
+  expect(registerSvelteTestPlugin()).toBe(true);
+
+  const tmpDir = join(import.meta.dir, ".tmp-safari-stages");
+  await rm(tmpDir, { recursive: true, force: true });
+  try {
+    const missing = await convertSafariExtension({
+      outDir: tmpDir,
+      appName: "TestExt",
+      projectLocation: join(tmpDir, "xcode"),
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.stage).toBe("assets-missing");
+    expect(missing.manifestPath).toBe(join(tmpDir, "manifest.json"));
+
+    await mkdir(tmpDir, { recursive: true });
+    await Bun.write(join(tmpDir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "TestExt", version: "1.0.0" }));
+    const ready = await convertSafariExtension({
+      outDir: tmpDir,
+      appName: "TestExt",
+      projectLocation: join(tmpDir, "xcode"),
+    });
+    expect(ready.outDir).toBe(tmpDir);
+    expect(ready.manifestPath).toBe(join(tmpDir, "manifest.json"));
+    if (process.platform !== "darwin") {
+      expect(ready.ok).toBe(false);
+      expect(ready.stage).toBe("assets-ready-macos-required");
+      expect(ready.requiresMacOS).toBe(true);
+    }
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("packedLocalesPlugin packs nested locales/**/*.json and browser-api/runtime types are strict-safe", async () => {
+  const { buildExtension, packedLocalesPlugin } = await import("../src/index");
+  const { defineContentScript } = await import("../src/runtime");
+  const tmpDir = join(import.meta.dir, ".tmp-nested-packed-locales");
+  await rm(tmpDir, { recursive: true, force: true });
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "src", "locales", "background"), { recursive: true });
+
+  const bigMessages: Record<string, string> = {};
+  for (let i = 0; i < 60; i++) {
+    bigMessages[`key_${i}`] = `Translated message entry number ${i} with enough repeated text to compress.`;
+  }
+  await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "nested-loc", version: "1.0.0" }));
+  await Bun.write(
+    join(tmpDir, "bunext.config.json"),
+    JSON.stringify({ manifest: { name: "NestedLoc", version: "1.0.0" } }),
+  );
+  await Bun.write(join(tmpDir, "src", "locales", "background", "en.json"), JSON.stringify(bigMessages));
+  await Bun.write(join(tmpDir, "src", "locales", "background", "th.json"), JSON.stringify(bigMessages));
+  await Bun.write(
+    join(tmpDir, "entrypoints", "background.ts"),
+    `export const load = (lang: string) => lang === "en" ? import("../src/locales/background/en.json") : import("../src/locales/background/th.json");\n`,
+  );
+
+  // Compile-time check that ContentScriptDefinition accepts registration & world
+  const cs = defineContentScript({
+    matches: ["https://example.com/*"],
+    registration: "runtime",
+    world: "MAIN",
+    main() {},
+  });
+  expect(cs.registration).toBe("runtime");
+
+  try {
+    const res = await buildExtension(tmpDir, {
+      plugins: [packedLocalesPlugin()],
+    });
+    const jsOutputs = res.outputs.filter((f) => f.endsWith(".js"));
+    expect(jsOutputs.length).toBeGreaterThan(0);
+    const hasDecompression = await Promise.all(
+      jsOutputs.map((f) => Bun.file(f).text().then((t) => t.includes('DecompressionStream("deflate-raw")'))),
+    );
+    expect(hasDecompression.some(Boolean)).toBe(true);
+
+    const browserApiDts = await Bun.file(join(import.meta.dir, "..", "dist", "browser-api.d.ts")).text();
+    expect(browserApiDts).toContain("export interface BrowserApiAugmentation");
+    expect(browserApiDts).toContain("export type BrowserApi =");
+
+    // Verify prepareProject() augments `bunext`'s BrowserApi with `typeof chrome` when @types/chrome exists
+    await mkdir(join(tmpDir, "node_modules", "@types", "chrome"), { recursive: true });
+    await Bun.write(
+      join(tmpDir, "node_modules", "@types", "chrome", "package.json"),
+      JSON.stringify({ name: "@types/chrome", version: "0.0.1", types: "index.d.ts" }),
+    );
+    await Bun.write(
+      join(tmpDir, "node_modules", "@types", "chrome", "index.d.ts"),
+      `declare namespace chrome { namespace alarms { const onAlarm: { addListener(cb: (alarm: { name: string }) => void): void }; } }\n`,
+    );
+    await mkdir(join(tmpDir, "node_modules", "bunext"), { recursive: true });
+    await Bun.write(
+      join(tmpDir, "node_modules", "bunext", "package.json"),
+      JSON.stringify({
+        name: "bunext",
+        version: "1.0.0",
+        types: "./dist/index.d.ts",
+        exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
+      }),
+    );
+    const { cp: fsCp } = await import("node:fs/promises");
+    await fsCp(join(import.meta.dir, "..", "dist"), join(tmpDir, "node_modules", "bunext", "dist"), {
+      recursive: true,
+    });
+    const { prepareProject } = await import("../src/index");
+    await prepareProject(tmpDir);
+    expect(existsSync(join(tmpDir, ".bunext", "types", "bunext-browser.d.ts"))).toBe(true);
+
+    await Bun.write(
+      join(tmpDir, "entrypoints", "bg-typed.ts"),
+      `import { browser } from "bunext";\nbrowser.alarms.onAlarm.addListener((alarm) => { const n: string = alarm.name; void n; });\n`,
+    );
+    await Bun.write(
+      join(tmpDir, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          target: "ESNext",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          strict: true,
+          noImplicitAny: true,
+          skipLibCheck: true,
+          noEmit: true,
+        },
+        include: ["entrypoints/**/*", ".bunext/types/**/*.d.ts"],
+      }),
+    );
+    const tscProc = Bun.spawnSync(["bun", "x", "tsc", "-p", join(tmpDir, "tsconfig.json")], {
+      cwd: join(import.meta.dir, ".."),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(tscProc.exitCode).toBe(0);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("packedLocalesPlugin cache+shared decoder, check skips migrated wxt.config, migrate .output warn, and cross-browser audit", async () => {
+  const { auditExtension, buildExtension, checkWxtProject, migrateWxtProject, packedLocalesPlugin } =
+    await import("../src/index");
+  const { defineContentScript } = await import("../src/runtime");
+  const tmpDir = join(import.meta.dir, ".tmp-cross-browser-polish");
+  await rm(tmpDir, { recursive: true, force: true });
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "locales"), { recursive: true });
+  await mkdir(join(tmpDir, "scripts"), { recursive: true });
+
+  const cs = defineContentScript({
+    matches: ["https://example.com/*"],
+    matchAboutBlank: true,
+    matchOriginAsFallback: true,
+    main() {},
+  });
+  expect(cs.matchAboutBlank).toBe(true);
+
+  const bigLoc: Record<string, string> = {};
+  for (let i = 0; i < 60; i++) bigLoc[`k${i}`] = `Translated value number ${i} repeated for compression.`;
+  await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "xb-polish", version: "1.0.0" }));
+  await Bun.write(
+    join(tmpDir, "wxt.config.ts"),
+    `export default { vite: () => ({ plugins: [] }) };\n`,
+  );
+  await Bun.write(
+    join(tmpDir, "bunext.config.json"),
+    JSON.stringify({
+      manifest: {
+        name: "XBPolish",
+        version: "1.0.0",
+        permissions: ["offscreen", "sidePanel"],
+        browser_specific_settings: { gecko: { id: "xb@example.com" } },
+        web_accessible_resources: [{ resources: ["page.js"], matches: ["<all_urls>"], use_dynamic_url: true }],
+      },
+    }),
+  );
+  await Bun.write(join(tmpDir, "locales", "es.json"), JSON.stringify(bigLoc));
+  await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `export const load = () => import("../locales/es.json");\n`);
+  await Bun.write(join(tmpDir, "scripts", "check-stale.ts"), `const out = ".output/chrome-mv3";\n`);
+
+  try {
+    // 1. packedLocalesPlugin disk cache + shared decoder
+    const res = await buildExtension(tmpDir, { plugins: [packedLocalesPlugin({ rootDir: tmpDir })] });
+    const cacheFiles = await Array.fromAsync(
+      new Bun.Glob("*.b64").scan({ cwd: join(tmpDir, ".bunext", "cache", "locales"), onlyFiles: true }),
+    );
+    expect(cacheFiles.length).toBeGreaterThan(0);
+    const jsTexts = await Promise.all(res.outputs.filter((f) => f.endsWith(".js")).map((f) => Bun.file(f).text()));
+    expect(jsTexts.some((t) => t.includes('DecompressionStream("deflate-raw")'))).toBe(true);
+
+    // 2. checkWxtProject ignores wxt.config.ts vite() warning when bunext.config.* exists
+    const check = await checkWxtProject(tmpDir);
+    expect(check.warnings.some((w) => w.includes("wxt.config.ts"))).toBe(false);
+
+    // 3. migrateWxtProject warns about remaining .output/ references in scripts/
+    const mig = await migrateWxtProject(tmpDir, { dryRun: true });
+    expect(mig.warnings.some((w) => w.includes("scripts/check-stale.ts"))).toBe(true);
+
+    // 4. Cross-browser Safari & Firefox manifest/permission audit
+    await buildExtension(tmpDir, { browser: "safari" });
+    const safariAudit = await auditExtension(tmpDir, { browser: "safari" });
+    expect(safariAudit.findings.some((f) => f.code === "SAFARI_UNSUPPORTED_PERMISSION")).toBe(true);
+    expect(safariAudit.findings.some((f) => f.code === "SAFARI_GECKO_KEY")).toBe(true);
+    expect(safariAudit.findings.some((f) => f.code === "SAFARI_DYNAMIC_URL_WAR")).toBe(true);
+
+    await buildExtension(tmpDir, { browser: "firefox" });
+    const ffAudit = await auditExtension(tmpDir, { browser: "firefox" });
+    expect(ffAudit.findings.some((f) => f.code === "FIREFOX_UNSUPPORTED_PERMISSION")).toBe(true);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("cross-browser HTML reuse, IIFE packedLocalesPlugin guard, and destructured/bracketed API audit", async () => {
+  const { auditExtension, buildExtension, packedLocalesPlugin } = await import("../src/index");
+  const tmpDir = join(import.meta.dir, ".tmp-xb-iife-audit");
+  await rm(tmpDir, { recursive: true, force: true });
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "locales"), { recursive: true });
+  await mkdir(join(tmpDir, "lib"), { recursive: true });
+
+  const bigLoc: Record<string, string> = {};
+  for (let i = 0; i < 60; i++) bigLoc[`k${i}`] = `IIFE safe locale entry ${i} repeated for size.`;
+
+  await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "xb-iife", version: "1.0.0" }));
+  await Bun.write(
+    join(tmpDir, "bunext.config.json"),
+    JSON.stringify({ manifest: { name: "XBIIFE", version: "1.0.0", permissions: ["cookies", "alarms"] } }),
+  );
+  await Bun.write(join(tmpDir, "locales", "es.json"), JSON.stringify(bigLoc));
+  await Bun.write(
+    join(tmpDir, "lib", "api-wrapper.ts"),
+    `export const { cookies } = chrome;\nexport const alarmApi = chrome["alarms"];\n`,
+  );
+  await Bun.write(join(tmpDir, "entrypoints", "popup.html"), `<html><body><script type="module" src="./popup.ts"></script></body></html>`);
+  await Bun.write(join(tmpDir, "entrypoints", "popup.ts"), `console.log("popup");\n`);
+  await Bun.write(
+    join(tmpDir, "entrypoints", "content.ts"),
+    `import loc from "../locales/es.json";\nexport default { matches: ["https://example.com/*"], main() { console.log(loc.k0); } };\n`,
+  );
+
+  try {
+    const sessionCache: Record<string, any> = {};
+    const chromeRes = await buildExtension(tmpDir, {
+      browser: "chrome",
+      plugins: [packedLocalesPlugin({ rootDir: tmpDir })],
+      sessionCache,
+    });
+    expect(existsSync(chromeRes.manifestPath)).toBe(true);
+    expect(sessionCache.crossBrowserHtml).toBeDefined();
+
+    // Classic IIFE content script should not fail with top-level await
+    const csJs = await Bun.file(join(chromeRes.outDir, "content-scripts", "content.js")).text();
+    expect(csJs).toContain("IIFE safe locale entry");
+
+    // Second target (Firefox) reuses HTML pass from Chrome via sessionCache
+    const ffRes = await buildExtension(tmpDir, {
+      browser: "firefox",
+      plugins: [packedLocalesPlugin({ rootDir: tmpDir })],
+      sessionCache,
+    });
+    expect(existsSync(join(ffRes.outDir, "popup.html"))).toBe(true);
+
+    // Destructured cookies + bracketed alarms should not be flagged as UNUSED_PERMISSION
+    const audit = await auditExtension(tmpDir);
+    expect(audit.findings.some((f) => f.code === "UNUSED_PERMISSION")).toBe(false);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("supports CRXJS-style ?script and ?script&module dynamic scripting imports", async () => {
+  const { buildExtension, prepareProject } = await import("../src/index");
+  const tmpDir = join(import.meta.dir, ".tmp-query-script");
+  await rm(tmpDir, { recursive: true, force: true });
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "lib"), { recursive: true });
+
+  await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "query-script", version: "1.0.0" }));
+  await Bun.write(
+    join(tmpDir, "bunext.config.json"),
+    JSON.stringify({ manifest: { name: "QueryScript", version: "1.0.0", permissions: ["scripting"] } }),
+  );
+  await Bun.write(join(tmpDir, "lib", "inject-iife.ts"), `console.log("injected-iife");\n`);
+  await Bun.write(join(tmpDir, "lib", "inject-esm.ts"), `export const greeting = "injected-esm";\n`);
+  await Bun.write(
+    join(tmpDir, "entrypoints", "background.ts"),
+    `import iifeScript from "../lib/inject-iife.ts?script";\nimport esmScript from "../lib/inject-esm.ts?script&module";\nconsole.log(iifeScript, esmScript);\n`,
+  );
+
+  try {
+    const prep = await prepareProject(tmpDir);
+    const dts = await Bun.file(prep.importsDtsPath).text();
+    expect(dts).toContain('declare module "*?script"');
+    expect(dts).toContain('declare module "*?script&module"');
+
+    const res = await buildExtension(tmpDir, { browser: "chrome" });
+    const bgText = await Bun.file(join(res.outDir, "background.js")).text();
+    const m1 = bgText.match(/content-scripts\/inject-iife-[a-z0-9]+\.js/);
+    const m2 = bgText.match(/content-scripts\/inject-esm-[a-z0-9]+\.js/);
+    expect(m1).not.toBeNull();
+    expect(m2).not.toBeNull();
+    expect(existsSync(join(res.outDir, m1![0]!))).toBe(true);
+    expect(existsSync(join(res.outDir, m2![0]!))).toBe(true);
+    expect(await Bun.file(join(res.outDir, m1![0]!)).text()).toContain("injected-iife");
+    expect(await Bun.file(join(res.outDir, m2![0]!)).text()).toContain("injected-esm");
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("migrateCrxjsProject evaluates manifest.config.ts, rewrites vite scripts, and builds with bunext", async () => {
+  const { buildExtension, migrateCrxjsProject } = await import("../src/index");
+  const { cp: fsCp } = await import("node:fs/promises");
+  const fixtureDir = join(import.meta.dir, "..", "bench", "fixture-crxjs");
+  const tmpDir = join(import.meta.dir, ".tmp-crxjs-migrate");
+  await rm(tmpDir, { recursive: true, force: true });
+  try {
+    await fsCp(fixtureDir, tmpDir, {
+      recursive: true,
+      filter: (src) => !src.includes("node_modules") && !src.includes("dist"),
+    });
+    const res = await migrateCrxjsProject(tmpDir, { dryRun: false });
+    expect(res.actions.some((a) => a.description.includes("manifest.config.ts"))).toBe(true);
+    expect(res.actions.some((a) => a.description.includes("vite to bunext"))).toBe(true);
+
+    const pkg = JSON.parse(await Bun.file(join(tmpDir, "package.json")).text());
+    expect(pkg.scripts.dev).toBe("bunext dev");
+    expect(pkg.scripts.build).toBe("bunext build");
+    expect(existsSync(join(tmpDir, "bunext.config.ts"))).toBe(true);
+    expect(existsSync(join(tmpDir, "entrypoints", "popup.html"))).toBe(true);
+    expect(existsSync(join(tmpDir, "entrypoints", "background.ts"))).toBe(true);
+
+    const built = await buildExtension(tmpDir, { browser: "chrome" });
+    expect(existsSync(built.manifestPath)).toBe(true);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("parity explains background.type=module + sizeBreakdown, check needsManualReview, and migrate vite hints", async () => {
+  const { checkWxtProject, compareBuildOutputs, migrateWxtProject } = await import("../src/index");
+  const tmpDir = join(import.meta.dir, ".tmp-dx-parity-review");
+  await rm(tmpDir, { recursive: true, force: true });
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "exp", "_locales", "en"), { recursive: true });
+  await mkdir(join(tmpDir, "act", "_locales", "en"), { recursive: true });
+
+  await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "dx-parity", version: "1.0.0" }));
+  await Bun.write(
+    join(tmpDir, "wxt.config.ts"),
+    `export default { vite: () => ({ build: { modulePreload: false }, plugins: [tailwindcss(), svelte()] }) };\n`,
+  );
+  await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `export default () => {};\n`);
+  await Bun.write(
+    join(tmpDir, "exp", "manifest.json"),
+    JSON.stringify({ manifest_version: 3, name: "T", version: "1.0.0", background: { service_worker: "background.js" } }),
+  );
+  await Bun.write(
+    join(tmpDir, "act", "manifest.json"),
+    JSON.stringify({ manifest_version: 3, name: "T", version: "1.0.0", background: { service_worker: "background.js", type: "module" } }),
+  );
+  await Bun.write(join(tmpDir, "exp", "background.js"), "console.log('a');\n");
+  await Bun.write(join(tmpDir, "act", "background.js"), "console.log('a_longer');\n");
+  await Bun.write(join(tmpDir, "exp", "_locales", "en", "messages.json"), "{}");
+  await Bun.write(join(tmpDir, "act", "_locales", "en", "messages.json"), "{}");
+
+  try {
+    const parity = await compareBuildOutputs(join(tmpDir, "exp"), join(tmpDir, "act"));
+    expect(parity.compatible).toBe(false);
+    expect(parity.runtimeCompatible).toBe(true);
+    expect(parity.background.bundlerExpectedDiff).toBe(true);
+    expect(parity.background.note).toContain('type": "module"');
+    expect(parity.sizeBreakdown.total.deltaBytes).toBeGreaterThan(0);
+    expect(parity.sizeBreakdown.js.deltaBytes).toBeGreaterThan(0);
+
+    const check = await checkWxtProject(tmpDir);
+    expect(check.ready).toBe(true);
+    expect(check.needsManualReview).toBe(true);
+    expect(check.reviewChecklist.length).toBe(check.warnings.length);
+
+    const mig = await migrateWxtProject(tmpDir, { dryRun: true });
+    expect(mig.warnings.some((w) => w.includes("tailwindPlugin()") && w.includes("sveltePlugin()"))).toBe(true);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("verifyDeterministicBuild and simulateServiceWorkerRestart preserve storage across worker idle", async () => {
+  const { createFakeBrowserApi, simulateServiceWorkerRestart, verifyDeterministicBuild } = await import(
+    "../src/index"
+  );
+  const tmpDir = join(import.meta.dir, ".tmp-det-sw-restart");
+  await rm(tmpDir, { recursive: true, force: true });
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "det-sw", version: "1.0.0" }));
+  await Bun.write(
+    join(tmpDir, "bunext.config.json"),
+    JSON.stringify({ manifest: { name: "DetSW", version: "1.0.0", permissions: ["storage"] } }),
+  );
+  await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `console.log("bg");\n`);
+
+  try {
+    const det = await verifyDeterministicBuild(tmpDir, { browser: "chrome" });
+    expect(det.deterministic).toBe(true);
+    expect(det.build1Count).toBe(det.build2Count);
+    expect(det.onlyInBuild1).toEqual([]);
+    expect(det.onlyInBuild2).toEqual([]);
+    expect(det.changedFiles).toEqual([]);
+
+    const api = createFakeBrowserApi("sw-test");
+    const setupWorker = (b: typeof api) => {
+      b.runtime.onMessage.addListener((_msg, _sender, sendResponse) => {
+        void b.storage.local.get("persisted").then((res) => sendResponse({ ok: true, persisted: res.persisted }));
+        return true;
+      });
+    };
+    setupWorker(api);
+    await api.storage.local.set({ persisted: 42 });
+    expect(await api.runtime.sendMessage({ ping: 1 })).toEqual({ ok: true, persisted: 42 });
+
+    // Idle termination without re-registering listeners drops handlers but keeps storage
+    await simulateServiceWorkerRestart(api);
+    expect(await api.runtime.sendMessage({ ping: 2 })).toBeUndefined();
+    expect(await api.storage.local.get("persisted")).toEqual({ persisted: 42 });
+
+    // Restart with top-level listener setup restores message handling + persisted storage
+    await simulateServiceWorkerRestart(api, setupWorker);
+    expect(await api.runtime.sendMessage({ ping: 3 })).toEqual({ ok: true, persisted: 42 });
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }

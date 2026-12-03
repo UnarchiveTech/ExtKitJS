@@ -243,6 +243,33 @@ export interface BuildSessionCache {
   tailwindPlugins?: Map<string, Awaited<ReturnType<typeof loadBunTailwindPlugin>>>;
   autoFrameworks?: Map<string, ReturnType<typeof loadAutoFrameworkPlugins>>;
   passCache?: Map<string, CachedPassRecord>;
+  hasBrowserBranchingByDir?: Map<string, boolean>;
+  crossBrowserHtml?: { key: string; outDir: string; record: CachedPassRecord };
+}
+
+function filterPluginsForFormat(
+  plugins: import("bun").BunPlugin[],
+  format: "esm" | "iife",
+): import("bun").BunPlugin[] {
+  return format === "iife"
+    ? plugins.filter((p) => p.name !== "bunext-packed-locales")
+    : plugins;
+}
+
+async function detectBrowserEnvBranching(srcDir: string): Promise<boolean> {
+  if (!existsSync(srcDir)) return false;
+  const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,vue,svelte}");
+  for await (const rel of glob.scan({ cwd: srcDir, onlyFiles: true })) {
+    const norm = rel.replaceAll("\\", "/");
+    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".bunext/")) continue;
+    try {
+      const txt = await Bun.file(join(srcDir, rel)).text();
+      if (/\bimport\.meta\.env\.(?:BROWSER|CHROME|FIREFOX|SAFARI|EDGE|OPERA)\b/.test(txt)) {
+        return true;
+      }
+    } catch {}
+  }
+  return false;
 }
 
 export interface BuildOptions extends LoadConfigOverrides {
@@ -611,6 +638,7 @@ export async function buildExtension(
   let passesMs = 0;
   const passTimings: Record<string, number> = {};
   const skippedPasses: string[] = [];
+  const crossBrowserKey = `${config.rootDir}|mv${config.manifestVersion}|${options.mode ?? "production"}|${config.minify}|${config.sourcemap}`;
   const passCache = cache ? (cache.passCache ??= new Map()) : undefined;
   const rawChangedList = options.changedFiles ?? (options.changedFile ? [options.changedFile] : []);
   const changedAbsList = rawChangedList.map((f) => resolve(config.rootDir, f));
@@ -686,11 +714,12 @@ export async function buildExtension(
     },
   };
   const workerEntries = new Map<string, string>();
+  const scriptEntries = new Map<string, { outName: string; isModule: boolean }>();
   const scriptPluginsNoAssets = [
     createAliasPlugin(config.alias),
     createAutoImportsPlugin(),
     createJsoncPlugin(),
-    createQueryImportsPlugin(workerEntries, config.rootDir, config.alias),
+    createQueryImportsPlugin(workerEntries, config.rootDir, config.alias, scriptEntries),
     jsxInJsPlugin,
     ...plasmoPlugins,
     ...config.plugins,
@@ -769,7 +798,7 @@ export async function buildExtension(
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: passPlugins,
+      plugins: filterPluginsForFormat(passPlugins, bgFormat),
       naming: {
         entry: bgEntries.length === 1 ? "background.[ext]" : "[dir]/[name].[ext]",
         asset: "assets/[name]-[hash].[ext]",
@@ -827,7 +856,29 @@ export async function buildExtension(
 
   const runHtmlPass = async () => {
     if (htmlEntries.length === 0) return;
-    const cached = await tryRestorePass("html");
+    let cached = await tryRestorePass("html");
+    let sourceDir = finalOutDir;
+    if (!cached && changedAbsList.length === 0 && cache?.crossBrowserHtml?.key === crossBrowserKey) {
+      let hasBranching = cache.hasBrowserBranchingByDir?.get(config.srcDir);
+      if (hasBranching === undefined) {
+        hasBranching = await detectBrowserEnvBranching(config.srcDir);
+        (cache.hasBrowserBranchingByDir ??= new Map()).set(config.srcDir, hasBranching);
+      }
+      if (!hasBranching) {
+        const xb = cache.crossBrowserHtml;
+        if (xb.record.relOutputs.every((rel) => existsSync(join(xb.outDir, rel)))) {
+          for (const rel of xb.record.relOutputs) {
+            const dest = join(config.outDir, rel);
+            await mkdir(dirname(dest), { recursive: true });
+            await copyFile(join(xb.outDir, rel), dest);
+            emittedOutputs.push(dest);
+          }
+          cached = xb.record;
+          sourceDir = xb.outDir;
+          if (xb.record.hasWasm) hasWasm = true;
+        }
+      }
+    }
     if (cached) {
       for (const [k, rel] of Object.entries(cached.htmlFiles ?? {})) {
         htmlFiles[k as keyof typeof htmlFiles] = join(config.outDir, rel);
@@ -835,6 +886,7 @@ export async function buildExtension(
       for (const rel of cached.unlistedHtmlRels ?? []) {
         unlistedHtmlFiles.push(join(config.outDir, rel));
       }
+      void sourceDir;
       return;
     }
     const t0 = performance.now();
@@ -1010,7 +1062,7 @@ export async function buildExtension(
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: [createDepTrackerPlugin(deps), ...contentPassPlugins],
+      plugins: filterPluginsForFormat([createDepTrackerPlugin(deps), ...contentPassPlugins], isEsmContent ? "esm" : "iife"),
       naming: {
         entry: `${entry.name}.[ext]`,
         asset: `${entry.name}-[name]-[hash].[ext]`,
@@ -1096,7 +1148,7 @@ export async function buildExtension(
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: clientPlugins,
+      plugins: filterPluginsForFormat(clientPlugins, "iife"),
       naming: { entry: `${entry.name}.[ext]` },
       define: {
         ...envDefine,
@@ -1186,7 +1238,7 @@ if (typeof (Mod as any).default === "function") {
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: clientPlugins,
+      plugins: filterPluginsForFormat(clientPlugins, "iife"),
       naming: {
         entry: "[dir]/[name].[ext]",
         chunk: options.devReloadPort ? "chunks/[name].[ext]" : "chunks/[name]-[hash].[ext]",
@@ -1280,7 +1332,7 @@ if (typeof (Mod as any).default === "function") {
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: batchPlugins,
+      plugins: filterPluginsForFormat(batchPlugins, "iife"),
       naming: {
         entry: "[name].[ext]",
         asset: "[name]-[hash].[ext]",
@@ -1359,13 +1411,48 @@ if (typeof (Mod as any).default === "function") {
         target: "browser",
         format: "iife",
         splitting: false,
-        plugins: basePlugins.filter((p) => p.name !== "bunext-query-imports"),
+        plugins: filterPluginsForFormat(basePlugins.filter((p) => p.name !== "bunext-query-imports"), "iife"),
         naming: { entry: outName },
       });
       if (!wRes.success) {
         throw new Error(`Worker build (${workerInput}) failed:\n${formatBuildLogs(wRes.logs)}`);
       }
       for (const out of wRes.outputs) {
+        emittedOutputs.push(out.path);
+        if (out.path.endsWith(".wasm")) hasWasm = true;
+      }
+    }
+  }
+
+  // Pass 3C: Bundle collected ?script / ?script&module entrypoints into content-scripts/
+  if (scriptEntries.size > 0) {
+    const scriptsDir = join(config.outDir, "content-scripts");
+    await mkdir(scriptsDir, { recursive: true });
+    for (const [scriptInput, meta] of scriptEntries.entries()) {
+      const scriptFormat: "esm" | "iife" = meta.isModule ? "esm" : "iife";
+      const sRes = await Bun.build({
+        entrypoints: [scriptInput],
+        outdir: scriptsDir,
+        publicPath: meta.isModule ? "/content-scripts/chunks/" : "/content-scripts/",
+        target: "browser",
+        format: scriptFormat,
+        splitting: false,
+        minify: config.minify,
+        drop: config.dropConsole ? ["console"] : undefined,
+        sourcemap: config.sourcemap,
+        external: config.external,
+        reactCompiler: config.reactCompiler,
+        plugins: filterPluginsForFormat(
+          basePlugins.filter((p) => p.name !== "bunext-query-imports"),
+          scriptFormat,
+        ),
+        naming: { entry: meta.outName },
+        define: envDefine,
+      });
+      if (!sRes.success) {
+        throw new Error(`Dynamic script build (${scriptInput}) failed:\n${formatBuildLogs(sRes.logs)}`);
+      }
+      for (const out of sRes.outputs) {
         emittedOutputs.push(out.path);
         if (out.path.endsWith(".wasm")) hasWasm = true;
       }
@@ -1536,6 +1623,10 @@ if (typeof (Mod as any).default === "function") {
   const tSwapStart = performance.now();
   await swapStagedOutDir(stageDir, finalOutDir);
   const swapMs = Math.round((performance.now() - tSwapStart) * 100) / 100;
+  const htmlRec = passCache?.get("html");
+  if (cache && htmlRec && cache.crossBrowserHtml?.key !== crossBrowserKey) {
+    cache.crossBrowserHtml = { key: crossBrowserKey, outDir: finalOutDir, record: htmlRec };
+  }
   config = { ...config, outDir: finalOutDir };
   const finalOutputs = stagedOutputs.map((p) =>
     p.startsWith(stageDir) ? finalOutDir + p.slice(stageDir.length) : p,

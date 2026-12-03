@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { isPlasmoProject, readPlasmoPackageManifest } from "./plasmo";
+import { resolveRuntimeModule } from "./runtime-resolve";
 import { readWxtConfigFallback } from "./wxt-migrate";
 import type {
   BunextConfig,
@@ -115,7 +116,7 @@ export async function loadConfig(
                 setup(b) {
                   b.onResolve({ filter: /^bunext(\/.*)?$/ }, (a) => {
                     const sub = a.path === "bunext" ? "index" : a.path.slice("bunext/".length);
-                    return { path: join(import.meta.dir, `${sub}.ts`) };
+                    return { path: resolveRuntimeModule(sub === "test" ? "testing" : sub) };
                   });
                 },
               },

@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
+import { readBuiltLocales, resolveManifestMsg } from "./assets";
 import { loadConfig, type LoadConfigOverrides } from "./config";
 import { discoverEntrypoints } from "./entrypoints";
+import { STORE_LIMITS, readDetailedListingMetadata, scanLocaleScreenshots } from "./listing";
 import { readZipEntry } from "./pack";
 
 const API_TO_PERMISSION: Record<string, string> = {
@@ -116,6 +118,22 @@ export async function auditExtension(
       }
     }
 
+    // Detect bracketed (`chrome["cookies"]`) and destructured (`const { cookies } = chrome`) wrapper access
+    for (const bMatch of code.matchAll(/\b(?:chrome|browser)\s*\[\s*["'`]([a-zA-Z0-9_]+)["'`]\s*\]/g)) {
+      const api = bMatch[1];
+      if (api && API_TO_PERMISSION[api]) {
+        detectedApis.add(API_TO_PERMISSION[api]);
+      }
+    }
+    for (const dMatch of codeForScan.matchAll(/\b(?:const|let|var)\s*\{([^}]+)\}\s*=\s*(?:globalThis\.)?(?:chrome|browser)\b/g)) {
+      for (const part of dMatch[1]!.split(",")) {
+        const key = part.trim().split(/[:=\s]/)[0]?.trim();
+        if (key && API_TO_PERMISSION[key]) {
+          detectedApis.add(API_TO_PERMISSION[key]);
+        }
+      }
+    }
+
     if (/\beval\s*\(/.test(code) || /\bnew\s+Function\s*\(/.test(code)) {
       findings.push({
         level: "error",
@@ -140,21 +158,28 @@ export async function auditExtension(
 
     if (
       config.manifestVersion === 3 &&
-      /(?:^|[\\/])background(?:[\\/]|$|\.)/.test(rel) &&
-      (/(?:setTimeout|setInterval|\.then)\s*\([^)]*(?:browser|chrome)\.[a-zA-Z0-9_.]+\.addListener\s*\(/s.test(
-        codeForScan,
-      ) ||
-        /\basync\b[^}]*\bawait\b[^}]*(?:browser|chrome)\.[a-zA-Z0-9_.]+\.addListener\s*\(/.test(
-          codeForScan,
-        ))
+      /(?:^|[\\/])background(?:[\\/]|$|\.)/.test(rel)
     ) {
-      findings.push({
-        level: "warn",
-        code: "SW_NON_TOPLEVEL_LISTENER",
-        file: rel,
-        message:
-          "Detected event listener registered after `await` or inside async callback/timer in MV3 background; register listeners synchronously at top level so Chrome wakes the service worker.",
-      });
+      const hasNonTopLevelTimerListener =
+        /(?:setTimeout|setInterval)\s*\(\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z0-9_$]+)\s*=>\s*\{[^}]*(?:browser|chrome)\.[a-zA-Z0-9_.]+\.addListener\s*\(/s.test(
+          codeForScan,
+        ) ||
+        /(?:setTimeout|setInterval)\s*\(\s*(?:async\s+)?function\b[^{]*\{[^}]*(?:browser|chrome)\.[a-zA-Z0-9_.]+\.addListener\s*\(/s.test(
+          codeForScan,
+        );
+      const hasAsyncAwaitListener =
+        /\basync\b[^{]*\{[^}]*\bawait\b[^}]*(?:browser|chrome)\.[a-zA-Z0-9_.]+\.addListener\s*\(/s.test(
+          codeForScan,
+        );
+      if (hasNonTopLevelTimerListener || hasAsyncAwaitListener) {
+        findings.push({
+          level: "warn",
+          code: "SW_NON_TOPLEVEL_LISTENER",
+          file: rel,
+          message:
+            "Detected event listener registered after `await` or inside async callback/timer in MV3 background; register listeners synchronously at top level so Chrome wakes the service worker.",
+        });
+      }
     }
   }
 
@@ -383,6 +408,115 @@ export async function auditExtension(
           });
         }
       }
+
+      const builtLocales = await readBuiltLocales(config.outDir);
+      const manifestMsgFields: Array<[string, unknown]> = [
+        ["name", m.name],
+        ["description", m.description],
+        ["short_name", m.short_name],
+        ["action.default_title", (m.action as { default_title?: unknown } | undefined)?.default_title],
+        ["browser_action.default_title", (m.browser_action as { default_title?: unknown } | undefined)?.default_title],
+        ["page_action.default_title", (m.page_action as { default_title?: unknown } | undefined)?.default_title],
+      ];
+      const usesMsgPlaceholder = manifestMsgFields.some(
+        ([, v]) => typeof v === "string" && /__MSG_[A-Za-z0-9_@]+__/.test(v),
+      );
+      if (usesMsgPlaceholder && typeof m.default_locale !== "string") {
+        findings.push({
+          level: "error",
+          code: "MISSING_DEFAULT_LOCALE",
+          file: "manifest.json",
+          message: `Manifest uses __MSG_*__ placeholders, but "default_locale" is not set.`,
+        });
+      }
+      if (typeof m.default_locale === "string" && builtLocales.has(m.default_locale)) {
+        const defMessages = builtLocales.get(m.default_locale)!;
+        for (const [field, val] of manifestMsgFields) {
+          if (typeof val !== "string") continue;
+          const { missingKeys } = resolveManifestMsg(val, defMessages);
+          for (const key of missingKeys) {
+            findings.push({
+              level: "error",
+              code: "MISSING_MANIFEST_MSG_KEY",
+              file: `_locales/${m.default_locale}/messages.json`,
+              message: `Manifest field "${field}" references __MSG_${key}__, which is missing from default locale "${m.default_locale}".`,
+            });
+          }
+        }
+      }
+
+      // Store-specific character & media limits per locale
+      const storeLimits = STORE_LIMITS[config.browser] ?? STORE_LIMITS.chrome;
+      const localeCheckEntries: Array<[string, Record<string, string> | undefined]> =
+        builtLocales.size > 0
+          ? [...builtLocales.entries()]
+          : [["default", undefined]];
+      for (const [lang, msgs] of localeCheckEntries) {
+        const prefix = msgs ? `[${lang}] ` : "";
+        const targetFile = msgs ? `_locales/${lang}/messages.json` : "manifest.json";
+        if (typeof m.name === "string") {
+          const resolvedName = resolveManifestMsg(m.name, msgs).text;
+          if (resolvedName.length > storeLimits.nameMax) {
+            findings.push({
+              level: "warn",
+              code: "CWS_NAME_TOO_LONG",
+              file: targetFile,
+              message: `${prefix}Extension name is ${resolvedName.length} characters (${config.browser} max is ${storeLimits.nameMax}).`,
+            });
+          }
+        }
+        if (typeof m.description === "string") {
+          const resolvedDesc = resolveManifestMsg(m.description, msgs).text;
+          if (resolvedDesc.length > storeLimits.descriptionMax) {
+            findings.push({
+              level: "warn",
+              code: "CWS_DESCRIPTION_TOO_LONG",
+              file: targetFile,
+              message: `${prefix}Extension description is ${resolvedDesc.length} characters (${config.browser} max is ${storeLimits.descriptionMax}).`,
+            });
+          }
+        }
+        if (msgs) {
+          const { meta } = await readDetailedListingMetadata(config.rootDir, config.srcDir, lang);
+          const listingFile = `store-listing/${lang}.md`;
+          if (storeLimits.subtitleMax && meta.subtitle && meta.subtitle.length > storeLimits.subtitleMax) {
+            findings.push({
+              level: "warn",
+              code: "STORE_SUBTITLE_TOO_LONG",
+              file: listingFile,
+              message: `[${lang}] Subtitle is ${meta.subtitle.length} characters (${config.browser} max is ${storeLimits.subtitleMax}).`,
+            });
+          }
+          if (storeLimits.keywordsMax && meta.keywords && meta.keywords.length > storeLimits.keywordsMax) {
+            findings.push({
+              level: "warn",
+              code: "STORE_KEYWORDS_TOO_LONG",
+              file: listingFile,
+              message: `[${lang}] Keywords are ${meta.keywords.length} characters (${config.browser} max is ${storeLimits.keywordsMax}).`,
+            });
+          }
+          if (storeLimits.promoTextMax && meta.promoText && meta.promoText.length > storeLimits.promoTextMax) {
+            findings.push({
+              level: "warn",
+              code: "STORE_PROMO_TEXT_TOO_LONG",
+              file: listingFile,
+              message: `[${lang}] Promotional text is ${meta.promoText.length} characters (${config.browser} max is ${storeLimits.promoTextMax}).`,
+            });
+          }
+          const screenshots = await scanLocaleScreenshots(config.rootDir, config.srcDir, lang, storeLimits);
+          for (const shot of screenshots) {
+            if (!shot.validSize && shot.width && shot.height) {
+              const expected = storeLimits.screenshotSizes?.map(([w, h]) => `${w}x${h}`).join(" or ") ?? "";
+              findings.push({
+                level: "warn",
+                code: "INVALID_SCREENSHOT_SIZE",
+                file: `store-listing/${shot.file}`,
+                message: `[${lang}] Screenshot ${shot.file} is ${shot.width}x${shot.height}; ${config.browser} requires ${expected}.`,
+              });
+            }
+          }
+        }
+      }
       if (m.manifest_version === 2) {
         if (m.action) {
           findings.push({
@@ -399,6 +533,53 @@ export async function auditExtension(
             file: "manifest.json",
             message: `MV2 manifest does not support "host_permissions"; put host patterns in "permissions".`,
           });
+        }
+      }
+      if (config.browser === "safari") {
+        const perms = Array.isArray(m.permissions) ? (m.permissions as unknown[]) : [];
+        for (const unsupported of ["offscreen", "sidePanel", "declarativeNetRequestWithHostAccess"]) {
+          if (perms.includes(unsupported)) {
+            findings.push({
+              level: "warn",
+              code: "SAFARI_UNSUPPORTED_PERMISSION",
+              file: "manifest.json",
+              message: `Permission "${unsupported}" is not supported in Safari WebExtensions.`,
+            });
+          }
+        }
+        if ((m.browser_specific_settings as { gecko?: unknown } | undefined)?.gecko) {
+          findings.push({
+            level: "warn",
+            code: "SAFARI_GECKO_KEY",
+            file: "manifest.json",
+            message: `Manifest contains Firefox "browser_specific_settings.gecko" on Safari target.`,
+          });
+        }
+        if (
+          Array.isArray(m.web_accessible_resources) &&
+          m.web_accessible_resources.some(
+            (entry) => entry && typeof entry === "object" && (entry as { use_dynamic_url?: boolean }).use_dynamic_url === true,
+          )
+        ) {
+          findings.push({
+            level: "warn",
+            code: "SAFARI_DYNAMIC_URL_WAR",
+            file: "manifest.json",
+            message: `"use_dynamic_url: true" in web_accessible_resources has limited support in Safari WebKit.`,
+          });
+        }
+      }
+      if (config.browser === "firefox" || config.browser === "firefox-android") {
+        const perms = Array.isArray(m.permissions) ? (m.permissions as unknown[]) : [];
+        for (const unsupported of ["offscreen", "sidePanel"]) {
+          if (perms.includes(unsupported)) {
+            findings.push({
+              level: "warn",
+              code: "FIREFOX_UNSUPPORTED_PERMISSION",
+              file: "manifest.json",
+              message: `Permission "${unsupported}" is not supported in Firefox (use sidebar_action for sidebars).`,
+            });
+          }
         }
       }
       if (Array.isArray(m.web_accessible_resources) && m.web_accessible_resources.length > 0) {

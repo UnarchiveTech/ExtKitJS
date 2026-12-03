@@ -4,30 +4,61 @@
   "description": "Bun-native Web Extension framework",
   "license": "MIT",
   "files": [
+    "dist",
     "src",
     "README.md",
     "MIGRATION.md",
+    "CONTRIBUTING.md",
     "LICENSE"
   ],
   "type": "module",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./client": "./src/client.ts",
-    "./frameworks": "./src/frameworks.ts",
-    "./react": "./src/react.ts",
-    "./storage": "./src/storage.ts",
-    "./test": "./src/testing.ts",
-    "./testing": "./src/testing.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./frameworks": {
+      "types": "./dist/frameworks.d.ts",
+      "default": "./dist/frameworks.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./storage": {
+      "types": "./dist/storage.d.ts",
+      "default": "./dist/storage.js"
+    },
+    "./test": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./svelte-test": {
+      "types": "./dist/svelte-test.d.ts",
+      "default": "./dist/svelte-test.js"
+    }
   },
   "bin": {
-    "bunext": "./src/cli.ts"
+    "bunext": "./dist/cli.js"
   },
   "scripts": {
     "dev": "bun run src/cli.ts",
-    "build:cli": "bun build src/cli.ts src/client.ts src/react.ts src/storage.ts --outdir dist --target bun --external oxc-parser --external react",
+    "build:cli": "bun build src/cli.ts src/index.ts src/client.ts src/frameworks.ts src/react.ts src/storage.ts src/testing.ts src/svelte-test.ts --outdir dist --target bun --splitting --sourcemap=linked --external oxc-parser --external react && tsc --noEmit false --rootDir src --declaration --emitDeclarationOnly --outDir dist",
+    "build": "bun run build:cli",
+    "prepublishOnly": "bun run typecheck && bun run build:cli",
     "test": "bun test",
     "bench": "bun run bench/build.bench.ts",
     "bench:all": "bun run bench/compare-all.bench.ts",
+    "bench:crxjs": "bun run bench/crxjs-vs-bunext.bench.ts",
     "bench:plasmo": "bun run bench/plasmo-vs-bunext.bench.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -1,10 +1,11 @@
 import { createRequire } from "node:module";
 import { basename, join } from "node:path";
+import { resolveRuntimeModule } from "./runtime-resolve";
 import type { BuiltContentOutput, ManifestBuildInputs } from "./manifest";
 import type { DiscoveredEntrypoint, ResolvedBunextConfig } from "./types";
 
 function createViteRpcClientPlugin() {
-  const clientEntry = join(import.meta.dir, "client.ts").replaceAll("\\", "/");
+  const clientEntry = resolveRuntimeModule("client");
   const transpiler = new Bun.Transpiler({ loader: "ts" });
   return {
     name: "bunext-vite-rpc-client",

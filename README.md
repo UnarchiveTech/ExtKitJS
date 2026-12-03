@@ -1,5 +1,9 @@
 # `bunext`
 
+[![GitHub](https://img.shields.io/badge/GitHub-UnarchiveTech%2Fbunext-181717?logo=github)](https://github.com/UnarchiveTech/bunext)
+[![GitLab](https://img.shields.io/badge/GitLab-UnarchiveTech%2Fbunext-FC6D26?logo=gitlab)](https://gitlab.com/UnarchiveTech/bunext)
+[![Codeberg](https://img.shields.io/badge/Codeberg-UnarchiveTech%2Fbunext-2185D0?logo=codeberg)](https://codeberg.org/UnarchiveTech/bunext)
+
 **Bun-native Web Extension Framework** — fast, batteries-included, and WXT-compatible (`entrypoints/`), powered by Bun 1.4+ and `oxc-parser`.
 
 ## Why `bunext`?

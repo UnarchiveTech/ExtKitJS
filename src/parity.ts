@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { buildExtension } from "./build";
-import { loadConfig } from "./config";
+import { loadConfig, type LoadConfigOverrides } from "./config";
 import { explainManifestPermissions } from "./manifest";
 import type { BrowserTarget, BuildPluginPassReport, EntrypointKind, ManifestVersion } from "./types";
 
@@ -12,14 +12,21 @@ export interface ParityDiffItem {
   actual: unknown;
 }
 
+export interface ParitySizeCategory {
+  expectedBytes: number;
+  actualBytes: number;
+  deltaBytes: number;
+}
+
 export interface BuildParityReport {
   expectedDir: string;
   actualDir: string;
   compatible: boolean;
+  runtimeCompatible: boolean;
   permissions: { added: string[]; removed: string[] };
   permissionReasons: Record<string, string[]>;
   hostPermissions: { added: string[]; removed: string[] };
-  background: { expected: unknown; actual: unknown; match: boolean };
+  background: { expected: unknown; actual: unknown; match: boolean; bundlerExpectedDiff?: boolean; note?: string };
   pages: Record<string, { expected?: string; actual?: string; match: boolean }>;
   contentScripts: {
     expectedCount: number;
@@ -37,6 +44,13 @@ export interface BuildParityReport {
     onlyInExpected: string[];
     onlyInActual: string[];
     sharedCount: number;
+  };
+  sizeBreakdown: {
+    total: ParitySizeCategory;
+    js: ParitySizeCategory;
+    css: ParitySizeCategory;
+    locales: ParitySizeCategory;
+    assets: ParitySizeCategory;
   };
   summary: string[];
 }
@@ -206,43 +220,109 @@ export async function compareBuildOutputs(
   }
   const missingReferencedFiles = [...referencedFiles].filter((f) => !actFiles.has(f)).sort();
 
+async function computeSizeBuckets(dir: string, files: Set<string>) {
+  let js = 0;
+  let css = 0;
+  let locales = 0;
+  let assets = 0;
+  let total = 0;
+  for (const rel of files) {
+    const size = Bun.file(join(dir, rel)).size;
+    total += size;
+    if (rel.startsWith("_locales/")) {
+      locales += size;
+    } else if (rel.endsWith(".js") || rel.endsWith(".mjs")) {
+      js += size;
+    } else if (rel.endsWith(".css")) {
+      css += size;
+    } else {
+      assets += size;
+    }
+  }
+  return { total, js, css, locales, assets };
+}
+
   const pageMissing = Object.values(pages).some((p) => !p.match);
-  const compatible =
+  const expBgObj = (expBg && typeof expBg === "object" ? expBg : {}) as Record<string, unknown>;
+  const actBgObj = (actBg && typeof actBg === "object" ? actBg : {}) as Record<string, unknown>;
+  const bgBundlerExpectedDiff =
+    !bgMatch &&
+    typeof expBgObj.service_worker === "string" &&
+    expBgObj.service_worker === actBgObj.service_worker &&
+    (actBgObj.type === "module" || expBgObj.type === "module");
+  const bgNote = bgBundlerExpectedDiff
+    ? 'Expected ESM bundler difference: `"type": "module"` enables native ES module service worker loading in Chromium MV3 (runtime-equivalent).'
+    : undefined;
+
+  const coreCompatible =
     permissions.added.length === 0 &&
     permissions.removed.length === 0 &&
     hostPermissions.added.length === 0 &&
     hostPermissions.removed.length === 0 &&
-    bgMatch &&
     scopeDiffs.length === 0 &&
     warScopeDiffs.length === 0 &&
     missingResources.length === 0 &&
     missingReferencedFiles.length === 0 &&
     !pageMissing;
+  const compatible = coreCompatible && bgMatch;
+  const runtimeCompatible = coreCompatible && (bgMatch || bgBundlerExpectedDiff);
+
+  const expSizes = await computeSizeBuckets(absExpected, expFiles);
+  const actSizes = await computeSizeBuckets(absActual, actFiles);
+  const mkCat = (e: number, a: number): ParitySizeCategory => ({
+    expectedBytes: e,
+    actualBytes: a,
+    deltaBytes: a - e,
+  });
+  const sizeBreakdown = {
+    total: mkCat(expSizes.total, actSizes.total),
+    js: mkCat(expSizes.js, actSizes.js),
+    css: mkCat(expSizes.css, actSizes.css),
+    locales: mkCat(expSizes.locales, actSizes.locales),
+    assets: mkCat(expSizes.assets, actSizes.assets),
+  };
 
   const summary: string[] = [];
-  summary.push(`Parity: ${compatible ? "COMPATIBLE" : "DIFFS DETECTED"}`);
+  summary.push(
+    `Parity: ${compatible ? "COMPATIBLE" : runtimeCompatible ? "RUNTIME COMPATIBLE (expected bundler diffs)" : "DIFFS DETECTED"}`,
+  );
   if (permissions.added.length || permissions.removed.length) {
     summary.push(`Permissions: +[${permissions.added.join(", ")}] -[${permissions.removed.join(", ")}]`);
   }
   if (hostPermissions.added.length || hostPermissions.removed.length) {
     summary.push(`Host permissions: +[${hostPermissions.added.join(", ")}] -[${hostPermissions.removed.join(", ")}]`);
   }
-  if (!bgMatch) summary.push(`Background differs (expected=${JSON.stringify(expBg)}, actual=${JSON.stringify(actBg)})`);
+  if (!bgMatch) {
+    summary.push(
+      `Background differs (expected=${JSON.stringify(expBg)}, actual=${JSON.stringify(actBg)})${bgNote ? ` — ${bgNote}` : ""}`,
+    );
+  }
   if (scopeDiffs.length > 0) summary.push(`Content script scope diffs: ${scopeDiffs.length}`);
   if (missingResources.length > 0) summary.push(`Missing WAR resources: ${missingResources.join(", ")}`);
   if (warScopeDiffs.length > 0) summary.push(`WAR scope diffs: ${warScopeDiffs.length}`);
   if (missingReferencedFiles.length > 0) {
     summary.push(`Missing referenced files: ${missingReferencedFiles.join(", ")}`);
   }
+  const fmtDelta = (n: number) => `${n >= 0 ? "+" : ""}${(n / 1024).toFixed(1)} KiB`;
+  summary.push(
+    `Size delta: total ${fmtDelta(sizeBreakdown.total.deltaBytes)} (js ${fmtDelta(sizeBreakdown.js.deltaBytes)}, css ${fmtDelta(sizeBreakdown.css.deltaBytes)}, locales ${fmtDelta(sizeBreakdown.locales.deltaBytes)})`,
+  );
 
   return {
     expectedDir: absExpected,
     actualDir: absActual,
     compatible,
+    runtimeCompatible,
     permissions,
     permissionReasons,
     hostPermissions,
-    background: { expected: expBg, actual: actBg, match: bgMatch },
+    background: {
+      expected: expBg,
+      actual: actBg,
+      match: bgMatch,
+      ...(bgBundlerExpectedDiff ? { bundlerExpectedDiff: true } : {}),
+      ...(bgNote ? { note: bgNote } : {}),
+    },
     pages,
     contentScripts: { expectedCount: expCs.length, actualCount: actCs.length, scopeDiffs },
     webAccessibleResources: {
@@ -253,6 +333,7 @@ export async function compareBuildOutputs(
     },
     missingReferencedFiles,
     files: { onlyInExpected, onlyInActual, sharedCount },
+    sizeBreakdown,
     summary,
   };
 }
@@ -340,5 +421,76 @@ export async function inspectEntrypoint(
     emittedFiles,
     manifestSection,
     plugins: res.pluginReport ?? [],
+  };
+}
+
+export interface DeterministicBuildReport {
+  deterministic: boolean;
+  build1Count: number;
+  build2Count: number;
+  onlyInBuild1: string[];
+  onlyInBuild2: string[];
+  changedFiles: Array<{ path: string; hash1: string; hash2: string; size1: number; size2: number }>;
+}
+
+async function snapshotDirHashes(dir: string): Promise<Map<string, { sha256: string; size: number }>> {
+  const out = new Map<string, { sha256: string; size: number }>();
+  if (!existsSync(dir)) return out;
+  const glob = new Bun.Glob("**/*");
+  for await (const rel of glob.scan({ cwd: dir, onlyFiles: true })) {
+    const norm = rel.replaceAll("\\", "/");
+    const bytes = await Bun.file(join(dir, rel)).bytes();
+    const hasher = new Bun.CryptoHasher("sha256");
+    hasher.update(bytes);
+    out.set(norm, { sha256: hasher.digest("hex"), size: bytes.length });
+  }
+  return out;
+}
+
+/**
+ * Builds an extension twice from a clean output directory and compares all
+ * emitted file paths and SHA-256 hashes to detect non-deterministic outputs.
+ */
+export async function verifyDeterministicBuild(
+  rootDir = process.cwd(),
+  overrides: LoadConfigOverrides = {},
+): Promise<DeterministicBuildReport> {
+  const { rm } = await import("node:fs/promises");
+  const { loadConfig } = await import("./config");
+  const cfg = await loadConfig(rootDir, overrides);
+
+  await rm(cfg.outDir, { recursive: true, force: true });
+  await buildExtension(rootDir, overrides);
+  const snap1 = await snapshotDirHashes(cfg.outDir);
+
+  await rm(cfg.outDir, { recursive: true, force: true });
+  await buildExtension(rootDir, overrides);
+  const snap2 = await snapshotDirHashes(cfg.outDir);
+
+  const onlyInBuild1 = [...snap1.keys()].filter((k) => !snap2.has(k)).sort();
+  const onlyInBuild2 = [...snap2.keys()].filter((k) => !snap1.has(k)).sort();
+  const changedFiles: DeterministicBuildReport["changedFiles"] = [];
+  for (const [path, meta1] of snap1.entries()) {
+    const meta2 = snap2.get(path);
+    if (!meta2) continue;
+    if (meta1.sha256 !== meta2.sha256) {
+      changedFiles.push({
+        path,
+        hash1: meta1.sha256,
+        hash2: meta2.sha256,
+        size1: meta1.size,
+        size2: meta2.size,
+      });
+    }
+  }
+  changedFiles.sort((a, b) => a.path.localeCompare(b.path));
+
+  return {
+    deterministic: onlyInBuild1.length === 0 && onlyInBuild2.length === 0 && changedFiles.length === 0,
+    build1Count: snap1.size,
+    build2Count: snap2.size,
+    onlyInBuild1,
+    onlyInBuild2,
+    changedFiles,
   };
 }

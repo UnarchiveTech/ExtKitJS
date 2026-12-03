@@ -172,6 +172,14 @@ declare module "bunext/client" {
   export function registerMainWorldRpcRelay(allowed?: string[]): () => void;
   export function createMainWorldRpcClient(name: string): any;
 }
+declare module "*?script" {
+  const path: string;
+  export default path;
+}
+declare module "*?script&module" {
+  const path: string;
+  export default path;
+}
 declare module "bunext/storage" {
   export const storage: BunextStorageApi;
 }
@@ -317,6 +325,26 @@ ${permApiLines}
 ${standaloneDecls}`,
   );
 
+  const bunextBrowserDtsPath = join(typesDir, "bunext-browser.d.ts");
+  const hasChromeTypes =
+    existsSync(join(config.rootDir, "node_modules", "@types", "chrome")) ||
+    existsSync(join(config.rootDir, "..", "node_modules", "@types", "chrome")) ||
+    existsSync(join(config.rootDir, "..", "..", "node_modules", "@types", "chrome")) ||
+    (() => {
+      try {
+        Bun.resolveSync("@types/chrome/package.json", config.rootDir);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+  if (hasChromeTypes) {
+    await Bun.write(
+      bunextBrowserDtsPath,
+      `/// <reference types="chrome" />\nimport type {} from "bunext";\ndeclare module "bunext" {\n  interface BrowserApiAugmentation {\n    browser: typeof chrome;\n  }\n}\n`,
+    );
+  }
+
   const tsconfigPath = join(bunextDir, "tsconfig.json");
   await Bun.write(
     tsconfigPath,
@@ -331,7 +359,7 @@ ${standaloneDecls}`,
           skipLibCheck: true,
           strict: true,
         },
-        files: ["./types/imports.d.ts"],
+        files: ["./types/imports.d.ts", ...(hasChromeTypes ? ["./types/bunext-browser.d.ts"] : [])],
         include: ["../**/*", "./types/**/*.d.ts"],
       },
       null,
@@ -704,7 +732,9 @@ export function createExtensionAssetsPlugin(
           args.importer.endsWith(EXT_URL_SUFFIX) ||
           args.path.endsWith("?inline") ||
           args.path.endsWith("?raw") ||
-          args.path.endsWith("?worker")
+          args.path.endsWith("?worker") ||
+          args.path.endsWith("?script") ||
+          args.path.endsWith("?script&module")
         ) {
           return undefined;
         }
@@ -782,7 +812,9 @@ export function createMainWorldAssetsPlugin(rootDir?: string): BunPlugin {
           args.importer.endsWith(".css") ||
           args.path.endsWith("?inline") ||
           args.path.endsWith("?raw") ||
-          args.path.endsWith("?worker")
+          args.path.endsWith("?worker") ||
+          args.path.endsWith("?script") ||
+          args.path.endsWith("?script&module")
         ) {
           return undefined;
         }
@@ -816,6 +848,7 @@ export function createQueryImportsPlugin(
   workerEntries?: Map<string, string>,
   rootDir?: string,
   alias?: Record<string, string>,
+  scriptEntries?: Map<string, { outName: string; isModule: boolean }>,
 ): BunPlugin {
   const inlineCache = new Map<string, { contents: string; loader: "js" }>();
   return {
@@ -874,6 +907,31 @@ export function createQueryImportsPlugin(
           loader: "file",
         };
       });
+
+      builder.onResolve({ filter: /\?script(?:&module)?$/ }, (args) => {
+        const isModule = args.path.endsWith("&module");
+        const clean = args.path.replace(/\?script(?:&module)?$/, "");
+        const resolved = resolveQueryTarget(clean, args.importer, rootDir, alias);
+        return { path: resolved, namespace: isModule ? "bunext-script-module" : "bunext-script" };
+      });
+
+      const loadScriptQuery = (args: { path: string; namespace: string }) => {
+        const base = args.path
+          .replaceAll("\\", "/")
+          .split("/")
+          .pop()!
+          .replace(/\.[^.]+$/, "");
+        const outName = `${base}-${Bun.hash(args.path).toString(36)}.js`;
+        const isModule = args.namespace === "bunext-script-module";
+        scriptEntries?.set(args.path, { outName, isModule });
+        const relPath = `content-scripts/${outName}`;
+        return {
+          contents: `export default ${JSON.stringify(relPath)};\n`,
+          loader: "js" as const,
+        };
+      };
+      builder.onLoad({ filter: /.*/, namespace: "bunext-script" }, loadScriptQuery);
+      builder.onLoad({ filter: /.*/, namespace: "bunext-script-module" }, loadScriptQuery);
 
       builder.onResolve({ filter: /\?(?:worker(?:&inline)?|inline&worker)$/ }, (args) => {
         const isInlineWorker = args.path.includes("inline");

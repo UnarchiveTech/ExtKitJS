@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 /**
  * Resolves a `bunext` runtime module path whether running from `src/*.ts` or bundled `dist/*.js`.
  */
-export function resolveRuntimeModule(name: "client" | "react" | "storage"): string {
+export function resolveRuntimeModule(name: string): string {
   const candidates = [
     join(import.meta.dir, `${name}.ts`),
     join(import.meta.dir, `${name}.js`),

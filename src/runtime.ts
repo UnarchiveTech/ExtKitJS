@@ -23,8 +23,15 @@ export interface ContentScriptContext {
 
 export interface ContentScriptDefinition {
   matches: string[];
+  excludeMatches?: string[];
+  includeGlobs?: string[];
+  excludeGlobs?: string[];
   runAt?: "document_start" | "document_end" | "document_idle";
   allFrames?: boolean;
+  world?: "ISOLATED" | "MAIN";
+  registration?: "manifest" | "runtime";
+  matchAboutBlank?: boolean;
+  matchOriginAsFallback?: boolean;
   cssInjectionMode?: "manifest" | "ui" | "manual";
   main: (ctx: ContentScriptContext) => void | Promise<void>;
 }

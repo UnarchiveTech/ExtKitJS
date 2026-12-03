@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
 const REL_CHECK_EXTS = ["", ".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".cjs", ".css", ".json", "/index.ts", "/index.tsx", "/index.js"];
@@ -235,7 +235,12 @@ function stripPrefixedManifestKeys(raw: Record<string, any>): Record<string, any
  */
 export async function migrateExtensionJsProject(
   rootDir = process.cwd(),
-  options: { dryRun?: boolean; mv2ToMv3?: boolean } = {},
+  options: {
+    dryRun?: boolean;
+    mv2ToMv3?: boolean;
+    manifestOverride?: Record<string, any>;
+    baseRootOverride?: string;
+  } = {},
 ): Promise<ExtensionJsMigrateResult> {
   const absRoot = resolve(rootDir);
   const dryRun = options.dryRun ?? false;
@@ -246,9 +251,11 @@ export async function migrateExtensionJsProject(
   const manifestPath = existsSync(join(absRoot, "manifest.json"))
     ? join(absRoot, "manifest.json")
     : join(absRoot, "src", "manifest.json");
-  const baseRoot = dirname(manifestPath);
+  const baseRoot = options.baseRootOverride ?? dirname(manifestPath);
   let rawManifest: Record<string, any> = {};
-  if (existsSync(manifestPath)) {
+  if (options.manifestOverride) {
+    rawManifest = options.manifestOverride;
+  } else if (existsSync(manifestPath)) {
     try {
       rawManifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, any>;
     } catch {
@@ -461,12 +468,126 @@ export async function migrateExtensionJsProject(
   };
 }
 
+async function evaluateCrxjsManifestConfig(
+  configPath: string,
+): Promise<Record<string, any> | undefined> {
+  const tmpOut = join(dirname(configPath), ".bunext-crxjs-eval");
+  try {
+    const res = await Bun.build({
+      entrypoints: [configPath],
+      outdir: tmpOut,
+      target: "bun",
+      format: "esm",
+      plugins: [
+        {
+          name: "bunext-crxjs-shim",
+          setup(builder) {
+            builder.onResolve({ filter: /^@crxjs\/vite-plugin$/ }, () => ({
+              path: "@crxjs/vite-plugin",
+              namespace: "crxjs-shim",
+            }));
+            builder.onLoad({ filter: /.*/, namespace: "crxjs-shim" }, () => ({
+              contents: `export const defineManifest = (v) => typeof v === "function" ? v({ mode: "production", command: "build" }) : v;
+export const crx = () => ({ name: "crx" });
+`,
+              loader: "js",
+            }));
+          },
+        },
+      ],
+    });
+    if (!res.success || !res.outputs[0]) return undefined;
+    const mod = (await import(`${res.outputs[0].path}?t=${Date.now()}`)) as {
+      default?: unknown;
+    };
+    const val = typeof mod.default === "function"
+      ? await mod.default({ mode: "production", command: "build" })
+      : mod.default;
+    return val && typeof val === "object" ? (val as Record<string, any>) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    await rm(tmpOut, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 /**
- * Migrates a `@crxjs/vite-plugin` project into `entrypoints/` + `bunext.config.ts`.
+ * Migrates a `@crxjs/vite-plugin` project (`manifest.json` or `manifest.config.ts`)
+ * into `entrypoints/` + `bunext.config.ts` and updates `vite` scripts in `package.json`.
  */
 export async function migrateCrxjsProject(
   rootDir = process.cwd(),
   options: { dryRun?: boolean; mv2ToMv3?: boolean } = {},
 ): Promise<ExtensionJsMigrateResult> {
-  return migrateExtensionJsProject(rootDir, options);
+  const absRoot = resolve(rootDir);
+  const dryRun = options.dryRun ?? false;
+  let manifestOverride: Record<string, any> | undefined;
+  let baseRootOverride: string | undefined;
+  const extraActions: ExtensionJsMigrationAction[] = [];
+
+  if (!existsSync(join(absRoot, "manifest.json")) && !existsSync(join(absRoot, "src", "manifest.json"))) {
+    const configCandidates = [
+      join(absRoot, "manifest.config.ts"),
+      join(absRoot, "manifest.config.mts"),
+      join(absRoot, "manifest.config.js"),
+      join(absRoot, "manifest.config.mjs"),
+      join(absRoot, "src", "manifest.config.ts"),
+      join(absRoot, "src", "manifest.config.js"),
+    ];
+    const found = configCandidates.find((p) => existsSync(p));
+    if (found) {
+      manifestOverride = await evaluateCrxjsManifestConfig(found);
+      baseRootOverride = dirname(found);
+      if (manifestOverride) {
+        extraActions.push({
+          kind: "transform",
+          from: found,
+          to: join(absRoot, "bunext.config.ts"),
+          description: `Evaluate CRXJS manifest from ${relative(absRoot, found).replaceAll("\\", "/")}`,
+        });
+      }
+    }
+  }
+
+  const pkgPath = join(absRoot, "package.json");
+  if (existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as { scripts?: Record<string, string> };
+      if (pkg.scripts) {
+        let changed = false;
+        const nextScripts: Record<string, string> = {};
+        for (const [k, cmd] of Object.entries(pkg.scripts)) {
+          let next = cmd;
+          if (/\bvite\s+build\b/.test(next)) next = next.replace(/\bvite\s+build\b/g, "bunext build");
+          if (/^\s*(?:bunx\s+|npx\s+)?vite(?:\s+--.*)?\s*$/.test(next)) {
+            next = next.replace(/\bvite\b/, "bunext dev");
+          }
+          if (next !== cmd) changed = true;
+          nextScripts[k] = next;
+        }
+        if (changed) {
+          extraActions.push({
+            kind: "transform",
+            from: pkgPath,
+            to: pkgPath,
+            description: "Update package.json scripts from vite to bunext",
+          });
+          if (!dryRun) {
+            pkg.scripts = nextScripts;
+            await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
+          }
+        }
+      }
+    } catch {}
+  }
+
+  const res = await migrateExtensionJsProject(absRoot, {
+    ...options,
+    manifestOverride,
+    baseRootOverride,
+  });
+  return {
+    ...res,
+    actions: [...extraActions, ...res.actions],
+  };
 }

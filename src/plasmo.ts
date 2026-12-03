@@ -277,7 +277,7 @@ async function findPlasmoMessageHandlers(
 function generatePlasmoMessagesBridgeCode(
   handlers: Array<{ name: string; filePath: string }>,
 ): string {
-  const clientEntry = join(import.meta.dir, "client.ts").replaceAll("\\", "/");
+  const clientEntry = resolveRuntimeModule("client");
   const imports = handlers
     .map((h, i) => `import * as __msg_${i} from ${JSON.stringify(h.filePath.replaceAll("\\", "/"))};`)
     .join("\n");

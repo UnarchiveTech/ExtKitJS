@@ -1,0 +1,8 @@
+{
+  "manifest": {
+    "name": "Bunext Web Demo",
+    "version": "0.1.0",
+    "description": "Shared extension popup UI running both as an extension and as a static website preview.",
+    "permissions": ["storage"]
+  }
+}

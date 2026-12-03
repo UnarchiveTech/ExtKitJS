@@ -8,6 +8,8 @@ export interface MigrationCheckReport {
   extensionRoot?: string;
   isWxtProject: boolean;
   ready: boolean;
+  needsManualReview: boolean;
+  reviewChecklist: string[];
   entrypointsFound: string[];
   blockers: string[];
   warnings: string[];
@@ -98,6 +100,15 @@ export async function checkWxtProject(rootDir = process.cwd()): Promise<Migratio
   }
 
   for (const dir of pkgDirs) {
+    const hasBunextConfig = [
+      "bunext.config.ts",
+      "bunext.config.js",
+      "bunext.config.mjs",
+      "bunext.config.json",
+      "bunext.config.jsonc",
+    ].some((cfgFile) => existsSync(join(dir, cfgFile)));
+    if (hasBunextConfig) continue;
+
     for (const file of ["wxt.config.ts", "wxt.config.js", "wxt.config.mjs"]) {
       const full = join(dir, file);
       if (!existsSync(full)) continue;
@@ -148,6 +159,8 @@ export async function checkWxtProject(rootDir = process.cwd()): Promise<Migratio
     ...(extRoot !== absRoot ? { extensionRoot: extRoot } : {}),
     isWxtProject,
     ready: blockers.length === 0,
+    needsManualReview: warnings.length > 0,
+    reviewChecklist: [...warnings],
     entrypointsFound: entrypoints.map((e) => `${e.kind}:${e.name}`),
     blockers,
     warnings,

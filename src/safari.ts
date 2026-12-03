@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 export interface SafariConvertOptions {
   outDir: string;
   appName: string;
@@ -5,17 +8,53 @@ export interface SafariConvertOptions {
   projectLocation?: string;
 }
 
+export type SafariConvertStage =
+  | "assets-missing"
+  | "assets-ready-macos-required"
+  | "xcode-error"
+  | "xcode-ready";
+
+export interface SafariConvertResult {
+  ok: boolean;
+  stage: SafariConvertStage;
+  outDir: string;
+  manifestPath: string;
+  projectLocation?: string;
+  requiresMacOS: boolean;
+  message: string;
+}
+
 /**
- * Wraps a built Safari WebExtension bundle into an Xcode project on macOS.
+ * Verifies built Safari WebExtension assets (`manifest.json` in `outDir`) and wraps them
+ * into an Xcode project on macOS via `xcrun safari-web-extension-converter`.
  */
 export async function convertSafariExtension(
   options: SafariConvertOptions,
-): Promise<{ ok: boolean; message: string }> {
-  if (process.platform !== "darwin") {
+): Promise<SafariConvertResult> {
+  const manifestPath = join(options.outDir, "manifest.json");
+  const requiresMacOS = process.platform !== "darwin";
+
+  if (!existsSync(options.outDir) || !existsSync(manifestPath)) {
     return {
       ok: false,
-      message:
-        "Safari Xcode wrapper requires macOS with Xcode (`xcrun safari-web-extension-converter`). WebExtension assets were still built to outDir.",
+      stage: "assets-missing",
+      outDir: options.outDir,
+      manifestPath,
+      ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
+      requiresMacOS,
+      message: `Safari WebExtension assets missing: expected ${manifestPath}. Run \`bunext build --browser safari\` first.`,
+    };
+  }
+
+  if (requiresMacOS) {
+    return {
+      ok: false,
+      stage: "assets-ready-macos-required",
+      outDir: options.outDir,
+      manifestPath,
+      ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
+      requiresMacOS: true,
+      message: `Safari WebExtension assets verified at ${options.outDir} (manifest.json present). Xcode wrapping requires macOS with Xcode (\`xcrun safari-web-extension-converter\`).`,
     };
   }
 
@@ -34,8 +73,24 @@ export async function convertSafariExtension(
   const exitCode = await proc.exited;
   if (exitCode !== 0) {
     const err = await new Response(proc.stderr).text();
-    return { ok: false, message: err || `xcrun exited with code ${exitCode}` };
+    return {
+      ok: false,
+      stage: "xcode-error",
+      outDir: options.outDir,
+      manifestPath,
+      ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
+      requiresMacOS: false,
+      message: err || `xcrun exited with code ${exitCode}`,
+    };
   }
 
-  return { ok: true, message: "Safari Xcode project generated successfully." };
+  return {
+    ok: true,
+    stage: "xcode-ready",
+    outDir: options.outDir,
+    manifestPath,
+    ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
+    requiresMacOS: false,
+    message: `Safari Xcode project generated from ${options.outDir}${options.projectLocation ? ` at ${options.projectLocation}` : ""}.`,
+  };
 }

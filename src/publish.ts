@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { generateStoreListing } from "./listing";
 
 export type PublishTarget = "chrome" | "firefox" | "edge";
 
@@ -11,6 +12,10 @@ export interface PublishOptions {
   channel?: "listed" | "unlisted" | "beta";
   poll?: boolean;
   pollTimeoutMs?: number;
+  /** Sync localized name/summary/description to Firefox AMO v5 API from built locales + store-listing/*.md */
+  syncListingMetadata?: boolean;
+  /** Project root used when resolving store-listing metadata (defaults to process.cwd()) */
+  rootDir?: string;
   /** Chrome Web Store credentials */
   chrome?: {
     extensionId: string;
@@ -243,15 +248,70 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
     if (!f?.addonId || !f.jwtIssuer || !f.jwtSecret) {
       throw new Error("Missing Firefox AMO credentials (addonId, jwtIssuer, jwtSecret).");
     }
+
+    let amoPayload:
+      | {
+          name: Record<string, string>;
+          summary: Record<string, string>;
+          description?: Record<string, string>;
+          localeCount: number;
+        }
+      | undefined;
+    if (options.syncListingMetadata) {
+      const listing = await generateStoreListing(options.rootDir ?? process.cwd(), {
+        browser: "firefox",
+      });
+      if (listing.locales.length > 0) {
+        const nameMap: Record<string, string> = {};
+        const summaryMap: Record<string, string> = {};
+        const descMap: Record<string, string> = {};
+        for (const loc of listing.locales) {
+          const amoLocale = loc.locale.replace(/_/g, "-");
+          if (loc.name) nameMap[amoLocale] = loc.name;
+          if (loc.description) summaryMap[amoLocale] = loc.description;
+          if (loc.detailedDescription) descMap[amoLocale] = loc.detailedDescription;
+        }
+        amoPayload = {
+          name: nameMap,
+          summary: summaryMap,
+          ...(Object.keys(descMap).length > 0 ? { description: descMap } : {}),
+          localeCount: listing.locales.length,
+        };
+      }
+    }
+
     if (options.dryRun) {
+      const syncNote = amoPayload ? ` (${amoPayload.localeCount} locale(s) ready to sync)` : "";
       return {
         target: "firefox",
         archivePath: options.archivePath,
         dryRun: true,
         status: "validated",
-        message: `Dry-run validated Firefox AMO package for ${f.addonId}.`,
+        message: `Dry-run validated Firefox AMO package for ${f.addonId}${syncNote}.`,
       };
     }
+
+    const syncAmoMetadataIfNeeded = async () => {
+      if (!amoPayload) return;
+      const patchRes = await fetch(
+        `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(f.addonId)}/`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `JWT ${await signAmoJwt(f.jwtIssuer, f.jwtSecret)}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: amoPayload.name,
+            summary: amoPayload.summary,
+            ...(amoPayload.description ? { description: amoPayload.description } : {}),
+          }),
+        },
+      );
+      if (!patchRes.ok) {
+        throw new Error(`Firefox AMO metadata sync failed (${patchRes.status})`);
+      }
+    };
     const jwt = await signAmoJwt(f.jwtIssuer, f.jwtSecret);
     const form = new FormData();
     form.append("upload", Bun.file(options.archivePath));
@@ -301,6 +361,7 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
             if (!verRes.ok) {
               throw new Error(`Firefox AMO version creation failed (${verRes.status})`);
             }
+            await syncAmoMetadataIfNeeded();
             return {
               target: "firefox",
               archivePath: options.archivePath,
@@ -312,6 +373,7 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
         }
         await Bun.sleep(2000);
       }
+      await syncAmoMetadataIfNeeded();
       return {
         target: "firefox",
         archivePath: options.archivePath,
@@ -320,6 +382,7 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
         message: `Uploaded ${options.archivePath} to Firefox AMO (${amoData.uuid}; still queued).`,
       };
     }
+    await syncAmoMetadataIfNeeded();
     return {
       target: "firefox",
       archivePath: options.archivePath,

@@ -6,6 +6,8 @@ export { checkWxtProject } from "./check";
 export {
   compareBuildOutputs,
   inspectEntrypoint,
+  verifyDeterministicBuild,
+  type DeterministicBuildReport,
   type BuildParityReport,
   type EntrypointInspectResult,
 } from "./parity";
@@ -50,7 +52,11 @@ export {
 } from "./prepare";
 export { storage } from "./storage";
 export { collectUsedI18nKeys, pruneUnusedLocaleKeys } from "./assets";
-export { browser } from "./browser-api";
+export {
+  browser,
+  type BrowserApi,
+  type BrowserApiAugmentation,
+} from "./browser-api";
 export { i18n } from "./i18n";
 export { vuePlugin, sveltePlugin, tailwindPlugin, solidPlugin, unocssPlugin, packedLocalesPlugin } from "./frameworks";
 export {
@@ -72,9 +78,19 @@ export {
 } from "./rpc";
 export type { RpcPortChannel } from "./rpc";
 export { WebDriverBiDiClient } from "./bidi";
-export { createExtensionTestContext, createFakeStorage, createFakeBrowserApi } from "./testing";
+export {
+  createExtensionTestContext,
+  createFakeStorage,
+  createFakeBrowserApi,
+  simulateServiceWorkerRestart,
+} from "./testing";
 export { splitShadowRootCss } from "./css";
-export { convertSafariExtension } from "./safari";
+export {
+  convertSafariExtension,
+  type SafariConvertOptions,
+  type SafariConvertResult,
+  type SafariConvertStage,
+} from "./safari";
 export { isPlasmoProject, discoverPlasmoEntrypoints, migratePlasmoProject } from "./plasmo";
 export {
   detectSourceFramework,
@@ -112,7 +128,12 @@ export {
   clearAgentContext,
 } from "./webmcp";
 export { runDoctor, type DoctorCheck, type DoctorReport } from "./doctor";
-export { generateStoreListing, type StoreListingOptions, type StoreListingResult } from "./listing";
+export {
+  generateStoreListing,
+  type LocalizedStoreListing,
+  type StoreListingOptions,
+  type StoreListingResult,
+} from "./listing";
 export {
   launchTestExtension,
   type LaunchTestExtensionOptions,
