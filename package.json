@@ -7,10 +7,10 @@
   "author": "UnarchiveTech",
   "repository": {
     "type": "git",
-    "url": "https://github.com/unarchivetech/extkitjs.git"
+    "url": "https://github.com/UnarchiveTech/ExtKitJS.git"
   },
   "bugs": {
-    "url": "https://github.com/unarchivetech/extkitjs/issues"
+    "url": "https://github.com/UnarchiveTech/ExtKitJS/issues"
   },
   "keywords": [
     "browser-extension",
