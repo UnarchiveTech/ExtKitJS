@@ -1,0 +1,66 @@
+name: Publish Canary to npm
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "package.json"
+  workflow_dispatch:
+
+concurrency:
+  group: npm-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Node (npm CLI)
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify & build
+        run: |
+          bun run typecheck
+          bun test --timeout 30000
+          bun run build:cli
+
+      - name: Set canary version
+        run: |
+          bun -e '
+            import fs from "node:fs";
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const base = pkg.version.split("-")[0];
+            pkg.version = `${base}-canary.${process.env.GITHUB_RUN_NUMBER}`;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+            console.log("Canary version:", pkg.version);
+          '
+
+      - name: Publish canary to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN not set; running dry-run preview. Add NPM_TOKEN or configure npm Trusted Publishing (OIDC) to publish live."
+            npm publish --access public --tag canary --dry-run
+            exit 0
+          fi
+          npm publish --access public --provenance --tag canary
