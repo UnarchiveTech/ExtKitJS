@@ -21,5 +21,5 @@ We aim to acknowledge reports within 48 hours and publish a fix or advisory as q
 ## Security & Privacy Guarantees in ExtKitJS
 
 - **Local-first telemetry:** Telemetry is disabled by default (`EXTKIT_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1` are always honored) and stored locally when opted in.
-- **Control bridge:** The `extkit dev` control bridge binds strictly to `127.0.0.1` and requires a per-session bearer token stored in `.bunext/control-session.json`.
+- **Control bridge:** The `extkit dev` control bridge binds strictly to `127.0.0.1` and requires a per-session bearer token stored in `.extkit/control-session.json`.
 - **Store audit:** `extkit audit` checks for MV3 CSP violations (`eval`, `new Function`), remote code, and permission escalations before packaging or publishing.

@@ -1,8 +1,8 @@
 {
-  "name": "plasmo-vs-bunext-bench",
+  "name": "plasmo-vs-extkit-bench",
   "displayName": "Plasmo Bench",
   "version": "0.1.0",
-  "description": "Plasmo fixture for bext/bench/plasmo-vs-bunext.bench.ts",
+  "description": "Plasmo fixture for extkit/bench/plasmo-vs-extkit.bench.ts",
   "private": true,
   "scripts": {
     "build": "plasmo build",

@@ -179,7 +179,7 @@ export interface DiscoveredAgentTool {
 
 /**
  * Inspects source files under `srcDir` for `defineAgentTool({ name, description, ... })`
- * registrations for `bunext mcp`.
+ * registrations for `extkit mcp`.
  */
 export async function inspectAgentTools(srcDir: string): Promise<DiscoveredAgentTool[]> {
   const tools: DiscoveredAgentTool[] = [];

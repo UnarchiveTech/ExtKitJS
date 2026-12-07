@@ -185,8 +185,8 @@ async function fetchCdpTargets(debugPort: number) {
 export async function launchTestExtension(
   options: LaunchTestExtensionOptions = {},
 ): Promise<TestExtensionHandle> {
-  const rootDir = options.rootDir ?? process.env.BUNEXT_ROOT_DIR ?? process.cwd();
-  const envBrowser = process.env.BUNEXT_TEST_BROWSER as BrowserTarget | undefined;
+  const rootDir = options.rootDir ?? process.env.EXTKIT_ROOT_DIR ?? process.cwd();
+  const envBrowser = process.env.EXTKIT_TEST_BROWSER as BrowserTarget | undefined;
   const targetBrowser = options.browser ?? envBrowser ?? "chrome";
 
   const build = await buildExtension(rootDir, {
@@ -219,12 +219,12 @@ export async function launchTestExtension(
               document.querySelector(marker) || (globalThis as Record<string, unknown>)[marker],
             );
           }
-          const hosts = (globalThis as Record<string, unknown>).__bunextShadowHosts as
+          const hosts = (globalThis as Record<string, unknown>).__extkitShadowHosts as
             | { size?: number }
             | undefined;
           return Boolean(
             (hosts && typeof hosts.size === "number" && hosts.size > 0) ||
-              document.documentElement?.dataset?.bunextLoaded,
+              document.documentElement?.dataset?.extkitLoaded,
           );
         }, selectorOrMarker)
         .catch(() => false);

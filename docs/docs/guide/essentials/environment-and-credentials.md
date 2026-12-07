@@ -58,10 +58,10 @@ Missing Edge Add-ons credentials (productId, clientId, apiKey).
 ## What `publish` does before uploading
 
 1. **Build and pack when `--zip` is omitted.** extkit builds the archive target (`firefox` for `--target firefox`, otherwise `chrome`), then zips it to `<outDir>.zip` / `<outDir>.xpi`.
-2. **Audit the archive.** The previous manifest is taken from `--prev`, then `--against-store`, then `.bunext/last-published-manifest-<target>[-<channel>].json`, then the legacy `.bunext/last-published-manifest.json`.
+2. **Audit the archive.** The previous manifest is taken from `--prev`, then `--against-store`, then `.extkit/last-published-manifest-<target>[-<channel>].json`, then the legacy `.extkit/last-published-manifest.json`.
 3. **Apply the gate.** Any `error` finding blocks the upload. Any permission escalation (API or host) also blocks it unless you pass `--allow-escalation`. See [Audit & Doctor Finding Codes](/guide/essentials/finding-codes).
 4. **Validate credentials.** The credential check runs inside the publish call. `--dry-run` makes no network requests, but it still requires the complete credential group for the target.
-5. **Record the release.** When the store reports `published` or `in_review`, the uploaded `manifest.json` is saved under `.bunext/` so the next publish audits against it automatically.
+5. **Record the release.** When the store reports `published` or `in_review`, the uploaded `manifest.json` is saved under `.extkit/` so the next publish audits against it automatically.
 
 A full CI-style invocation:
 
@@ -113,5 +113,5 @@ Details:
 
 - Treat the refresh token, AMO JWT secret and Edge API key as publishing credentials: store them in a CI secret manager, never in the repository, and rotate them if they leak.
 - extkit never echoes credential values; errors name only the missing variables.
-- Keep `.bunext/` out of version control — it holds session files and saved release manifests, not credentials.
+- Keep `.extkit/` out of version control — it holds session files and saved release manifests, not credentials.
 - `extkit pack` refuses to include `key.pem` or `.env*` files in an archive.

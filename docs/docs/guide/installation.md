@@ -72,7 +72,7 @@ my-extension/
 │       └── main.ts
 ├── public/                # Static files & icons (copied as-is)
 ├── locales/               # Optional translations (en.json, etc.)
-├── bunext.config.ts       # Extension settings & manifest overrides
+├── extkit.config.ts       # Extension settings & manifest overrides
 └── package.json
 ```
 

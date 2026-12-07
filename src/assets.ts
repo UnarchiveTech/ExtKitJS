@@ -33,7 +33,7 @@ export async function collectUsedI18nKeys(srcDir: string): Promise<Set<string>> 
   const keyRe = /\b(?:i18n\.t|getMessage)\(\s*["']([^"']+)["']/g;
   for await (const rel of glob.scan({ cwd: srcDir, onlyFiles: true })) {
     const norm = rel.replaceAll("\\", "/");
-    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".bunext/")) continue;
+    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".extkit/")) continue;
     const text = await Bun.file(join(srcDir, rel)).text();
     keyRe.lastIndex = 0;
     let m: RegExpExecArray | null;

@@ -7,7 +7,7 @@ import { resolveRuntimeModule } from "./runtime-resolve";
  */
 export function createRpcPlugin(context: "background" | "client" | "main-world"): BunPlugin {
   return {
-    name: "bunext-rpc",
+    name: "extkit-rpc",
     setup(builder) {
       if (context === "background") return;
 

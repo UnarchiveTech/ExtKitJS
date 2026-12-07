@@ -24,8 +24,8 @@ export interface McpJsonRpcResponse {
 
 const MCP_TOOLS = [
   {
-    name: "bunext_build",
-    description: "Build a browser extension with bunext for Chrome, Firefox, Firefox Android, or Safari.",
+    name: "extkit_build",
+    description: "Build a browser extension with extkit for Chrome, Firefox, Firefox Android, or Safari.",
     inputSchema: {
       type: "object",
       properties: {
@@ -40,7 +40,7 @@ const MCP_TOOLS = [
     },
   },
   {
-    name: "bunext_audit",
+    name: "extkit_audit",
     description: "Audit extension permissions, CSP eval blockers, and mobile compatibility.",
     inputSchema: {
       type: "object",
@@ -56,7 +56,7 @@ const MCP_TOOLS = [
     },
   },
   {
-    name: "bunext_check_wxt",
+    name: "extkit_check_wxt",
     description: "Scan an existing WXT repository for migration readiness and Vite-only blockers.",
     inputSchema: {
       type: "object",
@@ -66,7 +66,7 @@ const MCP_TOOLS = [
     },
   },
   {
-    name: "bunext_list_entrypoints",
+    name: "extkit_list_entrypoints",
     description: "Discover extension entrypoints and extracted oxc-parser metadata.",
     inputSchema: {
       type: "object",
@@ -99,7 +99,7 @@ export async function handleMcpRequest(
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "bunext", version: pkg.version },
+        serverInfo: { name: "extkitjs", version: pkg.version },
       },
     };
   }
@@ -119,7 +119,7 @@ export async function handleMcpRequest(
     const canonical = (p: string) => (existsSync(p) ? realpathSync(p) : resolve(p));
     const allowedRoots = [
       defaultRootDir,
-      ...(process.env.BUNEXT_MCP_ROOTS
+      ...(process.env.EXTKIT_MCP_ROOTS
         ?.split(process.platform === "win32" ? ";" : ":")
         .map((s) => s.trim())
         .filter(Boolean) ?? []),
@@ -169,17 +169,17 @@ export async function handleMcpRequest(
 
     try {
       let payload: unknown;
-      if (name === "bunext_build") {
+      if (name === "extkit_build") {
         payload = await buildExtension(rootDir, { browser, manifestVersion });
-      } else if (name === "bunext_audit") {
+      } else if (name === "extkit_audit") {
         payload = await auditExtension(rootDir, {
           browser,
           manifestVersion,
           prevManifestPath,
         });
-      } else if (name === "bunext_check_wxt") {
+      } else if (name === "extkit_check_wxt") {
         payload = await checkWxtProject(rootDir);
-      } else if (name === "bunext_list_entrypoints") {
+      } else if (name === "extkit_list_entrypoints") {
         const cfg = await loadConfig(rootDir, { browser, manifestVersion });
         const entrypoints = await discoverEntrypoints(cfg.entrypointsDir);
         payload = { rootDir: cfg.rootDir, entrypointsDir: cfg.entrypointsDir, entrypoints };
@@ -221,7 +221,7 @@ export async function handleMcpRequest(
 }
 
 /**
- * Runs a line-delimited JSON-RPC 2.0 MCP server over stdin/stdout (`bunext mcp --serve`).
+ * Runs a line-delimited JSON-RPC 2.0 MCP server over stdin/stdout (`extkit mcp --serve`).
  */
 export async function startMcpServer(defaultRootDir = process.cwd()): Promise<void> {
   const decoder = new TextDecoder();

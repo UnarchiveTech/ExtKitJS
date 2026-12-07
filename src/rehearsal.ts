@@ -56,7 +56,7 @@ async function defaultRunBuildDir(
     if (!launched?.debugPort) {
       const attempted = findBrowserExecutable(browser) ?? "not found";
       throw new Error(
-        `Could not launch ${browser} with remote debugging for ${dir} (binary: ${attempted}). Set BUNEXT_BROWSER_PATH=<path> or pass --browser-path <path> to select a browser executable.`,
+        `Could not launch ${browser} with remote debugging for ${dir} (binary: ${attempted}). Set EXTKIT_BROWSER_PATH=<path> or pass --browser-path <path> to select a browser executable.`,
       );
     }
     if (browser === "firefox") {
@@ -123,7 +123,7 @@ async function defaultRunBuildDir(
 }
 
 /**
- * Compares WXT and Bunext build outputs, runs each in an isolated browser profile,
+ * Compares WXT and Extkit build outputs, runs each in an isolated browser profile,
  * and verifies matching pages, background responsiveness, content scripts, and permissions.
  */
 export async function rehearseMigration(
@@ -133,8 +133,8 @@ export async function rehearseMigration(
 ): Promise<MigrationRehearsalResult> {
   const browser = options.browser ?? "chrome";
   const parity = await compareBuildOutputs(expectedDir, actualDir);
-  const profileA = await mkdtemp(join(tmpdir(), "bunext-rehearse-exp-"));
-  const profileB = await mkdtemp(join(tmpdir(), "bunext-rehearse-act-"));
+  const profileA = await mkdtemp(join(tmpdir(), "extkit-rehearse-exp-"));
+  const profileB = await mkdtemp(join(tmpdir(), "extkit-rehearse-act-"));
   try {
     const runner =
       options.runDir ??
@@ -208,7 +208,7 @@ export async function rehearseUpgrade(
   }
 
   const browser = options.browser ?? "chrome";
-  const seedKey = options.seedKey ?? "bunext_upgrade_seed";
+  const seedKey = options.seedKey ?? "extkit_upgrade_seed";
   const seedValue = options.seedValue ?? { migrated: false, count: 42 };
   const prevJson = (await Bun.file(prevManifest).json()) as {
     permissions?: string[];
@@ -234,7 +234,7 @@ export async function rehearseUpgrade(
     }).catch(() => {});
   }
 
-  const profileDir = await mkdtemp(join(tmpdir(), "bunext-upgrade-"));
+  const profileDir = await mkdtemp(join(tmpdir(), "extkit-upgrade-"));
   const errors: string[] = [];
   let workerStarted = false;
   let storageRetained = false;
@@ -361,7 +361,7 @@ export async function runBrowserFixture(
         bgReply = sim.bgReply;
         if (sim.errors?.length) errors.push(...sim.errors);
       } else {
-        const profileDir = await mkdtemp(join(tmpdir(), "bunext-fixture-"));
+        const profileDir = await mkdtemp(join(tmpdir(), "extkit-fixture-"));
         try {
           const allowedRun = await defaultRunBuildDir(dir, browser, profileDir, fixture.allowedUrl);
           const excludedRun = await defaultRunBuildDir(dir, browser, profileDir, fixture.excludedUrl);
@@ -418,7 +418,7 @@ export interface FailureReportInput {
 
 export interface RedactedFailureReport {
   bunVersion: string;
-  bunextVersion: string;
+  extkitVersion: string;
   browser?: string;
   plugins: string[];
   failedEntrypoint?: string;
@@ -466,7 +466,7 @@ export function createFailureReport(input: FailureReportInput): RedactedFailureR
 
   return {
     bunVersion: Bun.version,
-    bunextVersion: typeof pkg.version === "string" ? pkg.version : "0.0.0",
+    extkitVersion: typeof pkg.version === "string" ? pkg.version : "0.0.0",
     browser: input.browser,
     plugins: [...(input.plugins ?? [])],
     failedEntrypoint: input.failedEntrypoint ? redact(input.failedEntrypoint) : undefined,

@@ -3,7 +3,7 @@ export type ManifestVersion = 2 | 3;
 export type BuildMode = "development" | "production";
 export type BundlerBackend = "bun" | "vite";
 export type BuildPassKind = "background" | "html" | "content" | "unlisted" | "worker" | "script";
-export type BunextPlugin = import("bun").BunPlugin & { passes?: BuildPassKind[] };
+export type ExtkitPlugin = import("bun").BunPlugin & { passes?: BuildPassKind[] };
 
 export interface ManifestEnv {
   browser: BrowserTarget;
@@ -12,9 +12,9 @@ export interface ManifestEnv {
   vendorVersion?: string;
 }
 
-export interface BunextModule {
+export interface ExtkitModule {
   name: string;
-  setup: (config: ResolvedBunextConfig) => void | Promise<void>;
+  setup: (config: ResolvedExtkitConfig) => void | Promise<void>;
 }
 
 export interface WebExtConfig {
@@ -64,7 +64,7 @@ export interface ExtkitLogger {
 }
 
 export interface ExtkitContext {
-  config: ResolvedBunextConfig;
+  config: ResolvedExtkitConfig;
   logger: ExtkitLogger;
   reloadExtension?: () => Promise<void> | void;
   reloadPage?: (path?: string) => Promise<void> | void;
@@ -73,7 +73,7 @@ export interface ExtkitContext {
   server?: { port: number; host: string; origin: string; stop: () => void };
 }
 
-export interface BunextHooks {
+export interface ExtkitHooks {
   "config:resolved"?: (extkit: ExtkitContext) => void | Promise<void>;
   "entrypoints:found"?: (
     extkit: ExtkitContext,
@@ -84,10 +84,10 @@ export interface BunextHooks {
     entrypoints: DiscoveredEntrypoint[],
   ) => void | Promise<void>;
   "prepare:types"?: (extkit: ExtkitContext) => void | Promise<void>;
-  "build:before"?: (config: ResolvedBunextConfig, extkit?: ExtkitContext) => void | Promise<void>;
+  "build:before"?: (config: ResolvedExtkitConfig, extkit?: ExtkitContext) => void | Promise<void>;
   "build:manifestGenerated"?: (
     manifest: Record<string, unknown>,
-    config: ResolvedBunextConfig,
+    config: ResolvedExtkitConfig,
     extkit?: ExtkitContext,
   ) => void | Promise<void>;
   "build:publicAssets"?: (extkit: ExtkitContext, files: string[]) => void | Promise<void>;
@@ -108,7 +108,7 @@ export interface PerformanceBudgetsConfig {
   onExceed?: "warn" | "error";
 }
 
-export interface BunextConfig {
+export interface ExtkitConfig {
   /** Source directory containing `entrypoints/` (default: ".") */
   srcDir?: string;
   /** Public assets directory (default: "public" or "<srcDir>/public") */
@@ -148,11 +148,11 @@ export interface BunextConfig {
   /** External module specifiers to exclude from bundling */
   external?: string[];
   /** Additional BunPlugin / unplugin/bun plugins passed to `Bun.build()` */
-  plugins?: BunextPlugin[];
-  /** Composable Bunext modules (`defineBunextModule`) */
-  modules?: BunextModule[];
+  plugins?: ExtkitPlugin[];
+  /** Composable Extkit modules (`defineExtkitModule`) */
+  modules?: ExtkitModule[];
   /** Lifecycle hooks (`build:before`, `build:manifestGenerated`, `build:done`) */
-  hooks?: BunextHooks;
+  hooks?: ExtkitHooks;
   /** Module path aliases (resolved relative to `rootDir`) */
   alias?: Record<string, string>;
   /** i18n options (e.g., custom `localesDir` or `pruneUnused` dead key pruning) */
@@ -191,7 +191,7 @@ export interface BunextConfig {
   manifest?: Record<string, unknown> | ((env: ManifestEnv) => Record<string, unknown>);
 }
 
-export interface ResolvedBunextConfig {
+export interface ResolvedExtkitConfig {
   rootDir: string;
   srcDir: string;
   publicDir: string;
@@ -211,8 +211,8 @@ export interface ResolvedBunextConfig {
   dropConsole: boolean;
   sourcemap: "linked" | "inline" | "none";
   external: string[];
-  plugins: BunextPlugin[];
-  hooks: BunextHooks;
+  plugins: ExtkitPlugin[];
+  hooks: ExtkitHooks;
   alias: Record<string, string>;
   i18n?: { localesDir?: string; pruneUnused?: boolean };
   performance?: { budgets?: PerformanceBudgetsConfig };

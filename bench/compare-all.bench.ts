@@ -2,7 +2,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  BUNEXT_CLI,
+  EXTKIT_CLI,
   EXTJS_CACHE,
   FIXTURE,
   ITERATIONS,
@@ -10,13 +10,13 @@ import {
   PLASMO_FIXTURE,
   WXT_BIN,
   avg,
-  bunextOutDir,
-  cleanBunextOutput,
+  extkitOutDir,
+  cleanExtkitOutput,
   installRequested,
   max,
   min,
   printTable,
-  runBunext,
+  runExtkit,
   runExtensionJs,
   runPlasmo,
   runWxt,
@@ -24,11 +24,11 @@ import {
 } from "./runners";
 
 /**
- * One command, four frameworks: WXT, Extension.js, Plasmo and `bunext`.
+ * One command, four frameworks: WXT, Extension.js, Plasmo and `extkit`.
  *
  * Each framework builds its own fixture with the same measurement rules
  * (`bench/runners.ts`): cold outputs deleted first, `ITERATIONS` cold samples,
- * one warm pass, and package/zip where the tool has a packaging step. `bunext`
+ * one warm pass, and package/zip where the tool has a packaging step. `extkit`
  * is measured twice — on the WXT fixture and on the untouched Plasmo fixture —
  * because those are two different projects, not two settings of one.
  *
@@ -37,7 +37,7 @@ import {
  *   bun run bench:all --install      # also installs Extension.js' fixture
  */
 
-const order = ["WXT", "Extension.js", "Plasmo", "bunext (WXT fixture)", "bunext (Plasmo fixture)"];
+const order = ["WXT", "Extension.js", "Plasmo", "extkit (WXT fixture)", "extkit (Plasmo fixture)"];
 
 const startDirs = [
   join(FIXTURE, "dist-wxt"),
@@ -47,8 +47,8 @@ const startDirs = [
   join(EXTJS_CACHE, "dist"),
 ];
 for (const dir of startDirs) rmSync(dir, { recursive: true, force: true });
-await cleanBunextOutput(FIXTURE);
-await cleanBunextOutput(PLASMO_FIXTURE);
+await cleanExtkitOutput(FIXTURE);
+await cleanExtkitOutput(PLASMO_FIXTURE);
 
 const results: FrameworkBench[] = [];
 
@@ -71,9 +71,9 @@ if (existsSync(PLASMO_BIN)) {
   console.log("[compare-all] Plasmo not installed in bench/fixture-plasmo, skipping.");
 }
 
-results.push(await runBunext(FIXTURE, { framework: "bunext (WXT fixture)" }));
-console.log(`[compare-all] bunext (WXT fixture) outDir: ${bunextOutDir(FIXTURE)}`);
-results.push(await runBunext(PLASMO_FIXTURE, { framework: "bunext (Plasmo fixture)" }));
+results.push(await runExtkit(FIXTURE, { framework: "extkit (WXT fixture)" }));
+console.log(`[compare-all] extkit (WXT fixture) outDir: ${extkitOutDir(FIXTURE)}`);
+results.push(await runExtkit(PLASMO_FIXTURE, { framework: "extkit (Plasmo fixture)" }));
 
 if (installRequested) rmSync(EXTJS_CACHE, { recursive: true, force: true });
 
@@ -99,7 +99,7 @@ const summary = results.map((row) => ({
 
 console.log(
   JSON.stringify(
-    { bunVersion: Bun.version, iterations: ITERATIONS, cli: BUNEXT_CLI, results: summary },
+    { bunVersion: Bun.version, iterations: ITERATIONS, cli: EXTKIT_CLI, results: summary },
     null,
     2,
   ),

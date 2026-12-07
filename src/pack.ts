@@ -24,8 +24,8 @@ function resolveDosTimestamp(): { time: number; date: number } {
 function isExcludedFromPack(rel: string): boolean {
   const base = basename(rel);
   if (
-    rel.startsWith(".bunext/") ||
-    rel.includes("/.bunext/") ||
+    rel.startsWith(".extkit/") ||
+    rel.includes("/.extkit/") ||
     rel.startsWith(".git/") ||
     rel.includes("/.git/") ||
     rel.startsWith("node_modules/") ||

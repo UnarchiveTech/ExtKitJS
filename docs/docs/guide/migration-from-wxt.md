@@ -32,7 +32,7 @@ bunx extkit prepare
 bunx extkit dev --open
 ```
 
-`extkit prepare` generates `.bunext/types/` for `#imports` autocomplete, and `extkit dev --open` builds your extension and opens a browser with it loaded.
+`extkit prepare` generates `.extkit/types/` for `#imports` autocomplete, and `extkit dev --open` builds your extension and opens a browser with it loaded.
 
 ---
 
@@ -58,7 +58,7 @@ const ui = createShadowRootUi({
 ui.mount();
 ```
 
-* **Global `browser` in Chrome MV2 (`polyfill`):** If your code calls `globalThis.browser` without importing it, enable `polyfill: true` in `bunext.config.ts`:
+* **Global `browser` in Chrome MV2 (`polyfill`):** If your code calls `globalThis.browser` without importing it, enable `polyfill: true` in `extkit.config.ts`:
 
 ```ts
 export default defineConfig({
@@ -74,18 +74,18 @@ export default defineConfig({
 * **Storage & Messaging:** `@plasmohq/storage`, `@plasmohq/messaging` (`sendToBackground`, `sendToContentScript`, `relay`, `sendToBackgroundViaRelay`, `useMessage`, `usePort`, `useMessageRelay`), `@plasmohq/persistent`, `@plasmohq/use-hashed-state`, `@plasmohq/selector`, and `@plasmohq/permission-ui` are mapped automatically.
 * **`background/messages/*.ts` & `background/ports/*.ts`:** Auto-discovered and wired into the background worker.
 * **Environment variables & multi-target builds:** `PLASMO_PUBLIC_*` variables are inlined at build time (and typed by `extkit prepare`), and `package.json#targets` (e.g. `["chrome-mv3", "firefox-mv2"]`) works with `extkit build`.
-* **`.parcelrc` note:** If your project has a custom `.parcelrc`, `extkit` warns you to port custom Parcel transforms to `bunext.config.ts` `plugins`.
+* **`.parcelrc` note:** If your project has a custom `.parcelrc`, `extkit` warns you to port custom Parcel transforms to `extkit.config.ts` `plugins`.
 
 ### Migrating from Extension.js
 
-Always run `migrate --from extension --write` first so `extkit` converts your root `manifest.json`, `pages/`, and `scripts/` into `bunext.config.ts` and `entrypoints/`:
+Always run `migrate --from extension --write` first so `extkit` converts your root `manifest.json`, `pages/`, and `scripts/` into `extkit.config.ts` and `entrypoints/`:
 
 ```bash
 bunx extkitjs migrate . --from extension --write
 bunx extkit dev --open
 ```
 
-* **Custom folders:** If you prefer keeping custom `scripts/`, `pages/`, or `public/` folders, set `folders` in `bunext.config.ts`:
+* **Custom folders:** If you prefer keeping custom `scripts/`, `pages/`, or `public/` folders, set `folders` in `extkit.config.ts`:
 
 ```ts
 export default defineConfig({
@@ -94,7 +94,7 @@ export default defineConfig({
 ```
 
 * **Live session commands:** `extkit dev` runs a local control bridge so you can run `extkit reload`, `extkit logs`, `extkit eval`, `extkit navigate`, and `extkit storage` just like in Extension.js.
-* **Custom Rspack config:** If `extension.config.*` contains custom Rspack hooks, `extkit` warns you so you can port them to `bunext.config.ts` `plugins` or set `bundler: "vite"`.
+* **Custom Rspack config:** If `extension.config.*` contains custom Rspack hooks, `extkit` warns you so you can port them to `extkit.config.ts` `plugins` or set `bundler: "vite"`.
 
 ### Migrating from CRXJS or Vite Web Extension
 
@@ -106,12 +106,12 @@ bunx extkitjs migrate . --from crxjs --write
 bunx extkitjs migrate . --from vite-web-extension --write
 ```
 
-If you rely on a Vite-only plugin that doesn't have a Bun plugin equivalent yet, wrap it with `fromVitePlugin()` in `bunext.config.ts` or set `bundler: "vite"`.
+If you rely on a Vite-only plugin that doesn't have a Bun plugin equivalent yet, wrap it with `fromVitePlugin()` in `extkit.config.ts` or set `bundler: "vite"`.
 
 ---
 
 ## Troubleshooting
 
-* **TypeScript complains about `#imports`:** Run `bunx extkit prepare` to regenerate `.bunext/types/imports.d.ts`.
+* **TypeScript complains about `#imports`:** Run `bunx extkit prepare` to regenerate `.extkit/types/imports.d.ts`.
 * **Unclear what's wrong in your setup:** Run `bunx extkit doctor` — it checks your Bun version, browser executables, config, and generated types in one command.
 * **Want to verify your migrated build matches your old output?** Run `bunx extkit parity <oldOutDir> <newOutDir>` to compare manifests and emitted files.

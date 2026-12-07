@@ -92,7 +92,7 @@ export function createContentScriptContext(): ContentScriptContext {
   };
 
   if (typeof globalThis.addEventListener === "function") {
-    globalThis.addEventListener("__bunext_cs_cleanup", () => invalidate(), {
+    globalThis.addEventListener("__extkit_cs_cleanup", () => invalidate(), {
       once: true,
       signal: controller.signal,
     });
@@ -251,7 +251,7 @@ export function createShadowRootUi(
     const { documentCss, shadowCss } = splitShadowRootCss(options.css);
     if (documentCss && typeof document !== "undefined" && document.head) {
       documentStyle = document.createElement("style");
-      documentStyle.dataset.bunextShadowHost = options.name;
+      documentStyle.dataset.extkitShadowHost = options.name;
       documentStyle.textContent = documentCss;
       document.head.appendChild(documentStyle);
     }
@@ -294,7 +294,7 @@ export function createShadowRootUi(
     observer = undefined;
     detach();
     documentStyle?.remove();
-    const registry = (globalThis as any).__bunextShadowHosts as Map<string, () => void> | undefined;
+    const registry = (globalThis as any).__extkitShadowHosts as Map<string, () => void> | undefined;
     if (registry?.get(options.name) === remove) {
       registry.delete(options.name);
     }
@@ -302,7 +302,7 @@ export function createShadowRootUi(
 
   const mount = () => {
     // Clean up any previous Shadow DOM host with the same name during dev hot-swaps
-    const registry = ((globalThis as any).__bunextShadowHosts ??= new Map<
+    const registry = ((globalThis as any).__extkitShadowHosts ??= new Map<
       string,
       () => void
     >()) as Map<string, () => void>;
@@ -393,12 +393,12 @@ export function defineNetRules(rules: DeclarativeNetRule[]): DeclarativeNetRule[
 }
 
 export function defineAppConfig<T extends Record<string, unknown>>(config: T): T {
-  (globalThis as any).__bunextAppConfig = config;
+  (globalThis as any).__extkitAppConfig = config;
   return config;
 }
 
 export function useAppConfig<T extends Record<string, unknown> = Record<string, unknown>>(): T {
-  return ((globalThis as any).__bunextAppConfig ?? {}) as T;
+  return ((globalThis as any).__extkitAppConfig ?? {}) as T;
 }
 
 export interface OffscreenDocumentOptions {
@@ -502,7 +502,7 @@ export function openSidePanel(options: OpenSidePanelOptions = {}): Promise<void>
 export interface KeepAliveOptions {
   /** Alarm period in minutes (default: `0.4` / ~24s) */
   intervalMinutes?: number;
-  /** Custom alarm name (default: `"__bunext_keep_alive"`) */
+  /** Custom alarm name (default: `"__extkit_keep_alive"`) */
   alarmName?: string;
 }
 
@@ -513,7 +513,7 @@ export interface KeepAliveOptions {
 export function keepAlive(options: KeepAliveOptions = {}): () => void {
   const api = (globalThis as any).browser ?? (globalThis as any).chrome;
   const intervalMinutes = options.intervalMinutes ?? 0.4;
-  const alarmName = options.alarmName ?? "__bunext_keep_alive";
+  const alarmName = options.alarmName ?? "__extkit_keep_alive";
   let stopped = false;
 
   const ping = () => {

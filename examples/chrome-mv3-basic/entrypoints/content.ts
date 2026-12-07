@@ -9,7 +9,7 @@ export default defineContentScript({
     const host = document.createElement("div");
     const shadow = host.attachShadow({ mode: "open" });
     const badge = document.createElement("div");
-    badge.className = "bunext-badge";
+    badge.className = "extkit-badge";
     badge.textContent = formatGreeting("content");
     shadow.appendChild(badge);
     document.body.appendChild(host);

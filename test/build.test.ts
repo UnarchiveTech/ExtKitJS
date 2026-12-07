@@ -77,7 +77,7 @@ test("builds Chrome MV3 fixture with ESM background, popup HTML, and IIFE conten
 
   const manifest = await Bun.file(result.manifestPath).json();
   expect(manifest.manifest_version).toBe(3);
-  expect(manifest.name).toBe("Bunext MV3 Fixture");
+  expect(manifest.name).toBe("Extkit MV3 Fixture");
   expect(manifest.permissions).toEqual(["storage"]);
   expect(manifest.background).toEqual({
     service_worker: "background.js",
@@ -104,7 +104,7 @@ test("builds Chrome MV3 fixture with ESM background, popup HTML, and IIFE conten
   const contentCode = await Bun.file(
     join(result.outDir, manifest.content_scripts[0].js[0]),
   ).text();
-  expect(contentCode).toContain("Hello from bunext");
+  expect(contentCode).toContain("Hello from extkit");
   expect(contentCode).not.toMatch(/^\s*import\s+/m);
 });
 
@@ -164,17 +164,17 @@ export default {
   }
 });
 
-test("bunext dev injects WebSocket reloader and broadcasts reload on rebuild", async () => {
+test("extkit dev injects WebSocket reloader and broadcasts reload on rebuild", async () => {
   const dev = await startDevServer(FIXTURE_DIR);
   try {
     expect(dev.port).toBeGreaterThan(0);
 
     const bgCode = await Bun.file(join(dev.outDir, "background.js")).text();
-    expect(bgCode).toContain(`ws://127.0.0.1:${dev.port}/__bunext_reload`);
+    expect(bgCode).toContain(`ws://127.0.0.1:${dev.port}/__extkit_reload`);
     expect(bgCode).toContain("chrome.runtime.reload()");
 
     const received = await new Promise<string>((resolve, reject) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${dev.port}/__bunext_reload`);
+      const ws = new WebSocket(`ws://127.0.0.1:${dev.port}/__extkit_reload`);
       const timer = setTimeout(() => {
         ws.close();
         reject(new Error("Timed out waiting for reload message"));
@@ -207,7 +207,7 @@ test("builds Firefox MV3 with background.scripts and gecko settings", async () =
     scripts: ["background.js"],
     type: "module",
   });
-  expect(manifest.browser_specific_settings?.gecko?.id).toContain("@bunext.local");
+  expect(manifest.browser_specific_settings?.gecko?.id).toContain("@extkit.local");
   expect(manifest.browser_specific_settings?.gecko?.strict_min_version).toBe("128.0");
 });
 
@@ -216,7 +216,7 @@ test("auditExtension detects missing permissions and MV3 eval blockers", async (
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(
-    join(tmpDir, "bunext.config.jsonc"),
+    join(tmpDir, "extkit.config.jsonc"),
     JSON.stringify({ manifest: { permissions: ["storage"] } }),
   );
   await Bun.write(
@@ -340,7 +340,7 @@ test("createRpcPlugin rewrites *.rpc.ts imports in client builds", async () => {
       outdir: join(tmpDir, "out"),
       target: "browser",
       plugins: [createRpcPlugin("client")],
-      external: ["bunext"],
+      external: ["extkitjs"],
     });
     expect(res.success).toBe(true);
     const code = await res.outputs[0]!.text();
@@ -368,7 +368,7 @@ test("publishExtension validates Chrome Web Store dry-run", async () => {
   expect(res.dryRun).toBe(true);
 });
 
-test("prepareProject generates .bunext/types and #imports resolves in Bun.build", async () => {
+test("prepareProject generates .extkit/types and #imports resolves in Bun.build", async () => {
   const tmpDir = join(import.meta.dir, ".tmp-imports");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
@@ -416,30 +416,30 @@ test("storage.defineItem and browser wrapper work with fallback and watchers", a
   delete (globalThis as any).chrome;
 });
 
-test("bunext dev serves popup.html over HTTP with external CSP-safe __bunext_reload.js", async () => {
+test("extkit dev serves popup.html over HTTP with external CSP-safe __extkit_reload.js", async () => {
   const dev = await startDevServer(FIXTURE_DIR);
   try {
     const res = await fetch(`http://127.0.0.1:${dev.port}/popup.html`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain(`<script src="/__bunext_reload.js"></script>`);
-    expect(existsSync(join(dev.outDir, "__bunext_reload.js"))).toBe(true);
+    expect(html).toContain(`<script src="/__extkit_reload.js"></script>`);
+    expect(existsSync(join(dev.outDir, "__extkit_reload.js"))).toBe(true);
   } finally {
     dev.stop();
   }
 });
 
 test("framework plugins and Firefox AMO dry-run are ready", async () => {
-  expect(vuePlugin().name).toBe("bunext-vue");
-  expect(sveltePlugin().name).toBe("bunext-svelte");
-  expect(tailwindPlugin().name).toBe("bunext-tailwind");
+  expect(vuePlugin().name).toBe("extkit-vue");
+  expect(sveltePlugin().name).toBe("extkit-svelte");
+  expect(tailwindPlugin().name).toBe("extkit-tailwind");
 
   const zipPath = `${join(FIXTURE_DIR, "dist", "chrome-mv3")}.zip`;
   const amo = await publishExtension({
     target: "firefox",
     archivePath: zipPath,
     dryRun: true,
-    firefox: { addonId: "ext@bunext", jwtIssuer: "iss", jwtSecret: "sec" },
+    firefox: { addonId: "ext@extkit", jwtIssuer: "iss", jwtSecret: "sec" },
   });
   expect(amo.status).toBe("validated");
 });
@@ -469,7 +469,7 @@ test("supports built-in i18n helper and compiles locales/*.json to _locales/*/me
   await mkdir(join(tmpDir, "locales"), { recursive: true });
   await Bun.write(
     join(tmpDir, "locales", "en.json"),
-    JSON.stringify({ appName: "Bunext Localized", greeting: { message: "Hi!" } }),
+    JSON.stringify({ appName: "Extkit Localized", greeting: { message: "Hi!" } }),
   );
   await Bun.write(
     join(tmpDir, "entrypoints", "background.ts"),
@@ -481,7 +481,7 @@ test("supports built-in i18n helper and compiles locales/*.json to _locales/*/me
     expect(ctx.manifest.default_locale).toBe("en");
     const messages = await Bun.file(join(ctx.build.outDir, "_locales", "en", "messages.json")).json();
     expect(messages).toEqual({
-      appName: { message: "Bunext Localized" },
+      appName: { message: "Extkit Localized" },
       greeting: { message: "Hi!" },
     });
   } finally {
@@ -582,12 +582,12 @@ test("builds React 19 + reactCompiler + #imports + i18n + WebMCP fixture", async
   expect(existsSync(join(ctx.build.outDir, "content-scripts", "content.js"))).toBe(true);
 });
 
-test("supports dynamic manifest(env) function in bunext.config.ts", async () => {
+test("supports dynamic manifest(env) function in extkit.config.ts", async () => {
   const tmpDir = join(import.meta.dir, ".tmp-manifest-fn");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default {
   manifest: ({ browser, manifestVersion, mode }: any) => ({
     name: \`ext-\${browser}-mv\${manifestVersion}-\${mode}\`,
@@ -667,7 +667,7 @@ test("auditExtension flags permission escalation against previous manifest.json"
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(
-    join(tmpDir, "bunext.config.jsonc"),
+    join(tmpDir, "extkit.config.jsonc"),
     JSON.stringify({ manifest: { permissions: ["storage", "tabs"] } }),
   );
   await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `chrome.storage.local.get();\nchrome.tabs.query({});\n`);
@@ -729,7 +729,7 @@ test("builds *.unlisted.ts to root outDir and runs build hooks + appConfig + sol
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
 
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default {
   hooks: {
     "build:manifestGenerated"(manifest: Record<string, unknown>) {
@@ -751,8 +751,8 @@ test("builds *.unlisted.ts to root outDir and runs build hooks + appConfig + sol
 
     defineAppConfig({ theme: "dark" });
     expect(useAppConfig<{ theme: string }>().theme).toBe("dark");
-    expect(solidPlugin().name).toBe("bunext-solid");
-    expect(unocssPlugin().name).toBe("bunext-unocss");
+    expect(solidPlugin().name).toBe("extkit-solid");
+    expect(unocssPlugin().name).toBe("extkit-unocss");
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }
@@ -760,7 +760,7 @@ test("builds *.unlisted.ts to root outDir and runs build hooks + appConfig + sol
 
 test("supports opt-in bundler: vite escape hatch", async () => {
   const benchDir = join(import.meta.dir, "..", "bench", "fixture");
-  const tmpCfg = join(benchDir, "bunext.config.ts");
+  const tmpCfg = join(benchDir, "extkit.config.ts");
   await Bun.write(
     tmpCfg,
     `export default { bundler: "vite", outDir: "dist-vite-fallback", manifest: { name: "ViteFallback" } };\n`,
@@ -876,7 +876,7 @@ test("regression: content-script asset URLs rewrite to runtime.getURL and DNR ad
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints", "popup"), { recursive: true });
   await mkdir(join(tmpDir, "entrypoints", "options"), { recursive: true });
-  await Bun.write(join(tmpDir, "bunext.config.ts"), `export default { manifest: { permissions: ["storage"] } };\n`);
+  await Bun.write(join(tmpDir, "extkit.config.ts"), `export default { manifest: { permissions: ["storage"] } };\n`);
   await Bun.write(join(tmpDir, "entrypoints", "popup", "index.html"), "<html><body>popup</body></html>");
   await Bun.write(join(tmpDir, "entrypoints", "options", "index.html"), "<html><body>options</body></html>");
   await Bun.write(join(tmpDir, "entrypoints", "data.wasm"), new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
@@ -997,7 +997,7 @@ test("supports ?url and ?worker query modifiers and fromVitePlugin enforce/confi
   }
 });
 
-test("regression: *.rpc.ts builds in client without externalizing bunext and dispatches to registerRpcService", async () => {
+test("regression: *.rpc.ts builds in client without externalizing extkit and dispatches to registerRpcService", async () => {
   const tmpDir = join(import.meta.dir, ".tmp-rpc-e2e");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints", "popup"), { recursive: true });
@@ -1039,7 +1039,7 @@ export const apiService = registerRpcService("api", {
   }
 });
 
-test("regression: storage.watch fires once per change and loadConfig reloads edited bunext.config.ts", async () => {
+test("regression: storage.watch fires once per change and loadConfig reloads edited extkit.config.ts", async () => {
   const { storage } = await import("../src/storage");
   const { loadConfig } = await import("../src/config");
 
@@ -1090,11 +1090,11 @@ test("regression: storage.watch fires once per change and loadConfig reloads edi
     ]);
     unwatch();
 
-    await Bun.write(join(tmpDir, "bunext.config.ts"), `export default { manifest: { name: "First" } };\n`);
+    await Bun.write(join(tmpDir, "extkit.config.ts"), `export default { manifest: { name: "First" } };\n`);
     const cfg1 = await loadConfig(tmpDir);
     expect(cfg1.manifest.name).toBe("First");
 
-    await Bun.write(join(tmpDir, "bunext.config.ts"), `export default { manifest: { name: "Second" } };\n`);
+    await Bun.write(join(tmpDir, "extkit.config.ts"), `export default { manifest: { name: "Second" } };\n`);
     const cfg2 = await loadConfig(tmpDir);
     expect(cfg2.manifest.name).toBe("Second");
   } finally {
@@ -1111,7 +1111,7 @@ test("regression: popup ?url rewrite, worker imports bundling, transitive config
 
   await Bun.write(join(tmpDir, "name.ts"), `export const NAME = "One";\n`);
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `import { NAME } from "./name";\nexport default { manifest: { name: NAME, web_accessible_resources: [{ resources: ["extra.png"], matches: ["<all_urls>"] }] } };\n`,
   );
   await Bun.write(join(tmpDir, "entrypoints", "logo.txt"), "popup-url-asset");
@@ -1159,14 +1159,14 @@ test("regression: popup ?url rewrite, worker imports bundling, transitive config
   }
 });
 
-test("regression: zipDirectory blocks key.pem/.env, excludes .map/.bunext, and dev returns 404 for missing paths", async () => {
+test("regression: zipDirectory blocks key.pem/.env, excludes .map/.extkit, and dev returns 404 for missing paths", async () => {
   const { zipDirectory } = await import("../src/pack");
   const tmpDir = join(import.meta.dir, ".tmp-pack-guards");
   await rm(tmpDir, { recursive: true, force: true });
-  await mkdir(join(tmpDir, ".bunext"), { recursive: true });
+  await mkdir(join(tmpDir, ".extkit"), { recursive: true });
   await Bun.write(join(tmpDir, "manifest.json"), "{}");
   await Bun.write(join(tmpDir, "bg.js.map"), "{}");
-  await Bun.write(join(tmpDir, ".bunext", "cache.txt"), "skip");
+  await Bun.write(join(tmpDir, ".extkit", "cache.txt"), "skip");
   await Bun.write(join(tmpDir, "key.pem"), "SECRET");
 
   try {
@@ -1290,7 +1290,7 @@ test("browser auto-load supports Chrome CDP Extensions.loadUnpacked and Firefox 
         if (parsed.method === "session.new") {
           ws.send(JSON.stringify({ id: parsed.id, type: "success", result: { sessionId: "s1" } }));
         } else if (parsed.method === "webExtension.install") {
-          ws.send(JSON.stringify({ id: parsed.id, type: "success", result: { extension: "ff-ext@bunext.local" } }));
+          ws.send(JSON.stringify({ id: parsed.id, type: "success", result: { extension: "ff-ext@extkit.local" } }));
         }
       },
     },
@@ -1301,7 +1301,7 @@ test("browser auto-load supports Chrome CDP Extensions.loadUnpacked and Firefox 
     expect(cdpRes).toEqual({ loaded: true, id: "cdp-ext-123" });
 
     const ffRes = await installFirefoxViaBiDi(bidiServer.port!, "/tmp/ff-ext", 1500);
-    expect(ffRes).toEqual({ loaded: true, id: "ff-ext@bunext.local" });
+    expect(ffRes).toEqual({ loaded: true, id: "ff-ext@extkit.local" });
   } finally {
     cdpServer.stop(true);
     bidiServer.stop(true);
@@ -1361,8 +1361,8 @@ test("supports vue-ts/svelte-ts/solid-ts init templates, targeted dev reload, an
     for (const tpl of ["vue-ts", "svelte-ts", "solid-ts"] as const) {
       const dir = join(tmpDir, tpl);
       await initProject(dir, tpl);
-      const cfg = await Bun.file(join(dir, "bunext.config.ts")).text();
-      expect(cfg).toContain("bunext/frameworks");
+      const cfg = await Bun.file(join(dir, "extkit.config.ts")).text();
+      expect(cfg).toContain("extkitjs/frameworks");
     }
 
     const csDir = join(tmpDir, "audit-host");
@@ -1377,7 +1377,7 @@ test("supports vue-ts/svelte-ts/solid-ts init templates, targeted dev reload, an
     const dev = await startDevServer(FIXTURE_DIR);
     try {
       const msg = await new Promise<string>((resolve, reject) => {
-        const ws = new WebSocket(`ws://127.0.0.1:${dev.port}/__bunext_reload`);
+        const ws = new WebSocket(`ws://127.0.0.1:${dev.port}/__extkit_reload`);
         const timer = setTimeout(() => reject(new Error("timeout")), 5000);
         ws.onopen = () => {
           void dev.rebuild("entrypoints/popup/index.html");
@@ -1409,7 +1409,7 @@ test("supports alias, i18n.localesDir, and public/ HTML script passthrough", asy
   await Bun.write(join(tmpDir, "shared-locales", "en.json"), JSON.stringify({ title: "Shared Title" }));
   await Bun.write(join(tmpDir, "packages", "core", "index.ts"), `export const greeting = "from-alias";\n`);
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default {
   srcDir: "src",
   alias: { "@core": "./packages/core/index.ts" },
@@ -1444,7 +1444,7 @@ test("supports firefox-android target (gecko_android manifest, desktop key strip
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default { manifest: { commands: { _execute_action: { suggested_key: { default: "Ctrl+Shift+Y" } } } } };\n`,
   );
   await Bun.write(
@@ -1496,7 +1496,7 @@ test("createMonorepoPackageFallbackPlugin resolves sibling package imports from 
     `import { sharedVal } from "shared-pkg";\nexport const msg = sharedVal;\n`,
   );
   await Bun.write(
-    join(tmpDir, "apps", "ext", "bunext.config.ts"),
+    join(tmpDir, "apps", "ext", "extkit.config.ts"),
     `export default { alias: { "@core": "../../packages/core/index.ts" } };\n`,
   );
   await Bun.write(
@@ -1610,7 +1610,7 @@ test("supports WebMCP requestUserInteraction, COOP/COEP isolation, offscreen/use
   const tmpDir = join(import.meta.dir, ".tmp-w3c-mcp");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
-  await Bun.write(join(tmpDir, "bunext.config.ts"), `export default { crossOriginIsolated: true };\n`);
+  await Bun.write(join(tmpDir, "extkit.config.ts"), `export default { crossOriginIsolated: true };\n`);
   await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `console.log("isolated");\n`);
 
   try {
@@ -1619,19 +1619,19 @@ test("supports WebMCP requestUserInteraction, COOP/COEP isolation, offscreen/use
     expect(ctx.manifest.cross_origin_embedder_policy).toEqual({ value: "require-corp" });
 
     const initRes = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize" }, tmpDir);
-    expect((initRes?.result as any)?.serverInfo?.name).toBe("bunext");
+    expect((initRes?.result as any)?.serverInfo?.name).toBe("extkitjs");
 
     const listRes = await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" }, tmpDir);
     const toolNames = ((listRes?.result as any)?.tools ?? []).map((t: any) => t.name);
-    expect(toolNames).toContain("bunext_build");
-    expect(toolNames).toContain("bunext_audit");
+    expect(toolNames).toContain("extkit_build");
+    expect(toolNames).toContain("extkit_audit");
 
     const callRes = await handleMcpRequest(
       {
         jsonrpc: "2.0",
         id: 3,
         method: "tools/call",
-        params: { name: "bunext_list_entrypoints", arguments: { rootDir: tmpDir } },
+        params: { name: "extkit_list_entrypoints", arguments: { rootDir: tmpDir } },
       },
       tmpDir,
     );
@@ -1876,7 +1876,7 @@ test("supports WebMCP AbortSignal/getTools/executeTool, balanced CSS splitter, a
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default { manifest: { content_security_policy: { extension_pages: "script-src 'self' 'unsafe-eval'" } } };\n`,
   );
   await Bun.write(
@@ -2152,7 +2152,7 @@ test("Plasmo-inspired CSUI anchor watcher, MAIN-world RPC relay, streaming Port 
     let mounts = 0;
     let unmounts = 0;
     const ui = createShadowRootUi({
-      name: "bunext-csui-test",
+      name: "extkit-csui-test",
       anchor: () => (anchorPresent ? fakeAnchor : null),
       watch: true,
       onMount: () => {
@@ -2206,7 +2206,7 @@ test("regression: nested public/ HTML root-relative link asset (/icons/32.png) p
   }
 });
 
-test("supports zero-HTML UI entrypoints (popup.tsx / options.ts) and bunext/react useStorage", async () => {
+test("supports zero-HTML UI entrypoints (popup.tsx / options.ts) and extkitjs/react useStorage", async () => {
   const reactEntry = join(import.meta.dir, "..", "src", "react.ts").replaceAll("\\", "/");
   const clientEntry = join(import.meta.dir, "..", "src", "client.ts").replaceAll("\\", "/");
   const tmpDir = join(import.meta.dir, ".tmp-zero-html");
@@ -2366,16 +2366,16 @@ export default function Badge() {
     const dry = await migratePlasmoProject(tmpDir, { dryRun: true });
     expect(dry.isPlasmo).toBe(true);
     expect(dry.actions.length).toBeGreaterThanOrEqual(4);
-    expect(existsSync(join(tmpDir, "bunext.config.ts"))).toBe(false);
+    expect(existsSync(join(tmpDir, "extkit.config.ts"))).toBe(false);
 
     const migrated = await migratePlasmoProject(tmpDir, { dryRun: false });
     expect(migrated.actions.length).toBeGreaterThanOrEqual(4);
-    expect(existsSync(join(tmpDir, "bunext.config.ts"))).toBe(true);
+    expect(existsSync(join(tmpDir, "extkit.config.ts"))).toBe(true);
     expect(existsSync(join(tmpDir, "entrypoints", "popup.tsx"))).toBe(true);
     expect(existsSync(join(tmpDir, "entrypoints", "badge.content.tsx"))).toBe(true);
     expect(existsSync(join(tmpDir, "public", "banner.txt"))).toBe(true);
     const migratedPopup = await Bun.file(join(tmpDir, "entrypoints", "popup.tsx")).text();
-    expect(migratedPopup).toContain('from "bunext/react"');
+    expect(migratedPopup).toContain('from "extkitjs/react"');
   } finally {
     if (prevEnv === undefined) delete process.env.PLASMO_PUBLIC_TAG;
     else process.env.PLASMO_PUBLIC_TAG = prevEnv;
@@ -2414,7 +2414,7 @@ test("Plasmo #1-#4: .env + $VAR manifest/locales, background/messages/*.ts, and 
   );
   await Bun.write(
     join(tmpDir, ".env"),
-    `PLASMO_PUBLIC_APP_NAME=PlasmoAppFromEnv\nPLASMO_GECKO_ID=plasmo@bunext.dev\n`,
+    `PLASMO_PUBLIC_APP_NAME=PlasmoAppFromEnv\nPLASMO_GECKO_ID=plasmo@extkit.dev\n`,
   );
   await Bun.write(
     join(tmpDir, "package.json"),
@@ -2451,7 +2451,7 @@ export default function MultiCard() { return <div>{process.env.PLASMO_PUBLIC_APP
     const ctx = await createExtensionTestContext(tmpDir);
     expect(ctx.manifest.name).toBe("PlasmoAppFromEnv");
     expect((ctx.manifest as any).omitted_key).toBeUndefined();
-    expect((ctx.manifest.browser_specific_settings as any)?.gecko?.id).toBe("plasmo@bunext.dev");
+    expect((ctx.manifest.browser_specific_settings as any)?.gecko?.id).toBe("plasmo@extkit.dev");
     expect(ctx.manifest.default_locale).toBe("en");
 
     const enMessages = await Bun.file(join(ctx.build.outDir, "_locales", "en", "messages.json")).json();
@@ -2560,15 +2560,15 @@ test("detectSourceFramework auto-detects WXT/Plasmo/Extension.js, migrates Exten
     const dry = await migrateExtensionJsProject(extJsDir, { dryRun: true });
     expect(dry.isExtensionJs).toBe(true);
     expect(dry.actions.length).toBeGreaterThanOrEqual(4);
-    expect(existsSync(join(extJsDir, "bunext.config.ts"))).toBe(false);
+    expect(existsSync(join(extJsDir, "extkit.config.ts"))).toBe(false);
 
     const migrated = await migrateExtensionJsProject(extJsDir, { dryRun: false });
     expect(migrated.actions.length).toBeGreaterThanOrEqual(4);
-    expect(existsSync(join(extJsDir, "bunext.config.ts"))).toBe(true);
+    expect(existsSync(join(extJsDir, "extkit.config.ts"))).toBe(true);
     expect(existsSync(join(extJsDir, "entrypoints", "background.ts"))).toBe(true);
     expect(existsSync(join(extJsDir, "entrypoints", "popup.html"))).toBe(true);
     expect(existsSync(join(extJsDir, "entrypoints", "content.content.ts"))).toBe(true);
-    const cfgTxt = await Bun.file(join(extJsDir, "bunext.config.ts")).text();
+    const cfgTxt = await Bun.file(join(extJsDir, "extkit.config.ts")).text();
     expect(cfgTxt).toContain('"storage"');
     expect(cfgTxt).not.toContain("browser_specific_settings");
 
@@ -2650,8 +2650,8 @@ test("wxt/utils/* entrypoints execute at runtime with ContentScriptContext, defi
     await migrateWxtProject(tmpDir, { dryRun: false });
     const migratedBg = await Bun.file(join(tmpDir, "entrypoints", "background.ts")).text();
     const migratedCs = await Bun.file(join(tmpDir, "entrypoints", "bridge.content.ts")).text();
-    expect(migratedBg).toContain('from "bunext/client"');
-    expect(migratedCs).toContain('from "bunext/client"');
+    expect(migratedBg).toContain('from "extkitjs/client"');
+    expect(migratedCs).toContain('from "extkitjs/client"');
   } finally {
     delete (globalThis as any).__bgRan;
     delete (globalThis as any).__csCtxOk;
@@ -2661,7 +2661,7 @@ test("wxt/utils/* entrypoints execute at runtime with ContentScriptContext, defi
 });
 
 test("storage versioning/migrations, perf budgets, _ private asset exclusion, DevModeChange, CSP builder & modules", async () => {
-  const { storage, ContentSecurityPolicy, classifyDevChange, defineBunextModule, runExtension } =
+  const { storage, ContentSecurityPolicy, classifyDevChange, defineExtkitModule, runExtension } =
     await import("../src/index");
 
   // 1. Storage versioning & migrations
@@ -2695,7 +2695,7 @@ test("storage versioning/migrations, perf budgets, _ private asset exclusion, De
   });
   expect(typeof runExtension).toBe("function");
 
-  // 3. Perf budgets, _ private asset exclusion & defineBunextModule
+  // 3. Perf budgets, _ private asset exclusion & defineExtkitModule
   const tmpDir = join(import.meta.dir, ".tmp-budgets-modules");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
@@ -2706,7 +2706,7 @@ test("storage versioning/migrations, perf budgets, _ private asset exclusion, De
   await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `console.log("budget-bg-payload");\n`);
 
   let moduleRan = false;
-  const mod = defineBunextModule({
+  const mod = defineExtkitModule({
     name: "test-mod",
     setup(cfg) {
       moduleRan = true;
@@ -2723,7 +2723,7 @@ test("storage versioning/migrations, perf budgets, _ private asset exclusion, De
     expect(existsSync(join(res.outDir, "_private", "skip.txt"))).toBe(false);
 
     await Bun.write(
-      join(tmpDir, "bunext.config.ts"),
+      join(tmpDir, "extkit.config.ts"),
       `export default { performance: { budgets: { background: 5, onExceed: "error" } } };\n`,
     );
     await expect(buildExtension(tmpDir)).rejects.toThrow("Performance budget exceeded");
@@ -2868,7 +2868,7 @@ export default defineContentScript({
   }
 });
 
-test("content-script HMR: classifyDevChange entryName, dev scripting permission, __bunext_cs_cleanup, and test-runner export", async () => {
+test("content-script HMR: classifyDevChange entryName, dev scripting permission, __extkit_cs_cleanup, and test-runner export", async () => {
   const { classifyDevChange, createContentScriptContext, launchTestExtension } = await import("../src/index");
   expect(typeof launchTestExtension).toBe("function");
 
@@ -2878,14 +2878,14 @@ test("content-script HMR: classifyDevChange entryName, dev scripting permission,
     target: "content",
   });
 
-  // __bunext_cs_cleanup event invalidates ContentScriptContext
+  // __extkit_cs_cleanup event invalidates ContentScriptContext
   let cleaned = false;
   const ctx = createContentScriptContext();
   ctx.onInvalidated(() => {
     cleaned = true;
   });
   if (typeof globalThis.dispatchEvent === "function" && typeof CustomEvent === "function") {
-    globalThis.dispatchEvent(new CustomEvent("__bunext_cs_cleanup"));
+    globalThis.dispatchEvent(new CustomEvent("__extkit_cs_cleanup"));
     expect(cleaned).toBe(true);
   }
 
@@ -2907,7 +2907,7 @@ test("content-script HMR: classifyDevChange entryName, dev scripting permission,
     const bgText = await Bun.file(join(build.outDir, "background.js")).text();
     expect(bgText).toContain("content-hmr");
     expect(bgText).toContain("chrome.scripting.executeScript");
-    expect(bgText).toContain("__bunext_cs_cleanup");
+    expect(bgText).toContain("__extkit_cs_cleanup");
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }
@@ -2976,11 +2976,11 @@ test("P0/P1 fixes: init prepare+guard, CLI flag validation, secure storage migra
   await rm(tmpDir, { recursive: true, force: true });
 
   try {
-    // 1. initProject generates .bunext/tsconfig.json, adds bunext devDep, and guards overwrite
+    // 1. initProject generates .extkit/tsconfig.json, adds extkit devDep, and guards overwrite
     await initProject(tmpDir, "vanilla-ts");
-    expect(existsSync(join(tmpDir, ".bunext", "tsconfig.json"))).toBe(true);
+    expect(existsSync(join(tmpDir, ".extkit", "tsconfig.json"))).toBe(true);
     const pkgJson = JSON.parse(await Bun.file(join(tmpDir, "package.json")).text());
-    expect(pkgJson.devDependencies?.bunext).toBeDefined();
+    expect(pkgJson.devDependencies?.extkit).toBeDefined();
     await expect(initProject(tmpDir, "vanilla-ts")).rejects.toThrow("Refusing to overwrite");
     await initProject(tmpDir, "vanilla-ts", { force: true });
 
@@ -3041,7 +3041,7 @@ test("P0/P1 fixes: init prepare+guard, CLI flag validation, secure storage migra
   }
 });
 
-test("standalone WXT migrate: no node_modules/bunext, .svelte + wxt/utils/storage rewrites, multi-browser manifest(env), no localhost leak, and flattened HTML", async () => {
+test("standalone WXT migrate: no node_modules/extkit, .svelte + wxt/utils/storage rewrites, multi-browser manifest(env), no localhost leak, and flattened HTML", async () => {
   const { migrateWxtProject } = await import("../src/index");
   const tmpDir = join(import.meta.dir, ".tmp-wxt-standalone-migrate");
   await rm(tmpDir, { recursive: true, force: true });
@@ -3083,17 +3083,17 @@ console.log(browser, storage);
   try {
     await migrateWxtProject(tmpDir);
 
-    const cfgText = await Bun.file(join(tmpDir, "bunext.config.ts")).text();
-    expect(cfgText).not.toContain('from "bunext"');
+    const cfgText = await Bun.file(join(tmpDir, "extkit.config.ts")).text();
+    expect(cfgText).not.toContain('from "extkitjs"');
     expect(cfgText).not.toContain("localhost");
 
     const svelteText = await Bun.file(join(tmpDir, "entrypoints", "View.svelte")).text();
     expect(svelteText).not.toContain("wxt/browser");
     expect(svelteText).not.toContain("wxt/utils/storage");
-    expect(svelteText).toContain('from "bunext/client"');
+    expect(svelteText).toContain('from "extkitjs/client"');
 
-    const dtsText = await Bun.file(join(tmpDir, ".bunext", "types", "imports.d.ts")).text();
-    expect(dtsText).toContain('declare module "bunext/client"');
+    const dtsText = await Bun.file(join(tmpDir, ".extkit", "types", "imports.d.ts")).text();
+    expect(dtsText).toContain('declare module "extkitjs/client"');
 
     const chromeBuild = await buildExtension(tmpDir, { browser: "chrome", manifestVersion: 3 });
     const chromeManifest = JSON.parse(await Bun.file(chromeBuild.manifestPath).text());
@@ -3135,7 +3135,7 @@ test("ship readiness: page shorthand URLs, HOST_PERMISSION_ESCALATION, pack esca
   const tmpDir = join(import.meta.dir, ".tmp-ship-readiness");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
-  await mkdir(join(tmpDir, ".bunext"), { recursive: true });
+  await mkdir(join(tmpDir, ".extkit"), { recursive: true });
   await mkdir(join(tmpDir, "ff-profile"), { recursive: true });
 
   await Bun.write(
@@ -3148,7 +3148,7 @@ test("ship readiness: page shorthand URLs, HOST_PERMISSION_ESCALATION, pack esca
 
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "ship-test", version: "1.0.0" }));
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({
       manifest: {
         name: "ShipTest",
@@ -3159,13 +3159,13 @@ test("ship readiness: page shorthand URLs, HOST_PERMISSION_ESCALATION, pack esca
   );
   await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `console.log("bg");\n`);
   await Bun.write(
-    join(tmpDir, ".bunext", "last-published-manifest.json"),
+    join(tmpDir, ".extkit", "last-published-manifest.json"),
     JSON.stringify({ permissions: ["storage"], host_permissions: [] }),
   );
 
   try {
     const report = await auditExtension(tmpDir, {
-      prevManifestPath: join(tmpDir, ".bunext", "last-published-manifest.json"),
+      prevManifestPath: join(tmpDir, ".extkit", "last-published-manifest.json"),
     });
     expect(report.ok).toBe(false);
     expect(report.escalatedPermissions).toContain("tabs");
@@ -3239,13 +3239,13 @@ test("migrate polish: dynamic import('wxt/browser'), global.d.ts, tsconfig inclu
     await migrateWxtProject(tmpDir);
 
     const tsCfg = JSON.parse(await Bun.file(join(tmpDir, "tsconfig.json")).text());
-    expect(tsCfg.include).toContain(".bunext/types/**/*.d.ts");
+    expect(tsCfg.include).toContain(".extkit/types/**/*.d.ts");
 
     expect(await Bun.file(join(tmpDir, "entrypoints", "global.d.ts")).text()).toContain(
-      'import("bunext/client")',
+      'import("extkitjs/client")',
     );
     expect(await Bun.file(join(tmpDir, "entrypoints", "ai.ts")).text()).toContain(
-      'import("bunext/client")',
+      'import("extkitjs/client")',
     );
 
     const safariBuild = await buildExtension(tmpDir, { browser: "safari", manifestVersion: 3 });
@@ -3338,7 +3338,7 @@ test("audit manifest commands validation and scoped dev watcher ignore rules", a
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "cmd-audit", version: "1.0.0" }));
   await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `console.log("bg");\n`);
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({
       manifest: {
         name: "CmdAudit",
@@ -3372,15 +3372,15 @@ test("generateStoreListing and initProject --native-host scaffold", async () => 
     await initProject(tmpDir, "vanilla-ts", { nativeHost: true });
     expect(existsSync(join(tmpDir, "native-host", "host.ts"))).toBe(true);
     const chromeHost = JSON.parse(
-      await Bun.file(join(tmpDir, "native-host", "com.bunext._tmp_listing_native.chrome.json")).text(),
+      await Bun.file(join(tmpDir, "native-host", "com.extkit._tmp_listing_native.chrome.json")).text(),
     );
     expect(chromeHost.type).toBe("stdio");
 
-    const cfgText = await Bun.file(join(tmpDir, "bunext.config.ts")).text();
+    const cfgText = await Bun.file(join(tmpDir, "extkit.config.ts")).text();
     expect(cfgText).toContain('"nativeMessaging"');
     await Bun.write(
-      join(tmpDir, "bunext.config.ts"),
-      cfgText.replace('import { defineConfig } from "bunext";', "const defineConfig = <T,>(c: T): T => c;"),
+      join(tmpDir, "extkit.config.ts"),
+      cfgText.replace('import { defineConfig } from "extkitjs";', "const defineConfig = <T,>(c: T): T => c;"),
     );
 
     const listing = await generateStoreListing(tmpDir, { write: true });
@@ -3402,7 +3402,7 @@ test("localized store listing resolution and CWS audit checks", async () => {
 
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "loc-ext", version: "1.0.0" }));
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify(
       {
         manifest: {
@@ -3601,7 +3601,7 @@ test("packedLocalesPlugin packs nested locales/**/*.json and browser-api/runtime
   }
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "nested-loc", version: "1.0.0" }));
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({ manifest: { name: "NestedLoc", version: "1.0.0" } }),
   );
   await Bun.write(join(tmpDir, "src", "locales", "background", "en.json"), JSON.stringify(bigMessages));
@@ -3635,7 +3635,7 @@ test("packedLocalesPlugin packs nested locales/**/*.json and browser-api/runtime
     expect(browserApiDts).toContain("export interface BrowserApiAugmentation");
     expect(browserApiDts).toContain("export type BrowserApi =");
 
-    // Verify prepareProject() augments `bunext`'s BrowserApi with `typeof chrome` when @types/chrome exists
+    // Verify prepareProject() augments `extkit`'s BrowserApi with `typeof chrome` when @types/chrome exists
     await mkdir(join(tmpDir, "node_modules", "@types", "chrome"), { recursive: true });
     await Bun.write(
       join(tmpDir, "node_modules", "@types", "chrome", "package.json"),
@@ -3645,27 +3645,27 @@ test("packedLocalesPlugin packs nested locales/**/*.json and browser-api/runtime
       join(tmpDir, "node_modules", "@types", "chrome", "index.d.ts"),
       `declare namespace chrome { namespace alarms { const onAlarm: { addListener(cb: (alarm: { name: string }) => void): void }; } }\n`,
     );
-    await mkdir(join(tmpDir, "node_modules", "bunext"), { recursive: true });
+    await mkdir(join(tmpDir, "node_modules", "extkitjs"), { recursive: true });
     await Bun.write(
-      join(tmpDir, "node_modules", "bunext", "package.json"),
+      join(tmpDir, "node_modules", "extkitjs", "package.json"),
       JSON.stringify({
-        name: "bunext",
+        name: "extkitjs",
         version: "1.0.0",
         types: "./dist/index.d.ts",
         exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
       }),
     );
     const { cp: fsCp } = await import("node:fs/promises");
-    await fsCp(join(import.meta.dir, "..", "dist"), join(tmpDir, "node_modules", "bunext", "dist"), {
+    await fsCp(join(import.meta.dir, "..", "dist"), join(tmpDir, "node_modules", "extkitjs", "dist"), {
       recursive: true,
     });
     const { prepareProject } = await import("../src/index");
     await prepareProject(tmpDir);
-    expect(existsSync(join(tmpDir, ".bunext", "types", "bunext-browser.d.ts"))).toBe(true);
+    expect(existsSync(join(tmpDir, ".extkit", "types", "extkit-browser.d.ts"))).toBe(true);
 
     await Bun.write(
       join(tmpDir, "entrypoints", "bg-typed.ts"),
-      `import { browser } from "bunext";\nbrowser.alarms.onAlarm.addListener((alarm) => { const n: string = alarm.name; void n; });\n`,
+      `import { browser } from "extkitjs";\nbrowser.alarms.onAlarm.addListener((alarm) => { const n: string = alarm.name; void n; });\n`,
     );
     await Bun.write(
       join(tmpDir, "tsconfig.json"),
@@ -3679,7 +3679,7 @@ test("packedLocalesPlugin packs nested locales/**/*.json and browser-api/runtime
           skipLibCheck: true,
           noEmit: true,
         },
-        include: ["entrypoints/**/*", ".bunext/types/**/*.d.ts"],
+        include: ["entrypoints/**/*", ".extkit/types/**/*.d.ts"],
       }),
     );
     const tscProc = Bun.spawnSync(["bun", "x", "tsc", "-p", join(tmpDir, "tsconfig.json")], {
@@ -3719,7 +3719,7 @@ test("packedLocalesPlugin cache+shared decoder, check skips migrated wxt.config,
     `export default { vite: () => ({ plugins: [] }) };\n`,
   );
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({
       manifest: {
         name: "XBPolish",
@@ -3738,13 +3738,13 @@ test("packedLocalesPlugin cache+shared decoder, check skips migrated wxt.config,
     // 1. packedLocalesPlugin disk cache + shared decoder
     const res = await buildExtension(tmpDir, { plugins: [packedLocalesPlugin({ rootDir: tmpDir })] });
     const cacheFiles = await Array.fromAsync(
-      new Bun.Glob("*.b64").scan({ cwd: join(tmpDir, ".bunext", "cache", "locales"), onlyFiles: true }),
+      new Bun.Glob("*.b64").scan({ cwd: join(tmpDir, ".extkit", "cache", "locales"), onlyFiles: true }),
     );
     expect(cacheFiles.length).toBeGreaterThan(0);
     const jsTexts = await Promise.all(res.outputs.filter((f) => f.endsWith(".js")).map((f) => Bun.file(f).text()));
     expect(jsTexts.some((t) => t.includes('DecompressionStream("deflate-raw")'))).toBe(true);
 
-    // 2. checkWxtProject ignores wxt.config.ts vite() warning when bunext.config.* exists
+    // 2. checkWxtProject ignores wxt.config.ts vite() warning when extkit.config.* exists
     const check = await checkWxtProject(tmpDir);
     expect(check.warnings.some((w) => w.includes("wxt.config.ts"))).toBe(false);
 
@@ -3780,7 +3780,7 @@ test("cross-browser HTML reuse, IIFE packedLocalesPlugin guard, and destructured
 
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "xb-iife", version: "1.0.0" }));
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({ manifest: { name: "XBIIFE", version: "1.0.0", permissions: ["cookies", "alarms"] } }),
   );
   await Bun.write(join(tmpDir, "locales", "es.json"), JSON.stringify(bigLoc));
@@ -3834,7 +3834,7 @@ test("supports CRXJS-style ?script and ?script&module dynamic scripting imports"
 
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "query-script", version: "1.0.0" }));
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({ manifest: { name: "QueryScript", version: "1.0.0", permissions: ["scripting"] } }),
   );
   await Bun.write(join(tmpDir, "lib", "inject-iife.ts"), `console.log("injected-iife");\n`);
@@ -3865,7 +3865,7 @@ test("supports CRXJS-style ?script and ?script&module dynamic scripting imports"
   }
 });
 
-test("migrateCrxjsProject evaluates manifest.config.ts, rewrites vite scripts, and builds with bunext", async () => {
+test("migrateCrxjsProject evaluates manifest.config.ts, rewrites vite scripts, and builds with extkit", async () => {
   const { buildExtension, migrateCrxjsProject } = await import("../src/index");
   const { cp: fsCp } = await import("node:fs/promises");
   const fixtureDir = join(import.meta.dir, "..", "bench", "fixture-crxjs");
@@ -3883,7 +3883,7 @@ test("migrateCrxjsProject evaluates manifest.config.ts, rewrites vite scripts, a
     const pkg = JSON.parse(await Bun.file(join(tmpDir, "package.json")).text());
     expect(pkg.scripts.dev).toBe("extkit dev");
     expect(pkg.scripts.build).toBe("extkit build");
-    expect(existsSync(join(tmpDir, "bunext.config.ts"))).toBe(true);
+    expect(existsSync(join(tmpDir, "extkit.config.ts"))).toBe(true);
     expect(existsSync(join(tmpDir, "entrypoints", "popup.html"))).toBe(true);
     expect(existsSync(join(tmpDir, "entrypoints", "background.ts"))).toBe(true);
 
@@ -3951,7 +3951,7 @@ test("verifyDeterministicBuild and simulateServiceWorkerRestart preserve storage
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "det-sw", version: "1.0.0" }));
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({ manifest: { name: "DetSW", version: "1.0.0", permissions: ["storage"] } }),
   );
   await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `console.log("bg");\n`);
@@ -4021,14 +4021,14 @@ test("detectSourceFramework + migrateViteWebExtProject and migrateBedframeProjec
   }
 });
 
-test("permission-scoped browser types, bunext doctor, and audit --fix", async () => {
+test("permission-scoped browser types, extkit doctor, and audit --fix", async () => {
   const { prepareProject, runDoctor } = await import("../src/index");
   const tmpDir = join(import.meta.dir, ".tmp-doctor-audit-fix");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "doc-fix", version: "1.0.0" }));
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({ manifest: { name: "DocFix", permissions: ["storage"] } }, null, 2),
   );
   await Bun.write(
@@ -4050,7 +4050,7 @@ test("permission-scoped browser types, bunext doctor, and audit --fix", async ()
 
     const fixed = await auditExtension(tmpDir, { fix: true });
     expect(fixed.appliedFixes).toEqual(["cookies"]);
-    const updatedCfg = JSON.parse(await Bun.file(join(tmpDir, "bunext.config.json")).text());
+    const updatedCfg = JSON.parse(await Bun.file(join(tmpDir, "extkit.config.json")).text());
     expect(updatedCfg.manifest.permissions).toContain("cookies");
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
@@ -4061,7 +4061,7 @@ test("pinned dev key, dropConsole, externally_connectable/oauth2 audit, and env/
   const tmpDir = join(import.meta.dir, ".tmp-dev-key-clean");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
-  await mkdir(join(tmpDir, ".bunext", "profile-chrome"), { recursive: true });
+  await mkdir(join(tmpDir, ".extkit", "profile-chrome"), { recursive: true });
 
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "dev-key-test", version: "1.0.0" }));
   await Bun.write(
@@ -4069,7 +4069,7 @@ test("pinned dev key, dropConsole, externally_connectable/oauth2 audit, and env/
     `console.log("debug-only-log");\nexport const ok = true;\n`,
   );
   await Bun.write(
-    join(tmpDir, "bunext.config.json"),
+    join(tmpDir, "extkit.config.json"),
     JSON.stringify({
       manifest: {
         name: "DevKeyTest",
@@ -4100,7 +4100,7 @@ test("pinned dev key, dropConsole, externally_connectable/oauth2 audit, and env/
     expect(report.findings.some((f) => f.code === "INVALID_EXTERNALLY_CONNECTABLE")).toBe(true);
     expect(report.findings.some((f) => f.code === "INVALID_OAUTH2")).toBe(true);
 
-    // 4. bunext env & bunext clean --profile
+    // 4. extkit env & extkit clean --profile
     const cliPath = join(import.meta.dir, "..", "src", "cli.ts");
     const envProc = Bun.spawn([process.execPath, "run", cliPath, "env", tmpDir], { stdout: "pipe", stderr: "pipe" });
     expect(await envProc.exited).toBe(0);
@@ -4110,7 +4110,7 @@ test("pinned dev key, dropConsole, externally_connectable/oauth2 audit, and env/
     const cleanProc = Bun.spawn([process.execPath, "run", cliPath, "clean", tmpDir, "--profile"], { stdout: "pipe", stderr: "pipe" });
     expect(await cleanProc.exited).toBe(0);
     expect(existsSync(prod.outDir)).toBe(false);
-    expect(existsSync(join(tmpDir, ".bunext", "profile-chrome"))).toBe(false);
+    expect(existsSync(join(tmpDir, ".extkit", "profile-chrome"))).toBe(false);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }
@@ -4205,7 +4205,7 @@ test("keepAlive, update_url manifest, crxjs + mv2-to-mv3 migrate, and content-sc
   try {
     expect(detectSourceFramework(tmpDir).detected).toBe("crxjs");
     await migrateCrxjsProject(tmpDir, { mv2ToMv3: true });
-    const cfgText = await Bun.file(join(tmpDir, "bunext.config.ts")).text();
+    const cfgText = await Bun.file(join(tmpDir, "extkit.config.ts")).text();
     expect(cfgText).toContain("host_permissions");
 
     await Bun.write(join(tmpDir, "entrypoints", "card.module.css"), `.card { color: green; }\n`);
@@ -4237,7 +4237,7 @@ test("audit-2026-12-02: Firefox MV2 background emits classic IIFE without top-le
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(
     join(tmpDir, "entrypoints", "background.ts"),
-    `import { defineBackground } from "bunext/client";\nexport default defineBackground(() => { console.log("ff mv2"); });\n`,
+    `import { defineBackground } from "extkitjs/client";\nexport default defineBackground(() => { console.log("ff mv2"); });\n`,
   );
   try {
     const res = await buildExtension(tmpDir, { browser: "firefox", manifestVersion: 2 });
@@ -4256,7 +4256,7 @@ test("audit-2026-12-02: DNR permission merge preserves sidePanel and CSP merge p
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default { manifest: { content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" } } };\n`,
   );
   await Bun.write(
@@ -4400,7 +4400,7 @@ test("audit-2026-12-02: CLI build respects config browser and --drop-console", a
   const tmpDir = join(import.meta.dir, "tmp-cli-build-flags");
   await rm(tmpDir, { recursive: true, force: true });
   await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
-  await Bun.write(join(tmpDir, "bunext.config.ts"), `export default { browser: "firefox" };\n`);
+  await Bun.write(join(tmpDir, "extkit.config.ts"), `export default { browser: "firefox" };\n`);
   await Bun.write(
     join(tmpDir, "entrypoints", "background.ts"),
     `export default () => { console.log("secret-debug-msg"); };\n`,
@@ -4430,7 +4430,7 @@ test("P0-audit: atomic staged build preserves previous outDir on build failure",
     const okRes = await buildExtension(tmpDir);
     await Bun.write(join(okRes.outDir, "sentinel.txt"), "keep-me");
     await Bun.write(
-      join(tmpDir, "bunext.config.ts"),
+      join(tmpDir, "extkit.config.ts"),
       `export default { hooks: { "build:manifestGenerated"() { throw new Error("boom"); } } };\n`,
     );
     await expect(buildExtension(tmpDir)).rejects.toThrow("boom");
@@ -4520,7 +4520,7 @@ test("P1-security: MCP trust boundary, dev WS origin check, RPC default-deny, an
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params: { name: "bunext_list_entrypoints", arguments: { rootDir: join(import.meta.dir, "..", "..") } },
+      params: { name: "extkit_list_entrypoints", arguments: { rootDir: join(import.meta.dir, "..", "..") } },
     },
     FIXTURE_DIR,
   );
@@ -4528,7 +4528,7 @@ test("P1-security: MCP trust boundary, dev WS origin check, RPC default-deny, an
 
   const dev = await startDevServer(FIXTURE_DIR);
   try {
-    const wsRes = await fetch(`http://127.0.0.1:${dev.port}/__bunext_reload`, {
+    const wsRes = await fetch(`http://127.0.0.1:${dev.port}/__extkit_reload`, {
       headers: { Origin: "https://evil.example", Connection: "Upgrade", Upgrade: "websocket" },
     });
     expect(wsRes.status).toBe(403);
@@ -4556,7 +4556,7 @@ test("P1-security: MCP trust boundary, dev WS origin check, RPC default-deny, an
   const stop = registerMainWorldRpcRelay();
   try {
     for (const fn of listeners.get("message") ?? []) {
-      fn({ source: fakeWin, data: { __bunextMainRpc: true, id: "1", service: "admin", method: "nuke", args: [] } });
+      fn({ source: fakeWin, data: { __extkitMainRpc: true, id: "1", service: "admin", method: "nuke", args: [] } });
     }
     expect(posted.length).toBe(1);
     expect(posted[0].ok).toBe(false);
@@ -4646,7 +4646,7 @@ test("High-priority: Plasmo dryRun is side-effect-free, write wraps CSUI, and Se
   await Bun.write(join(tmpDir, "contents", "overlay.tsx"), `export default function Overlay() { return null; }\n`);
   try {
     await migratePlasmoProject(tmpDir, { dryRun: true });
-    expect(existsSync(join(tmpDir, ".bunext", "background.ts"))).toBe(false);
+    expect(existsSync(join(tmpDir, ".extkit", "background.ts"))).toBe(false);
     await migratePlasmoProject(tmpDir, { dryRun: false });
     const migratedCs = await Bun.file(join(tmpDir, "entrypoints", "overlay.content.tsx")).text();
     expect(migratedCs).toContain("defineContentScript");
@@ -4784,12 +4784,12 @@ test("Low-priority: registerRuntimeContentScript updates existing ID, content wa
     `import w from "./app.wasm?url";\nexport default { matches: ["https://example.com/*"], main() { console.log(w); } };\n`,
   );
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default { performance: { budgets: { wasm: 1, onExceed: "error" } } };\n`,
   );
   try {
     await expect(buildExtension(tmpDir)).rejects.toThrow("wasm:");
-    await Bun.write(join(tmpDir, "bunext.config.ts"), `export default {};\n`);
+    await Bun.write(join(tmpDir, "extkit.config.ts"), `export default {};\n`);
     const res = await buildExtension(tmpDir);
     expect(new Set(res.outputs).size).toBe(res.outputs.length);
     const msgs = await Bun.file(join(res.outDir, "_locales", "en", "messages.json")).json();
@@ -4814,7 +4814,7 @@ test("Low-priority-2: ContentScriptContext addEventListener composes external Ab
 
   ctx.addEventListener(fakeTarget, "click", () => {}, { signal: userAc.signal });
   expect(capturedSignal?.aborted).toBe(false);
-  globalThis.dispatchEvent(new Event("__bunext_cs_cleanup"));
+  globalThis.dispatchEvent(new Event("__extkit_cs_cleanup"));
   expect(capturedSignal?.aborted).toBe(true);
 
   const built = await buildExtension(FIXTURE_DIR);
@@ -4871,9 +4871,9 @@ test("DX-1..6: parity report, inspectEntrypoint, pluginReport, config validation
   const badCfgDir = join(import.meta.dir, "tmp-dx-bad-cfg");
   await rm(badCfgDir, { recursive: true, force: true });
   await mkdir(badCfgDir, { recursive: true });
-  await Bun.write(join(badCfgDir, "bunext.config.ts"), `export default { browser: "netscape" };\n`);
+  await Bun.write(join(badCfgDir, "extkit.config.ts"), `export default { browser: "netscape" };\n`);
   try {
-    await expect(loadConfig(badCfgDir)).rejects.toThrow('Invalid bunext config "browser"');
+    await expect(loadConfig(badCfgDir)).rejects.toThrow('Invalid extkit config "browser"');
   } finally {
     await rm(badCfgDir, { recursive: true, force: true });
   }
@@ -4937,7 +4937,7 @@ test("Migration-feedback: strict noImplicitAny types, explicit WAR preservation,
   await Bun.write(join(tmpDir, "wxt.config.ts"), `export default { manifest: { permissions: ["alarms", "storage", "tabs", "declarativeContent", "offscreen"], web_accessible_resources: [{ resources: ["webmcp-page.js"], matches: ["http://*/*", "https://*/*"], use_dynamic_url: true }] } };\n`);
   await Bun.write(
     join(tmpDir, "tsconfig.json"),
-    `{\n  // NOTE: keep this comment\n  "extends": "./.bunext/tsconfig.json",\n  "files": ["./.bunext/types/imports.d.ts"],\n  "include": ["./**/*"]\n}\n`,
+    `{\n  // NOTE: keep this comment\n  "extends": "./.extkit/tsconfig.json",\n  "files": ["./.extkit/types/imports.d.ts"],\n  "include": ["./**/*"]\n}\n`,
   );
   await Bun.write(join(tmpDir, "entrypoints", "content-runtime.unlisted.ts"), `console.log("rt");\n`);
   await Bun.write(
@@ -5072,7 +5072,7 @@ test("Pre-launch-fixes: parity missing/diff checks, jsonc incremental rebuild, C
   const ffPackDir = join(import.meta.dir, "tmp-pl-ff-pack");
   await rm(ffPackDir, { recursive: true, force: true });
   await mkdir(join(ffPackDir, "entrypoints"), { recursive: true });
-  await Bun.write(join(ffPackDir, "bunext.config.ts"), `export default { browser: "firefox" };\n`);
+  await Bun.write(join(ffPackDir, "extkit.config.ts"), `export default { browser: "firefox" };\n`);
   await Bun.write(join(ffPackDir, "entrypoints", "background.ts"), `export default () => {};\n`);
   try {
     const packProc = Bun.spawnSync(["bun", cliPath, "pack", ffPackDir], { stdout: "pipe", stderr: "pipe" });
@@ -5143,7 +5143,7 @@ test("Launch-features: migration rehearsal, upgrade rehearsal, dev event timelin
 
     const dev = await startDevServer(tmpDir);
     try {
-      await fetch(`http://127.0.0.1:${dev.port}/__bunext_event`, {
+      await fetch(`http://127.0.0.1:${dev.port}/__extkit_event`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -5155,7 +5155,7 @@ test("Launch-features: migration rehearsal, upgrade rehearsal, dev event timelin
           error: "Frame was removed",
         }),
       });
-      const tlRes = await fetch(`http://127.0.0.1:${dev.port}/__bunext_timeline`);
+      const tlRes = await fetch(`http://127.0.0.1:${dev.port}/__extkit_timeline`);
       const tlJson = (await tlRes.json()) as { events: Array<{ kind: string; error?: string }> };
       expect(tlJson.events.some((e) => e.kind === "build")).toBe(true);
       expect(tlJson.events.some((e) => e.kind === "content-injection-failed" && e.error === "Frame was removed")).toBe(true);
@@ -5171,8 +5171,8 @@ test("New-bugs-P0/P1: dev burst changedFiles + stage ignore, budget-fail preserv
   const { shouldIgnoreDevFile } = await import("../src/dev");
   const { registerRpcService } = await import("../src/rpc");
 
-  expect(shouldIgnoreDevFile("dist/chrome-mv3.__bunext_stage_123/background.js")).toBe(true);
-  expect(shouldIgnoreDevFile("dist/chrome-mv3.__bunext_prev_123/manifest.json")).toBe(true);
+  expect(shouldIgnoreDevFile("dist/chrome-mv3.__extkit_stage_123/background.js")).toBe(true);
+  expect(shouldIgnoreDevFile("dist/chrome-mv3.__extkit_prev_123/manifest.json")).toBe(true);
 
   const tmpDir = join(import.meta.dir, "tmp-nb-burst-budget");
   await rm(tmpDir, { recursive: true, force: true });
@@ -5194,7 +5194,7 @@ test("New-bugs-P0/P1: dev burst changedFiles + stage ignore, budget-fail preserv
     const okBuild = await buildExtension(tmpDir);
     await Bun.write(join(okBuild.outDir, "sentinel.txt"), "good-build");
     await Bun.write(
-      join(tmpDir, "bunext.config.ts"),
+      join(tmpDir, "extkit.config.ts"),
       `export default { performance: { budgets: { total: 1, onExceed: "error" } } };\n`,
     );
     await expect(buildExtension(tmpDir)).rejects.toThrow("Performance budget exceeded");
@@ -5224,7 +5224,7 @@ test("New-bugs-P0/P1: dev burst changedFiles + stage ignore, budget-fail preserv
     });
     let reply: any;
     const ret = listener?.(
-      { __bunextRpc: true, service: "val", method: "syncFail", args: [] },
+      { __extkitRpc: true, service: "val", method: "syncFail", args: [] },
       { id: "ext-id" },
       (r) => {
         reply = r;
@@ -5264,8 +5264,8 @@ test("Bundle-size: compactDirCssSelectors collapses RTL lowering and packedLocal
     `export async function loadTh() { return (await import("../../src/locales/th.json")).default; }\n(globalThis as any).__loadTh = loadTh;\n`,
   );
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
-    `import { defineConfig, packedLocalesPlugin } from "bunext";\nexport default defineConfig({ plugins: [packedLocalesPlugin({ minBytes: 256 })] });\n`,
+    join(tmpDir, "extkit.config.ts"),
+    `import { defineConfig, packedLocalesPlugin } from "extkitjs";\nexport default defineConfig({ plugins: [packedLocalesPlugin({ minBytes: 256 })] });\n`,
   );
   try {
     const built = await buildExtension(tmpDir);
@@ -5320,12 +5320,12 @@ test("deduplicateSharedCssChunks extracts duplicated rules into chunks/shared-st
   }
 });
 
-test("migrateWxtProject auto-wires packedLocalesPlugin when bunext is installed and locales >= 1 KiB", async () => {
+test("migrateWxtProject auto-wires packedLocalesPlugin when extkit is installed and locales >= 1 KiB", async () => {
   const tmpDir = join(import.meta.dir, ".tmp-migrate-packed-locales-" + Date.now());
   await mkdir(join(tmpDir, "entrypoints", "popup"), { recursive: true });
   await mkdir(join(tmpDir, "src", "locales"), { recursive: true });
-  await mkdir(join(tmpDir, "node_modules", "bunext"), { recursive: true });
-  await Bun.write(join(tmpDir, "node_modules", "bunext", "package.json"), `{"name":"bunext","version":"1.0.0"}`);
+  await mkdir(join(tmpDir, "node_modules", "extkitjs"), { recursive: true });
+  await Bun.write(join(tmpDir, "node_modules", "extkitjs", "package.json"), `{"name":"extkitjs","version":"1.0.0"}`);
   await Bun.write(join(tmpDir, "package.json"), JSON.stringify({ name: "locale-app", version: "1.0.0", devDependencies: { wxt: "^0.20.0" } }));
   await Bun.write(join(tmpDir, "wxt.config.ts"), `import { defineConfig } from "wxt";\nexport default defineConfig({});\n`);
   await Bun.write(join(tmpDir, "entrypoints", "popup", "index.html"), `<!doctype html><html><body>hi</body></html>`);
@@ -5334,8 +5334,8 @@ test("migrateWxtProject auto-wires packedLocalesPlugin when bunext is installed 
   await Bun.write(join(tmpDir, "src", "locales", "fr.json"), JSON.stringify(largeLocale));
   try {
     await migrateWxtProject(tmpDir, { dryRun: false });
-    const cfg = await Bun.file(join(tmpDir, "bunext.config.ts")).text();
-    expect(cfg).toContain(`import { defineConfig, packedLocalesPlugin } from "bunext";`);
+    const cfg = await Bun.file(join(tmpDir, "extkit.config.ts")).text();
+    expect(cfg).toContain(`import { defineConfig, packedLocalesPlugin } from "extkitjs";`);
     expect(cfg).toContain(`packedLocalesPlugin()`);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
@@ -5361,7 +5361,7 @@ test("explainManifestPermissions and compareBuildOutputs report permission prove
         hasDnr: true,
       },
     );
-    expect(reasons.storage?.[0]).toContain("bunext.config.*");
+    expect(reasons.storage?.[0]).toContain("extkit.config.*");
     expect(reasons.sidePanel?.[0]).toContain("sidepanel entrypoint");
     expect(reasons.declarativeNetRequest?.[0]).toContain("*.dnr.ts");
 
@@ -5549,7 +5549,7 @@ test("webextension-toolbox inspirations: vendor manifest keys, pkg defaults, ven
   }
 });
 
-test("out-of-the-box features: reviewer notes, dead i18n pruning, affected workspace builds, verifyMigration, runSmokeCheck, and /__bunext_ui", async () => {
+test("out-of-the-box features: reviewer notes, dead i18n pruning, affected workspace builds, verifyMigration, runSmokeCheck, and /__extkit_ui", async () => {
   const notes = generateReviewerNotes(
     {
       ok: true,
@@ -5562,7 +5562,7 @@ test("out-of-the-box features: reviewer notes, dead i18n pruning, affected works
       findings: [],
     },
     {
-      storage: ["bunext.config.* manifest.permissions"],
+      storage: ["extkit.config.* manifest.permissions"],
       tabs: ["entrypoints/background.ts"],
     },
   );
@@ -5591,8 +5591,8 @@ test("out-of-the-box features: reviewer notes, dead i18n pruning, affected works
     `<!doctype html><html><body><script type="module" src="./main.ts"></script></body></html>`,
   );
   await Bun.write(
-    join(extA, "bunext.config.ts"),
-    `import { defineConfig } from "bunext"; export default defineConfig({ i18n: { pruneUnused: true } });\n`,
+    join(extA, "extkit.config.ts"),
+    `import { defineConfig } from "extkitjs"; export default defineConfig({ i18n: { pruneUnused: true } });\n`,
   );
   await Bun.write(
     join(extB, "entrypoints", "popup", "index.html"),
@@ -5624,10 +5624,10 @@ test("out-of-the-box features: reviewer notes, dead i18n pruning, affected works
 
     const dev = await startDevServer(extA);
     try {
-      const uiRes = await fetch(`http://127.0.0.1:${dev.port}/__bunext_ui`);
+      const uiRes = await fetch(`http://127.0.0.1:${dev.port}/__extkit_ui`);
       expect(uiRes.status).toBe(200);
       expect(await uiRes.text()).toContain("extkit Dev Dashboard");
-      const stateRes = await fetch(`http://127.0.0.1:${dev.port}/__bunext_state`);
+      const stateRes = await fetch(`http://127.0.0.1:${dev.port}/__extkit_state`);
       expect(stateRes.status).toBe(200);
       const stateJson = (await stateRes.json()) as { lastBuild?: { browser?: string } };
       expect(stateJson.lastBuild?.browser).toBe("chrome");
@@ -6148,7 +6148,7 @@ export default defineConfig({
   await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `export default defineBackground(() => {});\n`);
   try {
     await migrateWxtProject(tmpDir, { dryRun: false });
-    const generated = await Bun.file(join(tmpDir, "bunext.config.ts")).text();
+    const generated = await Bun.file(join(tmpDir, "extkit.config.ts")).text();
     expect(generated).toContain(`import { defineConfig, packedLocalesPlugin } from "extkitjs";`);
     expect(generated).toContain(`plugins: [packedLocalesPlugin()],`);
   } finally {
@@ -6270,9 +6270,9 @@ export default { srcDir: "src", manifest: { name: "Fallback Test" } };
   try {
     const cfg = await readWxtConfigFallback(tmpDir);
     const names = (cfg?.plugins ?? []).map((p) => p.name);
-    expect(names).toContain("bunext-packed-locales");
-    expect(names).toContain("bunext-shared-ui-i18n");
-    const uiPlugin = cfg?.plugins?.find((p) => p.name === "bunext-shared-ui-i18n");
+    expect(names).toContain("extkit-packed-locales");
+    expect(names).toContain("extkit-shared-ui-i18n");
+    const uiPlugin = cfg?.plugins?.find((p) => p.name === "extkit-shared-ui-i18n");
     expect(uiPlugin?.passes).toEqual(["html"]);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
@@ -6308,7 +6308,7 @@ test("WXT config parity (publicDir, entrypointsDir, filterEntrypoints, outDirTem
 
   const fired: string[] = [];
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default {
   entrypointsDir: "custom-entries",
   publicDir: "custom-public",
@@ -6416,7 +6416,7 @@ test("checkAdapterCompatibility, diagnostic probe, HarmonyOS native host, and im
   );
   let preparedHookFired = false;
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default {
   imports: { dirs: ["custom-utils"] },
   suppressWarnings: true,
@@ -6629,7 +6629,7 @@ console.log(typeof browser, typeof storage, typeof i18n);
     expect(detectPlasmoFeatureWarnings(plasmoDir).some((w) => w.includes("puro"))).toBe(true);
     const eps = await discoverPlasmoEntrypoints(plasmoDir);
     expect(eps.some((e) => e.kind === "background")).toBe(true);
-    const autoBg = await Bun.file(join(plasmoDir, ".bunext", "background.ts")).text();
+    const autoBg = await Bun.file(join(plasmoDir, ".extkit", "background.ts")).text();
     expect(autoBg).toContain("__plasmoPortHandlers");
     expect(autoBg).toContain('"stream"');
 
@@ -6669,7 +6669,7 @@ test("extension.js parity: define, polyfill, folders, hashContentScripts, Rspack
     "export default { config: (cfg) => cfg };\n",
   );
   await Bun.write(
-    join(tmpDir, "bunext.config.ts"),
+    join(tmpDir, "extkit.config.ts"),
     `export default {
   define: { __EXT_TAG__: "v-extjs" },
   polyfill: true,

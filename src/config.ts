@@ -5,27 +5,27 @@ import { isPlasmoProject, readPlasmoPackageManifest, readPlasmoTargets } from ".
 import { resolveRuntimeModule } from "./runtime-resolve";
 import { readWxtConfigFallback } from "./wxt-migrate";
 import type {
-  BunextConfig,
+  ExtkitConfig,
   BrowserTarget,
   BuildMode,
   ManifestVersion,
-  ResolvedBunextConfig,
+  ResolvedExtkitConfig,
 } from "./types";
 
 const CONFIG_FILES = [
-  "bunext.config.ts",
-  "bunext.config.js",
-  "bunext.config.mjs",
-  "bunext.config.jsonc",
-  "bunext.config.json",
-  "bunext.config.toml",
+  "extkit.config.ts",
+  "extkit.config.js",
+  "extkit.config.mjs",
+  "extkit.config.jsonc",
+  "extkit.config.json",
+  "extkit.config.toml",
 ] as const;
 
-export function defineConfig(config: BunextConfig): BunextConfig {
+export function defineConfig(config: ExtkitConfig): ExtkitConfig {
   return config;
 }
 
-export function defineBunextModule(mod: import("./types").BunextModule): import("./types").BunextModule {
+export function defineExtkitModule(mod: import("./types").ExtkitModule): import("./types").ExtkitModule {
   return mod;
 }
 
@@ -43,9 +43,9 @@ export interface LoadConfigOverrides {
 
 export async function saveProjectDefaults(
   rootDir: string,
-  defaults: Partial<Pick<BunextConfig, "browser" | "manifestVersion" | "vendorVersion" | "dropConsole" | "copyIgnore" | "compileIgnore">>,
+  defaults: Partial<Pick<ExtkitConfig, "browser" | "manifestVersion" | "vendorVersion" | "dropConsole" | "copyIgnore" | "compileIgnore">>,
 ): Promise<string> {
-  const rcPath = join(resolve(rootDir), ".bunextrc.json");
+  const rcPath = join(resolve(rootDir), ".extkitrc.json");
   let existing: Record<string, unknown> = {};
   if (existsSync(rcPath)) {
     try {
@@ -63,20 +63,20 @@ export async function saveProjectDefaults(
 export async function loadConfig(
   rootDir = process.cwd(),
   overrides: LoadConfigOverrides = {},
-): Promise<ResolvedBunextConfig> {
+): Promise<ResolvedExtkitConfig> {
   const absRoot = resolve(rootDir);
   const mode: BuildMode = overrides.mode ?? "production";
   if (process.env["NODE_ENV"] === undefined) {
     process.env["NODE_ENV"] = mode;
   }
-  let rcDefaults: Partial<BunextConfig> = {};
-  const rcPath = join(absRoot, ".bunextrc.json");
+  let rcDefaults: Partial<ExtkitConfig> = {};
+  const rcPath = join(absRoot, ".extkitrc.json");
   if (existsSync(rcPath)) {
     try {
-      rcDefaults = Bun.JSONC.parse(await Bun.file(rcPath).text()) as Partial<BunextConfig>;
+      rcDefaults = Bun.JSONC.parse(await Bun.file(rcPath).text()) as Partial<ExtkitConfig>;
     } catch {}
   }
-  let userConfig: BunextConfig = {};
+  let userConfig: ExtkitConfig = {};
 
   let foundConfig = false;
   for (const file of CONFIG_FILES) {
@@ -86,9 +86,9 @@ export async function loadConfig(
     foundConfig = true;
 
     if (file.endsWith(".jsonc") || file.endsWith(".json")) {
-      userConfig = Bun.JSONC.parse(await bunFile.text()) as BunextConfig;
+      userConfig = Bun.JSONC.parse(await bunFile.text()) as ExtkitConfig;
     } else if (file.endsWith(".toml")) {
-      userConfig = Bun.TOML.parse(await bunFile.text()) as BunextConfig;
+      userConfig = Bun.TOML.parse(await bunFile.text()) as ExtkitConfig;
     } else {
       const req = createRequire(import.meta.url);
       const rootPrefix = absRoot.replaceAll("\\", "/").toLowerCase() + "/";
@@ -107,17 +107,17 @@ export async function loadConfig(
       try {
         mod = req(fullPath);
       } catch (err) {
-        if (/Cannot find (?:module|package) ['"](?:bunext|extkitjs)/.test(String(err))) {
+        if (/Cannot find (?:module|package) ['"](?:extkit|extkitjs)/.test(String(err))) {
           const built = await Bun.build({
             entrypoints: [fullPath],
             target: "bun",
             format: "cjs",
             plugins: [
               {
-                name: "bunext-config-self",
+                name: "extkit-config-self",
                 setup(b) {
-                  b.onResolve({ filter: /^(?:bunext|extkitjs)(\/.*)?$/ }, (a) => {
-                    const specifier = a.path.startsWith("extkitjs") ? "extkitjs" : "bunext";
+                  b.onResolve({ filter: /^(?:extkit|extkitjs)(\/.*)?$/ }, (a) => {
+                    const specifier = a.path.startsWith("extkitjs") ? "extkitjs" : "extkitjs";
                     const sub =
                       a.path === specifier ? "index" : a.path.slice(specifier.length + 1);
                     return { path: resolveRuntimeModule(sub === "test" ? "testing" : sub) };
@@ -147,7 +147,7 @@ export async function loadConfig(
           throw err;
         }
       }
-      userConfig = (mod?.default ?? mod) as BunextConfig;
+      userConfig = (mod?.default ?? mod) as ExtkitConfig;
     }
     break;
   }
@@ -157,30 +157,30 @@ export async function loadConfig(
     if (wxtFallback) userConfig = wxtFallback;
   }
 
-  const effectiveConfig: BunextConfig = { ...rcDefaults, ...userConfig };
+  const effectiveConfig: ExtkitConfig = { ...rcDefaults, ...userConfig };
   const browser = overrides.browser ?? effectiveConfig.browser ?? "chrome";
   if (!new Set(["chrome", "firefox", "firefox-android", "safari", "edge", "opera"]).has(browser)) {
     throw new Error(
-      `Invalid bunext config "browser": ${JSON.stringify(browser)}. Expected: chrome, firefox, firefox-android, safari, edge, opera.`,
+      `Invalid extkit config "browser": ${JSON.stringify(browser)}. Expected: chrome, firefox, firefox-android, safari, edge, opera.`,
     );
   }
   const vendorVersion = overrides.vendorVersion ?? effectiveConfig.vendorVersion;
   const manifestVersion = overrides.manifestVersion ?? effectiveConfig.manifestVersion ?? 3;
   if (manifestVersion !== 2 && manifestVersion !== 3) {
     throw new Error(
-      `Invalid bunext config "manifestVersion": ${JSON.stringify(manifestVersion)}. Expected: 2 or 3.`,
+      `Invalid extkit config "manifestVersion": ${JSON.stringify(manifestVersion)}. Expected: 2 or 3.`,
     );
   }
   const bundler = userConfig.bundler ?? "bun";
   if (bundler !== "bun" && bundler !== "vite") {
     throw new Error(
-      `Invalid bunext config "bundler": ${JSON.stringify(bundler)}. Expected: "bun" or "vite".`,
+      `Invalid extkit config "bundler": ${JSON.stringify(bundler)}. Expected: "bun" or "vite".`,
     );
   }
   const sourcemap = userConfig.sourcemap ?? "none";
   if (sourcemap !== "none" && sourcemap !== "linked" && sourcemap !== "inline") {
     throw new Error(
-      `Invalid bunext config "sourcemap": ${JSON.stringify(sourcemap)}. Expected: "none", "linked", or "inline".`,
+      `Invalid extkit config "sourcemap": ${JSON.stringify(sourcemap)}. Expected: "none", "linked", or "inline".`,
     );
   }
   const defaultSrcDir =
@@ -258,7 +258,7 @@ export async function loadConfig(
         ? readPlasmoTargets(absRoot)
         : undefined;
 
-  const resolved: ResolvedBunextConfig = {
+  const resolved: ResolvedExtkitConfig = {
     rootDir: absRoot,
     srcDir,
     publicDir,
@@ -321,7 +321,7 @@ const LOG_LEVEL_RANK: Record<string, number> = {
 };
 
 export function createExtkitLogger(config: Pick<
-  ResolvedBunextConfig,
+  ResolvedExtkitConfig,
   "suppressWarnings" | "debug" | "logLevel" | "logFormat" | "logger"
 >) {
   const suppressWarnings = config.suppressWarnings ?? false;

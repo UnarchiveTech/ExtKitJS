@@ -27,13 +27,13 @@ export async function initProject(
   const rootDir = resolve(targetDir);
   if (
     !options.force &&
-    (existsSync(join(rootDir, "package.json")) || existsSync(join(rootDir, "bunext.config.ts")))
+    (existsSync(join(rootDir, "package.json")) || existsSync(join(rootDir, "extkit.config.ts")))
   ) {
     throw new Error(
       `Refusing to overwrite existing project files in ${rootDir}. Pass --force to overwrite.`,
     );
   }
-  const name = basename(rootDir) || "my-bunext-extension";
+  const name = basename(rootDir) || "my-extkit-extension";
   await mkdir(join(rootDir, "entrypoints", "popup"), { recursive: true });
   await mkdir(join(rootDir, "locales"), { recursive: true });
 
@@ -66,7 +66,7 @@ export async function initProject(
         },
         ...(Object.keys(extraDeps).length > 0 ? { dependencies: extraDeps } : {}),
         devDependencies: {
-          bunext: `^${pkg.version}`,
+          extkit: `^${pkg.version}`,
         },
       },
       null,
@@ -84,9 +84,9 @@ export async function initProject(
           : undefined;
 
   await Bun.write(
-    join(rootDir, "bunext.config.ts"),
-    `import { defineConfig } from "bunext";
-${fwPluginName ? `import { ${fwPluginName} } from "bunext/frameworks";\n` : ""}
+    join(rootDir, "extkit.config.ts"),
+    `import { defineConfig } from "extkitjs";
+${fwPluginName ? `import { ${fwPluginName} } from "extkitjs/frameworks";\n` : ""}
 export default defineConfig({
   browser: "chrome",
   manifestVersion: 3,
@@ -107,7 +107,7 @@ export default defineConfig({
     join(rootDir, "entrypoints", "background.ts"),
     template === "workflow"
       ? `import { defineBackground, i18n } from "#imports";
-import { registerRpcService } from "bunext";
+import { registerRpcService } from "extkitjs";
 
 export interface WorkflowService {
   ping(payload: { from: string }): Promise<{ ok: boolean; app: string; from: string }>;
@@ -185,7 +185,7 @@ createRoot(document.getElementById("root")!).render(<h1>{i18n.t("hello")}</h1>);
     await Bun.write(
       join(rootDir, "entrypoints", "popup", "main.ts"),
       `import { i18n } from "#imports";
-import { createRpcClient } from "bunext";
+import { createRpcClient } from "extkitjs";
 import type { WorkflowService } from "../background";
 
 const client = createRpcClient<WorkflowService>();
@@ -235,7 +235,7 @@ export default defineContentScript({
 export default defineContentScript({
   matches: ["http://127.0.0.1/*", "http://localhost/*"],
   main() {
-    document.documentElement.dataset.bunextWorkflow = "active";
+    document.documentElement.dataset.extkitWorkflow = "active";
   },
 });
 `,
@@ -246,18 +246,18 @@ export default defineContentScript({
     join(rootDir, "tsconfig.json"),
     JSON.stringify(
       {
-        extends: "./.bunext/tsconfig.json",
-        files: ["./.bunext/types/imports.d.ts"],
+        extends: "./.extkit/tsconfig.json",
+        files: ["./.extkit/types/imports.d.ts"],
         include: ["./**/*"],
       },
       null,
       2,
     ) + "\n",
   );
-  await Bun.write(join(rootDir, ".gitignore"), "node_modules/\ndist/\n.bunext/\n");
+  await Bun.write(join(rootDir, ".gitignore"), "node_modules/\ndist/\n.extkit/\n");
 
   if (options.nativeHost) {
-    const hostName = `com.bunext.${name.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`;
+    const hostName = `com.extkit.${name.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`;
     const hostDir = join(rootDir, "native-host");
     await mkdir(hostDir, { recursive: true });
     await Bun.write(
@@ -379,10 +379,10 @@ export default class ExtKitNativeHostAbility extends WebNativeMessagingExtension
   try {
     await prepareProject(rootDir);
   } catch {
-    const bunextDir = join(rootDir, ".bunext");
-    await mkdir(bunextDir, { recursive: true });
+    const extkitDir = join(rootDir, ".extkit");
+    await mkdir(extkitDir, { recursive: true });
     await Bun.write(
-      join(bunextDir, "tsconfig.json"),
+      join(extkitDir, "tsconfig.json"),
       JSON.stringify(
         {
           compilerOptions: {

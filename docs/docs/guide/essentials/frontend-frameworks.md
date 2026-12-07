@@ -4,7 +4,7 @@
 
 ## React 19 + React Compiler
 
-Enable Bun's native React Compiler in `bunext.config.ts`:
+Enable Bun's native React Compiler in `extkit.config.ts`:
 
 ```ts
 import { defineConfig } from "extkitjs";

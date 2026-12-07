@@ -113,7 +113,7 @@ export interface ControlBridgeHandle {
 }
 
 export function getControlSessionPath(rootDir: string): string {
-  return join(resolve(rootDir), ".bunext", "control-session.json");
+  return join(resolve(rootDir), ".extkit", "control-session.json");
 }
 
 export async function readControlSession(rootDir: string): Promise<ControlSessionInfo | undefined> {
@@ -128,7 +128,7 @@ export async function readControlSession(rootDir: string): Promise<ControlSessio
 
 /**
  * Starts a token-authenticated loopback HTTP + WebSocket control bridge for a running
- * `extkit dev` session, writing `.bunext/control-session.json`.
+ * `extkit dev` session, writing `.extkit/control-session.json`.
  */
 export async function startControlBridge(options: ControlBridgeOptions): Promise<ControlBridgeHandle> {
   const absRoot = resolve(options.rootDir);
@@ -282,7 +282,7 @@ export async function startControlBridge(options: ControlBridgeOptions): Promise
   };
 
   const sessionPath = getControlSessionPath(absRoot);
-  await mkdir(join(absRoot, ".bunext"), { recursive: true });
+  await mkdir(join(absRoot, ".extkit"), { recursive: true });
   await Bun.write(sessionPath, JSON.stringify(session, null, 2) + "\n");
 
   return {
@@ -313,7 +313,7 @@ export async function startControlBridge(options: ControlBridgeOptions): Promise
 }
 
 /**
- * Sends a control command to a running dev session via `.bunext/control-session.json`.
+ * Sends a control command to a running dev session via `.extkit/control-session.json`.
  */
 export async function sendControlCommand<T = unknown>(
   rootDir: string,

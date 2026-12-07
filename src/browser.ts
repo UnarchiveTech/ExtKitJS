@@ -160,7 +160,7 @@ export async function launchExtensionBrowser(
         stderr: "ignore",
       }).exited;
     }
-    const pushExit = await Bun.spawn([adb, "push", outDir, "/data/local/tmp/bunext-extension"], {
+    const pushExit = await Bun.spawn([adb, "push", outDir, "/data/local/tmp/extkit-extension"], {
       stdout: "ignore",
       stderr: "ignore",
     }).exited;
@@ -199,7 +199,7 @@ export async function launchExtensionBrowser(
   const profileDir =
     options?.profileDir ??
     explicitProfile ??
-    join(rootDir, ".bunext", `profile-${browser}`);
+    join(rootDir, ".extkit", `profile-${browser}`);
   await mkdir(profileDir, { recursive: true });
   if (browser === "firefox" && webExt?.firefoxPrefs && Object.keys(webExt.firefoxPrefs).length > 0) {
     const prefsText = Object.entries(webExt.firefoxPrefs)

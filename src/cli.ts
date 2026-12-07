@@ -540,7 +540,7 @@ switch (wantsHelp ? "help" : command) {
     }
     const dev = await startDevServer(targetDir, { browser, manifestVersion, open, port, device });
     console.log(
-      `[extkit dev] watching ${targetDir} (ws://127.0.0.1:${dev.port}/__bunext_reload)${
+      `[extkit dev] watching ${targetDir} (ws://127.0.0.1:${dev.port}/__extkit_reload)${
         dev.browserPid ? ` | browser pid ${dev.browserPid}` : ""
       }`,
     );
@@ -797,8 +797,8 @@ test("extension boots and service worker evaluates", async () => {
       stderr: "inherit",
       env: {
         ...process.env,
-        BUNEXT_ROOT_DIR: testCwd,
-        ...(testBrowser ? { BUNEXT_TEST_BROWSER: testBrowser } : {}),
+        EXTKIT_ROOT_DIR: testCwd,
+        ...(testBrowser ? { EXTKIT_TEST_BROWSER: testBrowser } : {}),
       },
     });
     process.exit(await proc.exited);
@@ -947,7 +947,7 @@ test("extension boots and service worker evaluates", async () => {
     const cleaned = [cfg.outDir];
     if (profile || all) {
       for (const b of ["chrome", "firefox", "safari", "firefox-android"]) {
-        const pDir = join(cfg.rootDir, ".bunext", `profile-${b}`);
+        const pDir = join(cfg.rootDir, ".extkit", `profile-${b}`);
         if (existsSync(pDir)) {
           await rm(pDir, { recursive: true, force: true });
           cleaned.push(pDir);
@@ -959,7 +959,7 @@ test("extension boots and service worker evaluates", async () => {
   }
   case "prepare": {
     const res = await prepareProject(targetDir, { browser, manifestVersion });
-    console.log(`extkit prepare complete -> ${res.bunextDir}`);
+    console.log(`extkit prepare complete -> ${res.extkitDir}`);
     break;
   }
   case "listing": {

@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packedLocalesPlugin } from "./frameworks";
 import { prepareProject } from "./prepare";
-import type { BunextConfig, BunextPlugin } from "./types";
+import type { ExtkitConfig, ExtkitPlugin } from "./types";
 
 const WXT_CONFIG_FILES = [
   "wxt.config.ts",
@@ -42,8 +42,8 @@ export function isWxtProjectDir(rootDir: string): boolean {
   );
 }
 
-function detectWxtFallbackPlugins(rootDir: string, wxtConfigText: string): BunextPlugin[] {
-  const plugins: BunextPlugin[] = [];
+function detectWxtFallbackPlugins(rootDir: string, wxtConfigText: string): ExtkitPlugin[] {
+  const plugins: ExtkitPlugin[] = [];
   let shouldPackLocales =
     /packedLocalesPlugin|pack[-_]?locales|compress[-_]?locales|locale[-_]?compress/i.test(
       wxtConfigText,
@@ -82,7 +82,7 @@ function detectWxtFallbackPlugins(rootDir: string, wxtConfigText: string): Bunex
     if (existsSync(bgPath) && existsSync(uiPath)) {
       const bgNoExt = bgPath.replace(/\.ts$/, "").replaceAll("\\", "/");
       plugins.push({
-        name: "bunext-shared-ui-i18n",
+        name: "extkit-shared-ui-i18n",
         passes: ["html"],
         setup(builder) {
           builder.onResolve({ filter: /i18n-background(?:\.[jt]s)?$/ }, (args) => {
@@ -106,10 +106,10 @@ function detectWxtFallbackPlugins(rootDir: string, wxtConfigText: string): Bunex
 }
 
 /**
- * Best-effort reader for `wxt.config.{ts,mts,js,mjs}` when `bunext.config.*` is not yet present.
+ * Best-effort reader for `wxt.config.{ts,mts,js,mjs}` when `extkit.config.*` is not yet present.
  * Extracts `manifest`, `srcDir`, `alias`, and locale/i18n plugins so unmigrated WXT projects keep parity.
  */
-export async function readWxtConfigFallback(rootDir: string): Promise<BunextConfig | undefined> {
+export async function readWxtConfigFallback(rootDir: string): Promise<ExtkitConfig | undefined> {
   for (const file of WXT_CONFIG_FILES) {
     const fullPath = join(rootDir, file);
     if (!existsSync(fullPath)) continue;
@@ -128,7 +128,7 @@ export async function readWxtConfigFallback(rootDir: string): Promise<BunextConf
       const raw = (mod?.default ?? mod) as Record<string, any> | undefined;
       if (!raw || typeof raw !== "object") continue;
 
-      const out: BunextConfig = {};
+      const out: ExtkitConfig = {};
       if (typeof raw.srcDir === "string") out.srcDir = raw.srcDir;
       if (typeof raw.publicDir === "string") out.publicDir = raw.publicDir;
       if (typeof raw.entrypointsDir === "string") out.entrypointsDir = raw.entrypointsDir;
@@ -147,7 +147,7 @@ export async function readWxtConfigFallback(rootDir: string): Promise<BunextConf
       console.warn(`[extkit] Warning: failed to evaluate ${file} (${msg}); falling back to static extraction.`);
       try {
         const srcDirMatch = wxtConfigText.match(/\bsrcDir\s*:\s*["']([^"']+)["']/);
-        const out: BunextConfig = {};
+        const out: ExtkitConfig = {};
         if (srcDirMatch?.[1]) out.srcDir = srcDirMatch[1];
         if (autoPlugins.length > 0) out.plugins = autoPlugins;
         return Object.keys(out).length > 0 ? out : undefined;
@@ -164,7 +164,7 @@ export async function readWxtConfigFallback(rootDir: string): Promise<BunextConf
 }
 
 /**
- * Migrates a WXT project (`wxt.config.ts`, `wxt/browser`, `wxt/storage`) to `bunext.config.ts`.
+ * Migrates a WXT project (`wxt.config.ts`, `wxt/browser`, `wxt/storage`) to `extkit.config.ts`.
  */
 export async function migrateWxtProject(
   rootDir = process.cwd(),
@@ -185,7 +185,7 @@ export async function migrateWxtProject(
   try {
   const wxtCfg = (await readWxtConfigFallback(absRoot)) ?? {};
 
-  const configOut = join(absRoot, "bunext.config.ts");
+  const configOut = join(absRoot, "extkit.config.ts");
   if (!existsSync(configOut)) {
     const serialized: Record<string, unknown> = {};
     if (wxtCfg.srcDir) serialized.srcDir = wxtCfg.srcDir;
@@ -221,7 +221,7 @@ export async function migrateWxtProject(
           dynamicManifestCode = `(env: { browser: string; manifestVersion?: number }) =>\n    ${mv2Branch}(env.browser === "firefox" || env.browser === "firefox-android"\n      ? ${JSON.stringify(firefoxManifest, null, 2)}\n      ${safariBranch}: ${JSON.stringify(chromeManifest, null, 2)})`;
         }
       } catch {
-        warnings.push("Dynamic wxt.config.ts manifest() threw during static evaluation; review bunext.config.ts.");
+        warnings.push("Dynamic wxt.config.ts manifest() threw during static evaluation; review extkit.config.ts.");
       }
     }
     let shouldPackLocales = false;
@@ -277,7 +277,7 @@ export async function migrateWxtProject(
         rootPkg = JSON.parse(await readFile(pkgFile, "utf8")) as typeof rootPkg;
       } catch {}
     }
-    const localPkgName = (["extkitjs", "extkit", "bunext"] as const).find(
+    const localPkgName = (["extkitjs", "extkit", "extkitjs"] as const).find(
       (name) =>
         existsSync(join(absRoot, "node_modules", name)) ||
         Boolean(rootPkg.dependencies?.[name] || rootPkg.devDependencies?.[name]),
@@ -297,7 +297,7 @@ export async function migrateWxtProject(
     actions.push({
       kind: "create",
       to: configOut,
-      description: "Generate bunext.config.ts from wxt.config.*",
+      description: "Generate extkit.config.ts from wxt.config.*",
     });
     if (!dryRun) {
       await mkdir(absRoot, { recursive: true });
@@ -318,13 +318,13 @@ export async function migrateWxtProject(
     if (rel.includes("node_modules") || rel.startsWith(".") || rel.endsWith("config.ts")) continue;
     const full = join(scanRoot, rel);
     const raw = await readFile(full, "utf8");
-    const rewritten = raw.replace(wxtImportTargetRe, '$1"bunext/client"');
+    const rewritten = raw.replace(wxtImportTargetRe, '$1"extkitjs/client"');
     if (rewritten !== raw) {
       actions.push({
         kind: "transform",
         from: full,
         to: full,
-        description: `Rewrite wxt/* imports -> bunext/client in ${rel}`,
+        description: `Rewrite wxt/* imports -> extkitjs/client in ${rel}`,
       });
       if (!dryRun) await writeFile(full, rewritten, "utf8");
     }
@@ -337,14 +337,14 @@ export async function migrateWxtProject(
       const tsJson = Bun.JSONC.parse(tsRaw) as { include?: string[] };
       if (
         Array.isArray(tsJson.include) &&
-        !tsJson.include.some((inc) => inc.includes(".bunext/types"))
+        !tsJson.include.some((inc) => inc.includes(".extkit/types"))
       ) {
-        tsJson.include.push(".bunext/types/**/*.d.ts");
+        tsJson.include.push(".extkit/types/**/*.d.ts");
         actions.push({
           kind: "transform",
           from: rootTsconfigPath,
           to: rootTsconfigPath,
-          description: "Add .bunext/types/**/*.d.ts to tsconfig.json include",
+          description: "Add .extkit/types/**/*.d.ts to tsconfig.json include",
         });
         if (!dryRun) {
           const includeRe = /("include"\s*:\s*\[)([\s\S]*?)(\])/;
@@ -352,7 +352,7 @@ export async function migrateWxtProject(
             const patched = tsRaw.replace(includeRe, (_m, open, inner, close) => {
               const trimmed = inner.trimEnd();
               const needsComma = trimmed.length > 0 && !trimmed.endsWith(",");
-              return `${open}${trimmed}${needsComma ? "," : ""}\n    ".bunext/types/**/*.d.ts"\n  ${close}`;
+              return `${open}${trimmed}${needsComma ? "," : ""}\n    ".extkit/types/**/*.d.ts"\n  ${close}`;
             });
             await writeFile(rootTsconfigPath, patched, "utf8");
           } else {
@@ -498,7 +498,7 @@ export async function migrateWxtProject(
               {
                 name: "wxt-cs-meta-eval",
                 setup(b) {
-                  b.onResolve({ filter: /^(#imports|wxt(\/.*)?|bunext(\/.*)?)$/ }, () => ({
+                  b.onResolve({ filter: /^(#imports|wxt(\/.*)?|extkit(\/.*)?)$/ }, () => ({
                     path: "wxt-cs-stub",
                     namespace: "wxt-cs-stub",
                   }));
@@ -518,7 +518,7 @@ export const i18n = { t: (k) => k, getUILanguage: () => "en" };
                     loader: "js",
                   }));
                   b.onResolve({ filter: /.*/ }, (a) => {
-                    if (a.path === "#imports" || a.path === "wxt" || a.path.startsWith("wxt/") || a.path === "bunext" || a.path.startsWith("bunext/")) {
+                    if (a.path === "#imports" || a.path === "wxt" || a.path.startsWith("wxt/") || a.path === "extkitjs" || a.path.startsWith("extkitjs/")) {
                       return undefined;
                     }
                     const tsPath = join(absRoot, "tsconfig.json");

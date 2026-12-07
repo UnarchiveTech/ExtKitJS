@@ -8,20 +8,20 @@ import {
   countPackages,
   installRequested,
   printTable,
-  runBunext,
+  runExtkit,
   timeCmd,
   type FrameworkBench,
   type Sampled,
 } from "./runners";
 
 /**
- * Benchmarks CRXJS (`vite build`) vs migrated `bunext build` on `bench/fixture-crxjs`.
+ * Benchmarks CRXJS (`vite build`) vs migrated `extkit build` on `bench/fixture-crxjs`.
  *
  *   bun run bench:crxjs
  *   bun run bench:crxjs --install   # installs vite + @crxjs/vite-plugin in fixture-crxjs
  */
 const CRXJS_FIXTURE = join(BENCH_ROOT, "fixture-crxjs");
-const CRXJS_MIGRATED = join(BENCH_ROOT, ".tmp-crxjs-bunext");
+const CRXJS_MIGRATED = join(BENCH_ROOT, ".tmp-crxjs-extkit");
 const VITE_BIN = join(CRXJS_FIXTURE, "node_modules", ".bin", "vite");
 const viteExe = existsSync(`${VITE_BIN}.exe`) ? `${VITE_BIN}.exe` : VITE_BIN;
 
@@ -65,7 +65,7 @@ await cp(CRXJS_FIXTURE, CRXJS_MIGRATED, {
   filter: (src) => !src.includes("node_modules") && !src.includes(join(CRXJS_FIXTURE, "dist")),
 });
 await migrateCrxjsProject(CRXJS_MIGRATED, { dryRun: false });
-rows.push(await runBunext(CRXJS_MIGRATED, { framework: "bunext (migrated)" }));
+rows.push(await runExtkit(CRXJS_MIGRATED, { framework: "extkit (migrated)" }));
 
 printTable(rows);
 await rm(CRXJS_MIGRATED, { recursive: true, force: true });

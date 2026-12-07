@@ -1,5 +1,5 @@
 import { join, relative } from "node:path";
-import type { BrowserTarget, DiscoveredEntrypoint, ResolvedBunextConfig } from "./types";
+import type { BrowserTarget, DiscoveredEntrypoint, ResolvedExtkitConfig } from "./types";
 
 const VENDOR_KEY_RE = /^__([a-z0-9|-]+)__(.+)$/i;
 
@@ -86,7 +86,7 @@ export interface BuiltContentOutput {
 }
 
 export interface ManifestBuildInputs {
-  config: ResolvedBunextConfig;
+  config: ResolvedExtkitConfig;
   backgroundFile?: string;
   htmlFiles: Partial<
     Record<"popup" | "options" | "sidepanel" | "newtab" | "devtools" | "sandbox" | "offscreen", string>
@@ -129,7 +129,7 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
 
   const manifest: Record<string, unknown> = {
     manifest_version: config.manifestVersion,
-    name: userManifest.name ?? pkgMeta.name ?? "bunext-extension",
+    name: userManifest.name ?? pkgMeta.name ?? "extkit-extension",
     version: userManifest.version ?? pkgMeta.version ?? "0.1.0",
     ...(pkgMeta.description ? { description: pkgMeta.description } : {}),
     ...(icons ? { icons } : {}),
@@ -198,7 +198,7 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
     const slug = String(manifest.name).toLowerCase().replace(/[^a-z0-9]+/g, "-");
     manifest.browser_specific_settings = {
       gecko: {
-        id: `${slug}@bunext.local`,
+        id: `${slug}@extkit.local`,
         strict_min_version: "128.0",
       },
       ...(isAndroid
@@ -456,7 +456,7 @@ export function explainManifestPermissions(
   const out: Record<string, string[]> = {};
   for (const p of perms) {
     const reasons: string[] = [];
-    if (cfgSet.has(p)) reasons.push("bunext.config.* manifest.permissions");
+    if (cfgSet.has(p)) reasons.push("extkit.config.* manifest.permissions");
     if (p === "sidePanel" && (ctx.hasSidepanel || finalManifest.side_panel)) {
       reasons.push("generated from sidepanel entrypoint");
     }

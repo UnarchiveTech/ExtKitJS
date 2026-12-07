@@ -9,6 +9,6 @@ export const config: PlasmoCSConfig = {
 };
 
 const badge = document.createElement("div");
-badge.id = "bunext-bench-badge";
+badge.id = "extkit-bench-badge";
 badge.textContent = greeting("content");
 document.documentElement.append(badge);

@@ -2,13 +2,13 @@ import { createRequire } from "node:module";
 import { basename, join } from "node:path";
 import { resolveRuntimeModule } from "./runtime-resolve";
 import type { BuiltContentOutput, ManifestBuildInputs } from "./manifest";
-import type { DiscoveredEntrypoint, ResolvedBunextConfig } from "./types";
+import type { DiscoveredEntrypoint, ResolvedExtkitConfig } from "./types";
 
 function createViteRpcClientPlugin() {
   const clientEntry = resolveRuntimeModule("client");
   const transpiler = new Bun.Transpiler({ loader: "ts" });
   return {
-    name: "bunext-vite-rpc-client",
+    name: "extkit-vite-rpc-client",
     enforce: "pre" as const,
     transform(code: string, id: string) {
       if (!/\.rpc\.[cm]?[tj]sx?$/.test(id)) return null;
@@ -50,11 +50,11 @@ export interface ViteFallbackOutputs {
 }
 
 /**
- * Optional escape-hatch bundler using `vite` (when `bundler: "vite"` is set in `bunext.config.ts`).
+ * Optional escape-hatch bundler using `vite` (when `bundler: "vite"` is set in `extkit.config.ts`).
  * Keeps Vite as an optional user-installed peer dependency without slowing down default Bun builds.
  */
 export async function buildWithViteFallback(
-  config: ResolvedBunextConfig,
+  config: ResolvedExtkitConfig,
   entrypoints: DiscoveredEntrypoint[],
 ): Promise<ViteFallbackOutputs> {
   let vite: any;
@@ -90,7 +90,7 @@ export async function buildWithViteFallback(
         lib: {
           entry: bg.inputPath,
           formats: [bgFmt],
-          name: bgFmt === "iife" ? "bunext_background" : undefined,
+          name: bgFmt === "iife" ? "extkit_background" : undefined,
           fileName: () => "background.js",
         },
       },
@@ -137,7 +137,7 @@ export async function buildWithViteFallback(
         lib: {
           entry: cs.inputPath,
           formats: ["iife"],
-          name: `bunext_${cs.name.replace(/[^a-zA-Z0-9_]/g, "_")}`,
+          name: `extkit_${cs.name.replace(/[^a-zA-Z0-9_]/g, "_")}`,
           fileName: () => `${cs.name}.js`,
         },
       },
@@ -165,7 +165,7 @@ export async function buildWithViteFallback(
         lib: {
           entry: u.inputPath,
           formats: ["iife"],
-          name: `bunext_${u.name.replace(/[^a-zA-Z0-9_]/g, "_")}`,
+          name: `extkit_${u.name.replace(/[^a-zA-Z0-9_]/g, "_")}`,
           fileName: () => `${u.name}.js`,
         },
       },

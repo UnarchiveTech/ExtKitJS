@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 
 /**
  * Shared measurement code for `bench/compare-all.bench.ts` and
- * `bench/plasmo-vs-bunext.bench.ts`.
+ * `bench/plasmo-vs-extkit.bench.ts`.
  *
  * Every framework is measured the same way, so the numbers can be put in one
  * table: one cold sample per iteration (outputs and framework cache removed
@@ -21,7 +21,7 @@ export const PLASMO_FIXTURE = join(BENCH_ROOT, "fixture-plasmo");
 export const EXTJS_CACHE = join(BENCH_ROOT, ".tmp-extjs-compare");
 export const WXT_BIN = join(FIXTURE, "node_modules", ".bin", "wxt");
 export const PLASMO_BIN = join(PLASMO_FIXTURE, "node_modules", "plasmo", "bin", "index.mjs");
-export const BUNEXT_CLI = existsSync(join(BENCH_ROOT, "..", "dist", "cli.js"))
+export const EXTKIT_CLI = existsSync(join(BENCH_ROOT, "..", "dist", "cli.js"))
   ? join(BENCH_ROOT, "..", "dist", "cli.js")
   : join(BENCH_ROOT, "..", "src", "cli.ts");
 
@@ -92,17 +92,17 @@ export function countPackages(dir: string): number {
   return count;
 }
 
-const BUNEXT_CONFIG_NAMES = [
-  "bunext.config.jsonc",
-  "bunext.config.json",
-  "bunext.config.ts",
-  "bext.config.jsonc",
-  "bext.config.ts",
+const EXTKIT_CONFIG_NAMES = [
+  "extkit.config.jsonc",
+  "extkit.config.json",
+  "extkit.config.ts",
+  "extkit.config.jsonc",
+  "extkit.config.ts",
 ] as const;
 
-/** Where `bunext` writes for this fixture: its config's `outDir`, else `dist`. */
-export function bunextOutDir(fixture: string): string {
-  for (const name of BUNEXT_CONFIG_NAMES) {
+/** Where `extkit` writes for this fixture: its config's `outDir`, else `dist`. */
+export function extkitOutDir(fixture: string): string {
+  for (const name of EXTKIT_CONFIG_NAMES) {
     const path = join(fixture, name);
     if (!existsSync(path)) continue;
     const match = /["']?outDir["']?\s*:\s*["'`]([^"'`]+)["'`]/.exec(readFileSync(path, "utf8"));
@@ -111,35 +111,35 @@ export function bunextOutDir(fixture: string): string {
   return join(fixture, "dist");
 }
 
-/** `bunext pack` writes `<outDir>.zip`; fall back to any zip below it. */
+/** `extkit pack` writes `<outDir>.zip`; fall back to any zip below it. */
 export const zipSize = (outDir: string) =>
   existsSync(`${outDir}.zip`) ? statSync(`${outDir}.zip`).size : findZipSize(outDir);
 
-/** Remove a bunext output dir and the zip `pack` produced from it. */
-export async function cleanBunextOutput(fixture: string): Promise<void> {
-  const outDir = bunextOutDir(fixture);
+/** Remove a extkit output dir and the zip `pack` produced from it. */
+export async function cleanExtkitOutput(fixture: string): Promise<void> {
+  const outDir = extkitOutDir(fixture);
   await Promise.all([
     rm(outDir, { recursive: true, force: true }),
     rm(`${outDir}.zip`, { force: true }),
   ]);
 }
 
-/** `bunext` on any fixture, measured in the output dir that fixture configures. */
-export async function runBunext(
+/** `extkit` on any fixture, measured in the output dir that fixture configures. */
+export async function runExtkit(
   fixture: string,
   options: { framework?: string } = {},
 ): Promise<FrameworkBench> {
-  const outDir = bunextOutDir(fixture);
-  const build = ["bun", "run", BUNEXT_CLI, "build", fixture];
+  const outDir = extkitOutDir(fixture);
+  const build = ["bun", "run", EXTKIT_CLI, "build", fixture];
   const cold: Sampled[] = [];
   for (let i = 0; i < ITERATIONS; i++) {
-    if (i === 0) await cleanBunextOutput(fixture);
+    if (i === 0) await cleanExtkitOutput(fixture);
     cold.push(await timeCmd(build, fixture));
   }
   const warm = await timeCmd(build, fixture);
-  const pack = [await timeCmd(["bun", "run", BUNEXT_CLI, "pack", fixture], fixture)];
+  const pack = [await timeCmd(["bun", "run", EXTKIT_CLI, "pack", fixture], fixture)];
   return {
-    framework: options.framework ?? "bunext",
+    framework: options.framework ?? "extkitjs",
     fixture: relative(BENCH_ROOT, fixture),
     cold,
     warm,

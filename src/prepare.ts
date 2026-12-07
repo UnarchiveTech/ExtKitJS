@@ -6,7 +6,7 @@ import { loadConfig, type LoadConfigOverrides } from "./config";
 import { detectPlasmoParcelrcWarning, isPlasmoProject, loadPlasmoEnvMap } from "./plasmo";
 
 export interface PrepareResult {
-  bunextDir: string;
+  extkitDir: string;
   importsDtsPath: string;
   tsconfigPath: string;
   i18nKeys: string[];
@@ -39,7 +39,7 @@ async function collectI18nKeys(
 }
 
 /**
- * Generates `.bunext/types/imports.d.ts` and `.bunext/tsconfig.json` for `#imports`
+ * Generates `.extkit/types/imports.d.ts` and `.extkit/tsconfig.json` for `#imports`
  * autocomplete, typed `i18n.t()` keys, and TypeScript type-checking.
  */
 export async function prepareProject(
@@ -47,8 +47,8 @@ export async function prepareProject(
   overrides: LoadConfigOverrides = {},
 ): Promise<PrepareResult> {
   const config = await loadConfig(rootDir, overrides);
-  const bunextDir = join(config.rootDir, ".bunext");
-  const typesDir = join(bunextDir, "types");
+  const extkitDir = join(config.rootDir, ".extkit");
+  const typesDir = join(extkitDir, "types");
   await mkdir(typesDir, { recursive: true });
 
   const i18nKeys = await collectI18nKeys(config.rootDir, config.srcDir, config.i18n?.localesDir);
@@ -64,7 +64,7 @@ export async function prepareProject(
     [
       "storage",
       `storage: {
-      onChanged: BunextEvent<(changes: Record<string, BunextStorageChange>, areaName: string) => void>;
+      onChanged: ExtkitEvent<(changes: Record<string, ExtkitStorageChange>, areaName: string) => void>;
       local: any;
       sync: any;
       session: any;
@@ -75,10 +75,10 @@ export async function prepareProject(
     [
       "tabs",
       `tabs: {
-      onActivated: BunextEvent<(activeInfo: { tabId: number; windowId: number }) => void>;
-      onUpdated: BunextEvent<(tabId: number, changeInfo: Record<string, any>, tab: any) => void>;
-      onRemoved: BunextEvent<(tabId: number, removeInfo: { windowId: number; isWindowClosing: boolean }) => void>;
-      onCreated: BunextEvent<(tab: any) => void>;
+      onActivated: ExtkitEvent<(activeInfo: { tabId: number; windowId: number }) => void>;
+      onUpdated: ExtkitEvent<(tabId: number, changeInfo: Record<string, any>, tab: any) => void>;
+      onRemoved: ExtkitEvent<(tabId: number, removeInfo: { windowId: number; isWindowClosing: boolean }) => void>;
+      onCreated: ExtkitEvent<(tab: any) => void>;
       [key: string]: any;
     };`,
     ],
@@ -87,33 +87,33 @@ export async function prepareProject(
     [
       "cookies",
       `cookies: {
-      onChanged: BunextEvent<(changeInfo: { removed: boolean; cookie: any; cause: string }) => void>;
+      onChanged: ExtkitEvent<(changeInfo: { removed: boolean; cookie: any; cause: string }) => void>;
       [key: string]: any;
     };`,
     ],
     [
       "alarms",
       `alarms: {
-      onAlarm: BunextEvent<(alarm: { name: string; scheduledTime: number; periodInMinutes?: number }) => void>;
+      onAlarm: ExtkitEvent<(alarm: { name: string; scheduledTime: number; periodInMinutes?: number }) => void>;
       [key: string]: any;
     };`,
     ],
     [
       "notifications",
       `notifications: {
-      onClicked: BunextEvent<(notificationId: string) => void>;
-      onClosed: BunextEvent<(notificationId: string, byUser: boolean) => void>;
+      onClicked: ExtkitEvent<(notificationId: string) => void>;
+      onClosed: ExtkitEvent<(notificationId: string, byUser: boolean) => void>;
       [key: string]: any;
     };`,
     ],
     ["offscreen", "offscreen: Record<string, any>;"],
     ["declarativeNetRequest", "declarativeNetRequest: Record<string, any>;"],
-    ["declarativeContent", "declarativeContent: { onPageChanged: BunextEvent<() => void>; [key: string]: any };"],
+    ["declarativeContent", "declarativeContent: { onPageChanged: ExtkitEvent<() => void>; [key: string]: any };"],
     ["userScripts", "userScripts: Record<string, any>;"],
     [
       "contextMenus",
       `contextMenus: {
-      onClicked: BunextEvent<(info: any, tab?: any) => void>;
+      onClicked: ExtkitEvent<(info: any, tab?: any) => void>;
       [key: string]: any;
     };`,
     ],
@@ -121,15 +121,15 @@ export async function prepareProject(
     ["history", "history: Record<string, any>;"],
     ["bookmarks", "bookmarks: Record<string, any>;"],
     ["webRequest", "webRequest: Record<string, any>;"],
-    ["webNavigation", "webNavigation: { onCommitted: BunextEvent<(details: any) => void>; onCompleted: BunextEvent<(details: any) => void>; [key: string]: any };"],
-    ["downloads", "downloads: { onChanged: BunextEvent<(delta: any) => void>; [key: string]: any };"],
+    ["webNavigation", "webNavigation: { onCommitted: ExtkitEvent<(details: any) => void>; onCompleted: ExtkitEvent<(details: any) => void>; [key: string]: any };"],
+    ["downloads", "downloads: { onChanged: ExtkitEvent<(delta: any) => void>; [key: string]: any };"],
   ];
   const permApiLines = permGatedApis
     .filter(([perm]) => declaredPerms.has(perm))
     .map(([, decl]) => `  ${decl}`)
     .join("\n");
 
-  const localPkgName = (["extkitjs", "bunext"] as const).find((name) => {
+  const localPkgName = (["extkitjs", "extkitjs"] as const).find((name) => {
     if (existsSync(join(config.rootDir, "node_modules", name))) return true;
     try {
       Bun.resolveSync(name, config.rootDir);
@@ -138,13 +138,13 @@ export async function prepareProject(
       return false;
     }
   });
-  const hasLocalBunext = Boolean(localPkgName);
-  const standaloneDecls = hasLocalBunext
+  const hasLocalExtkit = Boolean(localPkgName);
+  const standaloneDecls = hasLocalExtkit
     ? ""
     : `
-declare module "bunext" {
+declare module "extkitjs" {
   export function defineConfig<T>(config: T): T;
-  export const storage: BunextStorageApi;
+  export const storage: ExtkitStorageApi;
   export const browser: Record<string, any>;
   export const i18n: { t: (key: string, substitutions?: string | string[]) => string; getUILanguage: () => string };
   export function defineBackground(fnOrDef: any): any;
@@ -170,8 +170,8 @@ declare module "bunext" {
   export function openSidePanel(opts?: any): Promise<void>;
   export function keepAlive(opts?: any): () => void;
 }
-declare module "bunext/client" {
-  export const storage: BunextStorageApi;
+declare module "extkitjs/client" {
+  export const storage: ExtkitStorageApi;
   export const browser: Record<string, any>;
   export const i18n: { t: (key: string, substitutions?: string | string[]) => string; getUILanguage: () => string };
   export function defineBackground(fnOrDef: any): any;
@@ -193,18 +193,18 @@ declare module "*?script&module" {
   const path: string;
   export default path;
 }
-declare module "bunext/storage" {
-  export const storage: BunextStorageApi;
+declare module "extkitjs/storage" {
+  export const storage: ExtkitStorageApi;
 }
 `;
 
   const importsDtsPath = join(typesDir, "imports.d.ts");
   const importsDtsBody = `// Auto-generated by extkit prepare
-interface BunextStorageChange<T = any> {
+interface ExtkitStorageChange<T = any> {
   oldValue?: T;
   newValue?: T;
 }
-interface BunextStorageItem<T = any> {
+interface ExtkitStorageItem<T = any> {
   key: string;
   getValue(): Promise<T>;
   setValue(value: T): Promise<void>;
@@ -213,7 +213,7 @@ interface BunextStorageItem<T = any> {
   getMeta(): Promise<Record<string, any>>;
   setMeta(meta: Record<string, any>): Promise<void>;
 }
-interface BunextStorageApi {
+interface ExtkitStorageApi {
   defineItem<T = any>(
     key: string,
     options: {
@@ -222,7 +222,7 @@ interface BunextStorageApi {
       migrations?: Record<number, (prev: any) => any>;
       onMigrationComplete?: (val: T, version: number) => void;
     },
-  ): BunextStorageItem<T>;
+  ): ExtkitStorageItem<T>;
   defineSecureItem<T = any>(
     key: string,
     options: {
@@ -233,7 +233,7 @@ interface BunextStorageApi {
       migrations?: Record<number, (prev: any) => any>;
       onMigrationComplete?: (val: T, version: number) => void;
     },
-  ): BunextStorageItem<T>;
+  ): ExtkitStorageItem<T>;
   getItem<T = any>(key: string): Promise<T | null>;
   setItem<T = any>(key: string, value: T): Promise<void>;
   removeItem(key: string): Promise<void>;
@@ -241,7 +241,7 @@ interface BunextStorageApi {
   snapshot(area: "local" | "sync" | "session" | "managed"): Promise<Record<string, any>>;
   restore(area: "local" | "sync" | "session" | "managed", data: Record<string, any>): Promise<void>;
 }
-interface BunextEvent<T extends (...args: any[]) => any = (...args: any[]) => any> {
+interface ExtkitEvent<T extends (...args: any[]) => any = (...args: any[]) => any> {
   addListener(callback: T, ...extra: any[]): void;
   removeListener(callback: T): void;
   hasListener(callback: T): boolean;
@@ -265,10 +265,10 @@ declare module "#imports" {
       id: string;
       getURL(path: string): string;
       sendMessage(message: any): Promise<any>;
-      onMessage: BunextEvent<(message: any, sender: any, sendResponse: (response?: any) => void) => boolean | Promise<any> | void>;
-      onInstalled: BunextEvent<(details: { reason: string; previousVersion?: string; id?: string }) => void>;
-      onStartup: BunextEvent<() => void>;
-      onConnect: BunextEvent<(port: any) => void>;
+      onMessage: ExtkitEvent<(message: any, sender: any, sendResponse: (response?: any) => void) => boolean | Promise<any> | void>;
+      onInstalled: ExtkitEvent<(details: { reason: string; previousVersion?: string; id?: string }) => void>;
+      onStartup: ExtkitEvent<() => void>;
+      onConnect: ExtkitEvent<(port: any) => void>;
       lastError?: { message?: string };
       [key: string]: any;
     };
@@ -280,23 +280,23 @@ declare module "#imports" {
     action: Record<string, any>;
     extension: Record<string, any>;
     windows: {
-      onFocusChanged: BunextEvent<(windowId: number) => void>;
-      onRemoved: BunextEvent<(windowId: number) => void>;
+      onFocusChanged: ExtkitEvent<(windowId: number) => void>;
+      onRemoved: ExtkitEvent<(windowId: number) => void>;
       [key: string]: any;
     };
     commands: {
-      onCommand: BunextEvent<(command: string, tab?: any) => void>;
+      onCommand: ExtkitEvent<(command: string, tab?: any) => void>;
       [key: string]: any;
     };
     omnibox: {
-      onInputStarted: BunextEvent<() => void>;
-      onInputChanged: BunextEvent<(text: string, suggest: (suggestResults: Array<{ content: string; description: string }>) => void) => void>;
-      onInputEntered: BunextEvent<(text: string, disposition: string) => void>;
+      onInputStarted: ExtkitEvent<() => void>;
+      onInputChanged: ExtkitEvent<(text: string, suggest: (suggestResults: Array<{ content: string; description: string }>) => void) => void>;
+      onInputEntered: ExtkitEvent<(text: string, disposition: string) => void>;
       [key: string]: any;
     };
     permissions: {
-      onAdded: BunextEvent<(permissions: { permissions?: string[]; origins?: string[] }) => void>;
-      onRemoved: BunextEvent<(permissions: { permissions?: string[]; origins?: string[] }) => void>;
+      onAdded: ExtkitEvent<(permissions: { permissions?: string[]; origins?: string[] }) => void>;
+      onRemoved: ExtkitEvent<(permissions: { permissions?: string[]; origins?: string[] }) => void>;
       [key: string]: any;
     };
 ${permApiLines}
@@ -322,9 +322,9 @@ ${permApiLines}
     executeUserScript,
     openSidePanel,
     keepAlive,
-  } from "bunext";
+  } from "extkitjs";
 
-  export const storage: BunextStorageApi;
+  export const storage: ExtkitStorageApi;
 
   export const browser: PermissionScopedBrowser;
 
@@ -336,12 +336,12 @@ ${permApiLines}
 ${standaloneDecls}`;
   await Bun.write(
     importsDtsPath,
-    localPkgName && localPkgName !== "bunext"
-      ? importsDtsBody.replaceAll('"bunext', `"${localPkgName}`)
+    localPkgName && localPkgName !== "extkitjs"
+      ? importsDtsBody.replaceAll('"extkit', `"${localPkgName}`)
       : importsDtsBody,
   );
 
-  const bunextBrowserDtsPath = join(typesDir, "bunext-browser.d.ts");
+  const extkitBrowserDtsPath = join(typesDir, "extkit-browser.d.ts");
   const hasChromeTypes =
     existsSync(join(config.rootDir, "node_modules", "@types", "chrome")) ||
     existsSync(join(config.rootDir, "..", "node_modules", "@types", "chrome")) ||
@@ -356,8 +356,8 @@ ${standaloneDecls}`;
     })();
   if (hasChromeTypes) {
     await Bun.write(
-      bunextBrowserDtsPath,
-      `/// <reference types="chrome" />\nimport type {} from "${localPkgName ?? "bunext"}";\ndeclare module "${localPkgName ?? "bunext"}" {\n  interface BrowserApiAugmentation {\n    browser: typeof chrome;\n  }\n}\n`,
+      extkitBrowserDtsPath,
+      `/// <reference types="chrome" />\nimport type {} from "${localPkgName ?? "extkitjs"}";\ndeclare module "${localPkgName ?? "extkitjs"}" {\n  interface BrowserApiAugmentation {\n    browser: typeof chrome;\n  }\n}\n`,
     );
   }
 
@@ -400,7 +400,7 @@ ${propLines ? `${propLines}\n` : ""}  readonly [key: \`PLASMO_PUBLIC_\${string}\
     }
   }
 
-  const tsconfigPath = join(bunextDir, "tsconfig.json");
+  const tsconfigPath = join(extkitDir, "tsconfig.json");
   await Bun.write(
     tsconfigPath,
     JSON.stringify(
@@ -416,7 +416,7 @@ ${propLines ? `${propLines}\n` : ""}  readonly [key: \`PLASMO_PUBLIC_\${string}\
         },
         files: [
           "./types/imports.d.ts",
-          ...(hasChromeTypes ? ["./types/bunext-browser.d.ts"] : []),
+          ...(hasChromeTypes ? ["./types/extkit-browser.d.ts"] : []),
           ...(plasmoEnvDtsPath ? ["./types/plasmo-env.d.ts"] : []),
         ],
         include: ["../**/*", "./types/**/*.d.ts", ...customDirs.map((d) => `${d}/**/*`)],
@@ -439,7 +439,7 @@ ${propLines ? `${propLines}\n` : ""}  readonly [key: \`PLASMO_PUBLIC_\${string}\
   });
 
   return {
-    bunextDir,
+    extkitDir,
     importsDtsPath,
     tsconfigPath,
     i18nKeys,
@@ -453,29 +453,29 @@ import { resolveRuntimeModule } from "./runtime-resolve";
 export { resolveRuntimeModule };
 
 /**
- * BunPlugin resolving `#imports` virtual module to `bunext` runtime exports.
+ * BunPlugin resolving `#imports` virtual module to `extkit` runtime exports.
  */
 export function createAutoImportsPlugin(): BunPlugin {
   const clientEntry = resolveRuntimeModule("client");
   const storageEntry = resolveRuntimeModule("storage");
   const reactEntry = resolveRuntimeModule("react");
   return {
-    name: "bunext-auto-imports",
+    name: "extkit-auto-imports",
     setup(builder) {
       builder.onResolve({ filter: /^#imports$/ }, () => ({
-        path: "bunext-virtual-imports",
-        namespace: "bunext-virtual",
+        path: "extkit-virtual-imports",
+        namespace: "extkit-virtual",
       }));
 
-      builder.onResolve({ filter: /^(?:bunext|extkitjs)\/(client|storage|react)$/ }, (args) => {
+      builder.onResolve({ filter: /^(?:extkit|extkitjs)\/(client|storage|react)$/ }, (args) => {
         try {
           if (args.importer) {
             return { path: Bun.resolveSync(args.path, dirname(args.importer)) };
           }
         } catch {
-          // Standalone CLI execution without node_modules/bunext: resolve to bundled runtime module
+          // Standalone CLI execution without node_modules/extkit: resolve to bundled runtime module
         }
-        const sub = args.path.slice("bunext/".length);
+        const sub = args.path.slice("extkitjs/".length);
         const resolved =
           sub === "storage" ? storageEntry : sub === "react" ? reactEntry : clientEntry;
         return { path: resolved };
@@ -488,11 +488,11 @@ export function createAutoImportsPlugin(): BunPlugin {
         },
         (args) => ({
           path: args.path,
-          namespace: "bunext-wxt-utils",
+          namespace: "extkit-wxt-utils",
         }),
       );
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-wxt-utils" }, (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-wxt-utils" }, (args) => {
         const quoted = JSON.stringify(clientEntry);
         if (args.path === "wxt/browser") {
           return { contents: `export { browser, browser as default } from ${quoted};`, loader: "ts" };
@@ -536,7 +536,7 @@ export function createAutoImportsPlugin(): BunPlugin {
         };
       });
 
-      builder.onLoad({ filter: /^bunext-virtual-imports$/, namespace: "bunext-virtual" }, () => ({
+      builder.onLoad({ filter: /^extkit-virtual-imports$/, namespace: "extkit-virtual" }, () => ({
         contents: `export {
   defineBackground,
   defineContentScript,
@@ -579,7 +579,7 @@ export function createAutoImportsPlugin(): BunPlugin {
 export function createJsoncPlugin(): BunPlugin {
   const cache = new Map<string, { contents: string; loader: "json" }>();
   return {
-    name: "bunext-jsonc",
+    name: "extkit-jsonc",
     setup(builder) {
       builder.onLoad({ filter: /\.jsonc$/ }, async (args) => {
         const hit = cache.get(args.path);
@@ -602,7 +602,7 @@ export function createJsoncPlugin(): BunPlugin {
 export function createAliasPlugin(alias: Record<string, string>): BunPlugin {
   const entries = Object.entries(alias).sort((a, b) => b[0].length - a[0].length);
   return {
-    name: "bunext-alias",
+    name: "extkit-alias",
     setup(builder) {
       if (entries.length === 0) return;
       builder.onResolve({ filter: /.*/ }, (args) => {
@@ -641,7 +641,7 @@ export function createAliasPlugin(alias: Record<string, string>): BunPlugin {
  */
 export function createPublicPassthroughPlugin(publicDirs: string[]): BunPlugin {
   return {
-    name: "bunext-public-passthrough",
+    name: "extkit-public-passthrough",
     setup(builder) {
       builder.onResolve({ filter: /.*/ }, (args) => {
         if (!args.importer) return undefined;
@@ -679,7 +679,7 @@ export function createPublicPassthroughPlugin(publicDirs: string[]): BunPlugin {
  */
 export function createMonorepoPackageFallbackPlugin(rootDir: string): BunPlugin {
   return {
-    name: "bunext-monorepo-pkg-fallback",
+    name: "extkit-monorepo-pkg-fallback",
     setup(builder) {
       builder.onResolve({ filter: /^[^./\\]|^\.\/@/ }, (args) => {
         if (args.path === "#imports" || args.path.startsWith("virtual:") || args.path.includes(":")) {
@@ -782,7 +782,7 @@ const EXT_ASSET_RE =
   /(\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|eot|wasm|mp3|mp4|webm|ogg|pdf)|\?url)$/i;
 const EXT_URL_SUFFIX = "?ext-url";
 const EXT_FILE_SUFFIX = "?ext-file";
-const EXT_PUBLIC_NS = "bunext-public-url";
+const EXT_PUBLIC_NS = "extkit-public-url";
 
 function findPublicAssetRel(cleanPath: string, rootDir?: string): string | undefined {
   if (!rootDir || !cleanPath.startsWith("/") || cleanPath.startsWith("//")) return undefined;
@@ -805,7 +805,7 @@ export function createExtensionAssetsPlugin(
   usedPublicAssets?: Set<string>,
 ): BunPlugin {
   return {
-    name: "bunext-extension-assets",
+    name: "extkit-extension-assets",
     setup(builder) {
       builder.onResolve({ filter: /^(data-url|url):/ }, (args) => {
         const prefix = args.path.startsWith("data-url:") ? "data-url:" : "url:";
@@ -890,16 +890,16 @@ export function createMainWorldAssetsPlugin(rootDir?: string): BunPlugin {
     return undefined;
   };
   return {
-    name: "bunext-main-world-assets",
+    name: "extkit-main-world-assets",
     setup(builder) {
       builder.onResolve({ filter: /^(data-url|url):/ }, (args) => {
         const prefix = args.path.startsWith("data-url:") ? "data-url:" : "url:";
         const rawSpec = args.path.slice(prefix.length);
         const pubAbs = resolvePublicAbs(rawSpec);
-        if (pubAbs) return { namespace: "bunext-main-asset", path: pubAbs };
+        if (pubAbs) return { namespace: "extkit-main-asset", path: pubAbs };
         const resolved = resolveQueryTarget(rawSpec, args.importer, rootDir);
         if (!existsSync(resolved)) return undefined;
-        return { namespace: "bunext-main-asset", path: resolved };
+        return { namespace: "extkit-main-asset", path: resolved };
       });
       builder.onResolve({ filter: EXT_ASSET_RE }, (args) => {
         if (
@@ -914,12 +914,12 @@ export function createMainWorldAssetsPlugin(rootDir?: string): BunPlugin {
         }
         const clean = args.path.replace(/\?url$/, "");
         const pubAbs = resolvePublicAbs(clean);
-        if (pubAbs) return { namespace: "bunext-main-asset", path: pubAbs };
+        if (pubAbs) return { namespace: "extkit-main-asset", path: pubAbs };
         const resolved = resolveQueryTarget(clean, args.importer, rootDir);
         if (!existsSync(resolved)) return undefined;
-        return { namespace: "bunext-main-asset", path: resolved };
+        return { namespace: "extkit-main-asset", path: resolved };
       });
-      builder.onLoad({ filter: /.*/, namespace: "bunext-main-asset" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-main-asset" }, async (args) => {
         const dot = args.path.lastIndexOf(".");
         const ext = dot !== -1 ? args.path.slice(dot).toLowerCase() : "";
         const mime = BINARY_MIME[ext] ?? "application/octet-stream";
@@ -946,16 +946,16 @@ export function createQueryImportsPlugin(
 ): BunPlugin {
   const inlineCache = new Map<string, { contents: string; loader: "js" }>();
   return {
-    name: "bunext-query-imports",
+    name: "extkit-query-imports",
     setup(builder) {
       builder.onResolve({ filter: /\?(inline|raw)$/ }, (args) => {
         const isInline = args.path.endsWith("?inline");
         const clean = args.path.replace(/\?(inline|raw)$/, "");
         const resolved = resolveQueryTarget(clean, args.importer, rootDir, alias);
-        return { path: resolved, namespace: isInline ? "bunext-inline" : "bunext-raw" };
+        return { path: resolved, namespace: isInline ? "extkit-inline" : "extkit-raw" };
       });
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-raw" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-raw" }, async (args) => {
         const text = await Bun.file(args.path).text();
         return {
           contents: `export default ${JSON.stringify(text)};`,
@@ -963,7 +963,7 @@ export function createQueryImportsPlugin(
         };
       });
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-inline" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-inline" }, async (args) => {
         const cached = inlineCache.get(args.path);
         if (cached) return cached;
         const dot = args.path.lastIndexOf(".");
@@ -991,10 +991,10 @@ export function createQueryImportsPlugin(
       builder.onResolve({ filter: /\?url$/ }, (args) => {
         const clean = args.path.replace(/\?url$/, "");
         const resolved = resolveQueryTarget(clean, args.importer, rootDir, alias);
-        return { path: resolved, namespace: "bunext-url" };
+        return { path: resolved, namespace: "extkit-url" };
       });
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-url" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-url" }, async (args) => {
         const bytes = await Bun.file(args.path).bytes();
         return {
           contents: bytes,
@@ -1006,7 +1006,7 @@ export function createQueryImportsPlugin(
         const isModule = args.path.endsWith("&module");
         const clean = args.path.replace(/\?script(?:&module)?$/, "");
         const resolved = resolveQueryTarget(clean, args.importer, rootDir, alias);
-        return { path: resolved, namespace: isModule ? "bunext-script-module" : "bunext-script" };
+        return { path: resolved, namespace: isModule ? "extkit-script-module" : "extkit-script" };
       });
 
       const loadScriptQuery = (args: { path: string; namespace: string }) => {
@@ -1016,7 +1016,7 @@ export function createQueryImportsPlugin(
           .pop()!
           .replace(/\.[^.]+$/, "");
         const outName = `${base}-${Bun.hash(args.path).toString(36)}.js`;
-        const isModule = args.namespace === "bunext-script-module";
+        const isModule = args.namespace === "extkit-script-module";
         scriptEntries?.set(args.path, { outName, isModule });
         const relPath = `content-scripts/${outName}`;
         return {
@@ -1024,23 +1024,23 @@ export function createQueryImportsPlugin(
           loader: "js" as const,
         };
       };
-      builder.onLoad({ filter: /.*/, namespace: "bunext-script" }, loadScriptQuery);
-      builder.onLoad({ filter: /.*/, namespace: "bunext-script-module" }, loadScriptQuery);
+      builder.onLoad({ filter: /.*/, namespace: "extkit-script" }, loadScriptQuery);
+      builder.onLoad({ filter: /.*/, namespace: "extkit-script-module" }, loadScriptQuery);
 
       builder.onResolve({ filter: /\?(?:worker(?:&inline)?|inline&worker)$/ }, (args) => {
         const isInlineWorker = args.path.includes("inline");
         const clean = args.path.replace(/\?(?:worker(?:&inline)?|inline&worker)$/, "");
         const resolved = resolveQueryTarget(clean, args.importer, rootDir, alias);
-        return { path: resolved, namespace: isInlineWorker ? "bunext-worker-inline" : "bunext-worker" };
+        return { path: resolved, namespace: isInlineWorker ? "extkit-worker-inline" : "extkit-worker" };
       });
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-worker-inline" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-worker-inline" }, async (args) => {
         const source = await Bun.file(args.path).text();
         const loader = args.path.endsWith(".ts") || args.path.endsWith(".mts") ? "ts" : "js";
         const code = new Bun.Transpiler({ loader }).transformSync(source);
         return {
           contents: `const BaseWorker = globalThis.Worker ?? class {};
-export default class BunextInlineWorker extends BaseWorker {
+export default class ExtkitInlineWorker extends BaseWorker {
   constructor(options) {
     const blob = new Blob([${JSON.stringify(code)}], { type: "application/javascript" });
     super(URL.createObjectURL(blob), options);
@@ -1051,7 +1051,7 @@ export default class BunextInlineWorker extends BaseWorker {
         };
       });
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-worker" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-worker" }, async (args) => {
         if (workerEntries) {
           const base = args.path
             .replaceAll("\\", "/")
@@ -1063,7 +1063,7 @@ export default class BunextInlineWorker extends BaseWorker {
           const relUrl = `workers/${outName}`;
           return {
             contents: `const BaseWorker = globalThis.Worker ?? class {};
-export default class BunextWorker extends BaseWorker {
+export default class ExtkitWorker extends BaseWorker {
   constructor(options) {
     const api = globalThis.browser ?? globalThis.chrome;
     super(api.runtime.getURL(${JSON.stringify(relUrl)}), options);
@@ -1080,7 +1080,7 @@ export default class BunextWorker extends BaseWorker {
           loader === "ts" ? new Bun.Transpiler({ loader: "ts" }).transformSync(source) : source;
         return {
           contents: `const BaseWorker = globalThis.Worker ?? class {};
-export default class BunextWorker extends BaseWorker {
+export default class ExtkitWorker extends BaseWorker {
   constructor(options) {
     const blob = new Blob([${JSON.stringify(workerCode)}], { type: "text/javascript" });
     const url = URL.createObjectURL(blob);

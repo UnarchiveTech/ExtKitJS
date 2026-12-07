@@ -23,14 +23,14 @@ async function loadOptional(id: string, rootDir = process.cwd()): Promise<any> {
 export function vuePlugin(rootDir = process.cwd()): BunPlugin {
   const virtualCss = new Map<string, string>();
   return {
-    name: "bunext-vue",
+    name: "extkit-vue",
     setup(builder) {
       builder.onResolve({ filter: /\?vue-style\.css$/ }, (args) => ({
         path: args.path,
-        namespace: "bunext-vue-css",
+        namespace: "extkit-vue-css",
       }));
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-vue-css" }, (args) => ({
+      builder.onLoad({ filter: /.*/, namespace: "extkit-vue-css" }, (args) => ({
         contents: virtualCss.get(args.path) ?? "",
         loader: "css",
       }));
@@ -123,19 +123,19 @@ export function vuePlugin(rootDir = process.cwd()): BunPlugin {
 export function sveltePlugin(rootDir = process.cwd()): BunPlugin {
   const virtualCss = new Map<string, string>();
   const tsTranspiler = new Bun.Transpiler({ loader: "ts" });
-  const cacheDir = join(rootDir, ".bunext", "cache", "svelte");
+  const cacheDir = join(rootDir, ".extkit", "cache", "svelte");
   let compilerPromise: Promise<any> | undefined;
   const getCompiler = () => (compilerPromise ??= loadOptional("svelte/compiler", rootDir));
 
   return {
-    name: "bunext-svelte",
+    name: "extkit-svelte",
     setup(builder) {
       builder.onResolve({ filter: /\?svelte-style\.css$/ }, (args) => ({
         path: args.path,
-        namespace: "bunext-svelte-css",
+        namespace: "extkit-svelte-css",
       }));
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-svelte-css" }, (args) => ({
+      builder.onLoad({ filter: /.*/, namespace: "extkit-svelte-css" }, (args) => ({
         contents: virtualCss.get(args.path) ?? "",
         loader: "css",
       }));
@@ -327,7 +327,7 @@ export async function loadBunTailwindPlugin(
                     let basePathForRebase = args.path;
                     try {
                       const rawCss = await Bun.file(args.path).text();
-                      const cacheDir = join(rootDir, ".bunext", "css-alias");
+                      const cacheDir = join(rootDir, ".extkit", "css-alias");
                       const rewritten = rewriteCssAliasImports(rawCss, args.path, alias, cacheDir);
                       if (rewritten !== undefined) {
                         mkdirSync(cacheDir, { recursive: true });
@@ -396,7 +396,7 @@ async function loadTailwindV4NodePlugin(
       return cached;
     };
     return {
-      name: "bunext-tailwind-v4-auto",
+      name: "extkit-tailwind-v4-auto",
       setup(builder) {
         builder.onLoad({ filter: /\.css$/ }, (args) => {
           const key = args.path;
@@ -413,7 +413,7 @@ async function loadTailwindV4NodePlugin(
               }
               const srcMatch = rawCss.match(/@import\s+["']tailwindcss["']\s+source\(\s*["']([^"']+)["']\s*\)/);
               const scanBase = srcMatch?.[1] ? resolve(dirname(args.path), srcMatch[1]) : rootDir;
-              const cacheDir = join(rootDir, ".bunext", "css-alias");
+              const cacheDir = join(rootDir, ".extkit", "css-alias");
               const rewritten = rewriteCssAliasImports(rawCss, args.path, alias, cacheDir);
               const effectiveCss = rewritten ?? rawCss;
               const baseDir = rewritten ? cacheDir : dirname(args.path);
@@ -448,25 +448,25 @@ export function loadAutoFrameworkPlugins(
 ): BunPlugin[] {
   const names = new Set(existingPlugins.map((p) => p.name));
   const auto: BunPlugin[] = [];
-  if (!names.has("bunext-vue")) {
+  if (!names.has("extkit-vue")) {
     try {
       Bun.resolveSync("@vue/compiler-sfc", rootDir);
       auto.push(vuePlugin(rootDir));
     } catch {}
   }
-  if (!names.has("bunext-svelte")) {
+  if (!names.has("extkit-svelte")) {
     try {
       Bun.resolveSync("svelte/compiler", rootDir);
       auto.push(sveltePlugin(rootDir));
     } catch {}
   }
-  if (!names.has("bunext-unocss")) {
+  if (!names.has("extkit-unocss")) {
     try {
       Bun.resolveSync("@unocss/core", rootDir);
       auto.push(unocssPlugin(rootDir));
     } catch {}
   }
-  if (!names.has("bunext-tailwind")) {
+  if (!names.has("extkit-tailwind")) {
     let hasTw = false;
     try {
       Bun.resolveSync("bun-plugin-tailwind", rootDir);
@@ -495,7 +495,7 @@ export function loadAutoFrameworkPlugins(
 export function tailwindPlugin(rootDir = process.cwd()): BunPlugin {
   const cssCache = new Map<string, string>();
   return {
-    name: "bunext-tailwind",
+    name: "extkit-tailwind",
     setup(builder) {
       builder.onLoad({ filter: /\.css$/ }, async (args) => {
         const css = await Bun.file(args.path).text();
@@ -534,7 +534,7 @@ export function tailwindPlugin(rootDir = process.cwd()): BunPlugin {
  */
 export function solidPlugin(rootDir = process.cwd()): BunPlugin {
   return {
-    name: "bunext-solid",
+    name: "extkit-solid",
     setup(builder) {
       builder.onLoad({ filter: /\.(jsx|tsx)$/ }, async (args) => {
         const babel = await loadOptional("@babel/core", rootDir);
@@ -564,13 +564,13 @@ export function solidPlugin(rootDir = process.cwd()): BunPlugin {
  */
 export function unocssPlugin(rootDir = process.cwd()): BunPlugin {
   return {
-    name: "bunext-unocss",
+    name: "extkit-unocss",
     setup(builder) {
       builder.onResolve({ filter: /^(?:virtual:)?uno\.css$/ }, () => ({
         path: "virtual:uno.css",
-        namespace: "bunext-unocss",
+        namespace: "extkit-unocss",
       }));
-      builder.onLoad({ filter: /^(?:virtual:)?uno\.css$/, namespace: "bunext-unocss" }, async () => {
+      builder.onLoad({ filter: /^(?:virtual:)?uno\.css$/, namespace: "extkit-unocss" }, async () => {
         const unocss = await loadOptional("@unocss/core", rootDir);
         if (!unocss) {
           throw new Error("unocssPlugin requires `@unocss/core` to be installed.");
@@ -604,7 +604,7 @@ export function unocssPlugin(rootDir = process.cwd()): BunPlugin {
           if (
             norm.startsWith("node_modules/") ||
             norm.startsWith("dist/") ||
-            norm.startsWith(".bunext/") ||
+            norm.startsWith(".extkit/") ||
             norm.startsWith(".git/") ||
             norm.startsWith("test/") ||
             norm.startsWith("tests/") ||
@@ -633,17 +633,17 @@ export function packedLocalesPlugin(
   const filter = options.filter ?? /[\\/]locales[\\/].+\.json$/;
   const exclude = new Set((options.exclude ?? ["en.json"]).map((s) => s.toLowerCase()));
   const minBytes = options.minBytes ?? 1024;
-  const cacheDir = join(options.rootDir ?? process.cwd(), ".bunext", "cache", "locales");
-  const decodeId = "bunext:packed-locale-decode";
+  const cacheDir = join(options.rootDir ?? process.cwd(), ".extkit", "cache", "locales");
+  const decodeId = "extkit:packed-locale-decode";
   return {
-    name: "bunext-packed-locales",
+    name: "extkit-packed-locales",
     setup(builder) {
-      builder.onResolve({ filter: /^bunext:packed-locale-decode$/ }, () => ({
+      builder.onResolve({ filter: /^extkit:packed-locale-decode$/ }, () => ({
         path: decodeId,
-        namespace: "bunext-packed-locale-decode",
+        namespace: "extkit-packed-locale-decode",
       }));
 
-      builder.onLoad({ filter: /.*/, namespace: "bunext-packed-locale-decode" }, () => ({
+      builder.onLoad({ filter: /.*/, namespace: "extkit-packed-locale-decode" }, () => ({
         contents: `export async function decodePackedLocale(b64) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);

@@ -69,8 +69,7 @@
   },
   "bin": {
     "extkit": "./dist/cli.js",
-    "extkitjs": "./dist/cli.js",
-    "bunext": "./dist/cli.js"
+    "extkitjs": "./dist/cli.js"
   },
   "scripts": {
     "dev": "bun run src/cli.ts",
@@ -81,9 +80,9 @@
     "test": "bun test",
     "bench": "bun run bench/build.bench.ts",
     "bench:all": "bun run bench/compare-all.bench.ts",
-    "bench:crxjs": "bun run bench/crxjs-vs-bunext.bench.ts",
+    "bench:crxjs": "bun run bench/crxjs-vs-extkit.bench.ts",
     "bench:frameworks": "bun run bench/frameworks-vs-extkit.bench.ts",
-    "bench:plasmo": "bun run bench/plasmo-vs-bunext.bench.ts",
+    "bench:plasmo": "bun run bench/plasmo-vs-extkit.bench.ts",
     "typecheck": "bun check --no-script --project ./tsconfig.json",
     "typecheck:tsc": "tsc --noEmit"
   },

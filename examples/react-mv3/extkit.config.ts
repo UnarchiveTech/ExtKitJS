@@ -5,7 +5,7 @@ export default defineConfig({
   manifestVersion: 3,
   reactCompiler: true,
   manifest: {
-    name: "Bunext React MV3 Port",
+    name: "Extkit React MV3 Port",
     permissions: ["storage"],
   },
 });

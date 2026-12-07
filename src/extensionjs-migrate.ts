@@ -179,7 +179,7 @@ export function detectExtensionJsRspackWarning(rootDir: string): string | undefi
       if (/\bconfig\s*[:(]|\brspack\b/.test(txt)) {
         return (
           `[extkit/extension.js] Detected custom Rspack hook in "${f}". ` +
-          `Rspack-specific plugins/loaders are not executed by Bun.build; port custom transforms to bunext.config.ts plugins or set bundler: "vite".`
+          `Rspack-specific plugins/loaders are not executed by Bun.build; port custom transforms to extkit.config.ts plugins or set bundler: "vite".`
         );
       }
     } catch {}
@@ -289,7 +289,7 @@ function stripPrefixedManifestKeys(raw: Record<string, any>): Record<string, any
 }
 
 /**
- * Migrates an Extension.js / raw `manifest.json` project into `entrypoints/` + `bunext.config.ts`.
+ * Migrates an Extension.js / raw `manifest.json` project into `entrypoints/` + `extkit.config.ts`.
  */
 export async function migrateExtensionJsProject(
   rootDir = process.cwd(),
@@ -319,7 +319,7 @@ export async function migrateExtensionJsProject(
     try {
       rawManifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, any>;
     } catch {
-      warnings.push("Failed to parse manifest.json; generating empty bunext.config.ts manifest.");
+      warnings.push("Failed to parse manifest.json; generating empty extkit.config.ts manifest.");
     }
   } else {
     warnings.push("No manifest.json found; scanning Extension.js conventions anyway.");
@@ -346,14 +346,14 @@ export async function migrateExtensionJsProject(
     if (!entryHandledKeys.has(k)) configManifest[k] = v;
   }
 
-  const configOut = join(absRoot, "bunext.config.ts");
+  const configOut = join(absRoot, "extkit.config.ts");
   if (!existsSync(configOut)) {
-    const hasLocalBunext = existsSync(join(absRoot, "node_modules", "bunext"));
-    const header = hasLocalBunext
-      ? `import { defineConfig } from "bunext";\n\n`
+    const hasLocalExtkit = existsSync(join(absRoot, "node_modules", "extkitjs"));
+    const header = hasLocalExtkit
+      ? `import { defineConfig } from "extkitjs";\n\n`
       : `const defineConfig = <T,>(c: T): T => c;\n\n`;
     const code = `${header}export default defineConfig({\n  manifest: ${JSON.stringify(configManifest, null, 2)},\n});\n`;
-    actions.push({ kind: "create", to: configOut, description: "Generate bunext.config.ts from manifest.json" });
+    actions.push({ kind: "create", to: configOut, description: "Generate extkit.config.ts from manifest.json" });
     if (!dryRun) await writeFile(configOut, code, "utf8");
   }
 
@@ -493,12 +493,12 @@ export async function migrateExtensionJsProject(
           } else if (/^\s*export\s+default\s+(async\s+)?function\s*\(/m.test(bodyText)) {
             bodyText = bodyText.replace(
               /^(\s*)export\s+default\s+(async\s+)?function\s*\(/m,
-              "$1const __bunextDefaultMain = $2function(",
+              "$1const __extkitDefaultMain = $2function(",
             );
-            defaultCallLine = `\n    return __bunextDefaultMain();`;
+            defaultCallLine = `\n    return __extkitDefaultMain();`;
           } else if (/^\s*export\s+default\b/m.test(bodyText)) {
-            bodyText = bodyText.replace(/^(\s*)export\s+default\s+/m, "$1const __bunextDefaultMain = ");
-            defaultCallLine = `\n    return typeof __bunextDefaultMain === "function" ? __bunextDefaultMain() : __bunextDefaultMain;`;
+            bodyText = bodyText.replace(/^(\s*)export\s+default\s+/m, "$1const __extkitDefaultMain = ");
+            defaultCallLine = `\n    return typeof __extkitDefaultMain === "function" ? __extkitDefaultMain() : __extkitDefaultMain;`;
           }
           bodyText = bodyText
             .replace(/^\s*export\s*\{\s*\}\s*;?\s*$/gm, "")
@@ -506,7 +506,7 @@ export async function migrateExtensionJsProject(
           const bodyIndented = bodyText.split(/\r?\n/).map((l) => `    ${l}`).join("\n");
           const isAsyncMain = /\bawait\b/.test(bodyText);
           const mainSig = isAsyncMain ? "async main()" : "main()";
-          wrapped = `import { defineContentScript } from "bunext/client";\n${cssHeader}${importsBlock}\nexport default defineContentScript({\n${propLines.join("\n")}\n  ${mainSig} {\n${bodyIndented}${defaultCallLine}\n  },\n});\n`;
+          wrapped = `import { defineContentScript } from "extkitjs/client";\n${cssHeader}${importsBlock}\nexport default defineContentScript({\n${propLines.join("\n")}\n  ${mainSig} {\n${bodyIndented}${defaultCallLine}\n  },\n});\n`;
         }
         actions.push({
           kind: "transform",
@@ -531,7 +531,7 @@ export async function migrateExtensionJsProject(
 async function evaluateCrxjsManifestConfig(
   configPath: string,
 ): Promise<Record<string, any> | undefined> {
-  const tmpOut = join(dirname(configPath), ".bunext-crxjs-eval");
+  const tmpOut = join(dirname(configPath), ".extkit-crxjs-eval");
   try {
     const res = await Bun.build({
       entrypoints: [configPath],
@@ -540,7 +540,7 @@ async function evaluateCrxjsManifestConfig(
       format: "esm",
       plugins: [
         {
-          name: "bunext-crxjs-shim",
+          name: "extkit-crxjs-shim",
           setup(builder) {
             builder.onResolve({ filter: /^@crxjs\/vite-plugin$/ }, () => ({
               path: "@crxjs/vite-plugin",
@@ -618,7 +618,7 @@ async function rewriteToolScripts(
 
 /**
  * Migrates a `@crxjs/vite-plugin` project (`manifest.json` or `manifest.config.ts`)
- * into `entrypoints/` + `bunext.config.ts` and updates `vite` scripts in `package.json`.
+ * into `entrypoints/` + `extkit.config.ts` and updates `vite` scripts in `package.json`.
  */
 export async function migrateCrxjsProject(
   rootDir = process.cwd(),
@@ -647,7 +647,7 @@ export async function migrateCrxjsProject(
         extraActions.push({
           kind: "transform",
           from: found,
-          to: join(absRoot, "bunext.config.ts"),
+          to: join(absRoot, "extkit.config.ts"),
           description: `Evaluate CRXJS manifest from ${relative(absRoot, found).replaceAll("\\", "/")}`,
         });
       }
@@ -668,7 +668,7 @@ export async function migrateCrxjsProject(
 }
 
 /**
- * Migrates a `vite-plugin-web-extension` project into `entrypoints/` + `bunext.config.ts`.
+ * Migrates a `vite-plugin-web-extension` project into `entrypoints/` + `extkit.config.ts`.
  */
 export async function migrateViteWebExtProject(
   rootDir = process.cwd(),
@@ -688,7 +688,7 @@ export async function migrateViteWebExtProject(
 async function evaluateBedframeConfig(
   configPath: string,
 ): Promise<Record<string, any> | undefined> {
-  const tmpOut = join(dirname(configPath), ".bunext-bedframe-eval");
+  const tmpOut = join(dirname(configPath), ".extkit-bedframe-eval");
   try {
     const res = await Bun.build({
       entrypoints: [configPath],
@@ -697,7 +697,7 @@ async function evaluateBedframeConfig(
       format: "esm",
       plugins: [
         {
-          name: "bunext-bedframe-shim",
+          name: "extkit-bedframe-shim",
           setup(builder) {
             builder.onResolve({ filter: /^@bedframe\/core$/ }, () => ({
               path: "@bedframe/core",
@@ -736,7 +736,7 @@ export const getManifest = (m) => m;
 
 /**
  * Migrates a Bedframe (`@bedframe/core` / `bedframe.config.ts`) project into
- * `entrypoints/` + `bunext.config.ts` and updates `bedframe` scripts in `package.json`.
+ * `entrypoints/` + `extkit.config.ts` and updates `bedframe` scripts in `package.json`.
  */
 export async function migrateBedframeProject(
   rootDir = process.cwd(),
@@ -760,7 +760,7 @@ export async function migrateBedframeProject(
       extraActions.push({
         kind: "transform",
         from: found,
-        to: join(absRoot, "bunext.config.ts"),
+        to: join(absRoot, "extkit.config.ts"),
         description: `Evaluate Bedframe manifest from ${relative(absRoot, found).replaceAll("\\", "/")}`,
       });
     }

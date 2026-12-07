@@ -1,9 +1,9 @@
 {
-  "outDir": "dist-bunext/chrome-mv3",
+  "outDir": "dist-extkit/chrome-mv3",
   "browser": "chrome",
   "manifestVersion": 3,
   "manifest": {
-    "name": "WXT vs Bunext Bench",
+    "name": "WXT vs Extkit Bench",
     "version": "0.1.0"
   }
 }

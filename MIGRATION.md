@@ -9,8 +9,8 @@ Run the migration blocker scanner on your existing WXT repository:
 bunx extkitjs check ./my-wxt-extension
 ```
 
-## 2. Config Mapping (`wxt.config.ts` → `bunext.config.ts` / `.jsonc` / `.toml`)
-* `defineConfig({ manifest: { ... } })` maps directly to `bunext.config.ts` (or `bunext.config.jsonc` / `bunext.config.toml`).
+## 2. Config Mapping (`wxt.config.ts` → `extkit.config.ts` / `.jsonc` / `.toml`)
+* `defineConfig({ manifest: { ... } })` maps directly to `extkit.config.ts` (or `extkit.config.jsonc` / `extkit.config.toml`).
 * Entrypoint conventions (`entrypoints/background.ts`, `entrypoints/content.ts`, `entrypoints/*.content.ts`, `entrypoints/*.content/index.ts`, `entrypoints/popup.html`, `entrypoints/options.html`, `entrypoints/sidepanel.html`) work out of the box.
 
 ## 3. Runtime Helpers

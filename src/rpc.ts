@@ -1,5 +1,5 @@
 export interface RpcRequestMessage {
-  __bunextRpc: true;
+  __extkitRpc: true;
   service: string;
   method: string;
   args: unknown[];
@@ -17,7 +17,7 @@ export function registerRpcService<T extends Record<string, (...args: any[]) => 
   chromeApi.runtime.onMessage.addListener(
     (msg: unknown, sender: { id?: string } | undefined, sendResponse: (res: unknown) => void) => {
       const req = msg as Partial<RpcRequestMessage> | undefined;
-      if (!req?.__bunextRpc || req.service !== serviceName || !req.method) return;
+      if (!req?.__extkitRpc || req.service !== serviceName || !req.method) return;
       if (sender?.id && chromeApi?.runtime?.id && sender.id !== chromeApi.runtime.id) {
         sendResponse({ ok: false, error: `Unauthorized RPC sender "${sender.id}"` });
         return true;
@@ -48,7 +48,7 @@ function sendRuntimeRpc(serviceName: string, method: string, args: unknown[]): P
       return;
     }
     const payload = {
-      __bunextRpc: true,
+      __extkitRpc: true,
       service: serviceName,
       method,
       args,
@@ -91,7 +91,7 @@ export function createRpcClient<T extends Record<string, (...args: any[]) => Pro
 }
 
 export interface MainWorldRpcRequest {
-  __bunextMainRpc: true;
+  __extkitMainRpc: true;
   id: string;
   service: string;
   method: string;
@@ -99,7 +99,7 @@ export interface MainWorldRpcRequest {
 }
 
 export interface MainWorldRpcResponse {
-  __bunextMainRpcReply: true;
+  __extkitMainRpcReply: true;
   id: string;
   ok: boolean;
   result?: unknown;
@@ -118,13 +118,13 @@ export function registerMainWorldRpcRelay(allowedServices: string[] = []): () =>
   const onMessage = (event: MessageEvent) => {
     if (event.source !== window) return;
     const req = event.data as Partial<MainWorldRpcRequest> | undefined;
-    if (!req?.__bunextMainRpc || !req.id || !req.service || !req.method) return;
+    if (!req?.__extkitMainRpc || !req.id || !req.service || !req.method) return;
     const reqId: string = req.id;
 
     if (!allowed.has(req.service)) {
       window.postMessage(
         {
-          __bunextMainRpcReply: true,
+          __extkitMainRpcReply: true,
           id: reqId,
           ok: false,
           error: `RPC service "${req.service}" is not allowed from MAIN world`,
@@ -138,7 +138,7 @@ export function registerMainWorldRpcRelay(allowedServices: string[] = []): () =>
       .then((result) => {
         window.postMessage(
           {
-            __bunextMainRpcReply: true,
+            __extkitMainRpcReply: true,
             id: reqId,
             ok: true,
             result,
@@ -149,7 +149,7 @@ export function registerMainWorldRpcRelay(allowedServices: string[] = []): () =>
       .catch((err: unknown) => {
         window.postMessage(
           {
-            __bunextMainRpcReply: true,
+            __extkitMainRpcReply: true,
             id: reqId,
             ok: false,
             error: err instanceof Error ? err.message : String(err),
@@ -190,7 +190,7 @@ export function createMainWorldRpcClient<T extends Record<string, (...args: any[
           const onReply = (event: MessageEvent) => {
             if (event.source !== window) return;
             const res = event.data as Partial<MainWorldRpcResponse> | undefined;
-            if (!res?.__bunextMainRpcReply || res.id !== id) return;
+            if (!res?.__extkitMainRpcReply || res.id !== id) return;
             clearTimeout(timer);
             window.removeEventListener("message", onReply);
             if (!res.ok) {
@@ -203,7 +203,7 @@ export function createMainWorldRpcClient<T extends Record<string, (...args: any[
           window.addEventListener("message", onReply);
           window.postMessage(
             {
-              __bunextMainRpc: true,
+              __extkitMainRpc: true,
               id,
               service: serviceName,
               method: prop,

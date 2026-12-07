@@ -70,11 +70,11 @@ export function classifyDevChange(changedFile?: string): DevModeChange {
 export function shouldIgnoreDevFile(normalizedPath: string): boolean {
   const norm = normalizedPath.replaceAll("\\", "/");
   return (
-    norm.includes(".__bunext_stage_") ||
-    norm.includes(".__bunext_prev_") ||
+    norm.includes(".__extkit_stage_") ||
+    norm.includes(".__extkit_prev_") ||
     norm.startsWith("dist/") ||
-    norm.startsWith(".bunext/") ||
-    norm.includes("/.bunext/") ||
+    norm.startsWith(".extkit/") ||
+    norm.includes("/.extkit/") ||
     norm.includes("node_modules/") ||
     norm.includes(".git/") ||
     norm.startsWith("docs/") ||
@@ -158,7 +158,7 @@ export async function startDevServer(
     ...(tlsOption ? { tls: tlsOption } : {}),
     async fetch(req, srv) {
       const url = new URL(req.url);
-      if (url.pathname === "/__bunext_state") {
+      if (url.pathname === "/__extkit_state") {
         return Response.json({
           outDir: activeOutDir,
           lastBuildError,
@@ -166,19 +166,19 @@ export async function startDevServer(
           events: timeline.slice(-50),
         });
       }
-      if (url.pathname === "/__bunext_ui") {
+      if (url.pathname === "/__extkit_ui") {
         const html = `<!doctype html><html><head><meta charset="utf-8"><title>extkit Dev Dashboard</title>
 <style>body{font-family:system-ui,sans-serif;max-width:920px;margin:24px auto;padding:0 16px;background:#0b1020;color:#e5e7eb}pre{background:#111827;padding:12px;border-radius:8px;overflow:auto;border:1px solid #1f2937}h1{font-size:20px;margin-bottom:8px}</style></head>
 <body><h1>extkit Dev Dashboard</h1><p>Live build state, permission provenance, and timeline events.</p>
 <pre id="state">Loading...</pre>
-<script>async function refresh(){const r=await fetch('/__bunext_state');document.getElementById('state').textContent=JSON.stringify(await r.json(),null,2);}refresh();setInterval(refresh,1500);</script>
+<script>async function refresh(){const r=await fetch('/__extkit_state');document.getElementById('state').textContent=JSON.stringify(await r.json(),null,2);}refresh();setInterval(refresh,1500);</script>
 </body></html>`;
         return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
       }
-      if (url.pathname === "/__bunext_timeline") {
+      if (url.pathname === "/__extkit_timeline") {
         return Response.json({ events: timeline });
       }
-      if (url.pathname === "/__bunext_event" && req.method === "POST") {
+      if (url.pathname === "/__extkit_event" && req.method === "POST") {
         try {
           const body = (await req.json()) as Omit<DevTimelineEvent, "timestamp">;
           if (body && body.kind) recordEvent(body);
@@ -187,7 +187,7 @@ export async function startDevServer(
           return new Response("Bad Request", { status: 400 });
         }
       }
-      if (url.pathname === "/__bunext_reload") {
+      if (url.pathname === "/__extkit_reload") {
         const origin = req.headers.get("origin");
         if (origin) {
           const allowedOrigin =

@@ -41,7 +41,7 @@ export interface ExtensionTestContext {
  * manifest, emitted outputs, storage, and popup HTML in `bun test`.
  */
 export async function createExtensionTestContext(
-  rootDir = process.env.BUNEXT_ROOT_DIR || process.cwd(),
+  rootDir = process.env.EXTKIT_ROOT_DIR || process.cwd(),
   options: BuildOptions = {},
 ): Promise<ExtensionTestContext> {
   const build = await buildExtension(rootDir, options);

@@ -81,10 +81,10 @@ export function getLastPublishedManifestPath(
   target?: string,
   channel?: string,
 ): string {
-  if (!target) return join(rootDir, ".bunext", "last-published-manifest.json");
+  if (!target) return join(rootDir, ".extkit", "last-published-manifest.json");
   const safeTarget = target.replace(/[^a-zA-Z0-9_-]/g, "_");
   const safeChannel = channel ? `-${channel.replace(/[^a-zA-Z0-9_-]/g, "_")}` : "";
-  return join(rootDir, ".bunext", `last-published-manifest-${safeTarget}${safeChannel}.json`);
+  return join(rootDir, ".extkit", `last-published-manifest-${safeTarget}${safeChannel}.json`);
 }
 
 export async function saveLastPublishedManifest(
@@ -101,7 +101,7 @@ export async function saveLastPublishedManifest(
       : manifestSource;
   if (!bytes) return;
   const dest = getLastPublishedManifestPath(rootDir, target, channel);
-  await mkdir(join(rootDir, ".bunext"), { recursive: true });
+  await mkdir(join(rootDir, ".extkit"), { recursive: true });
   await Bun.write(dest, bytes);
 }
 
@@ -116,7 +116,7 @@ export async function fetchStoreManifest(options: {
 }): Promise<string> {
   if (options.target === "chrome") {
     throw new Error(
-      "Chrome Web Store API v1.1 does not return published manifest.json; pass --prev <manifest.json> or use .bunext/last-published-manifest.json.",
+      "Chrome Web Store API v1.1 does not return published manifest.json; pass --prev <manifest.json> or use .extkit/last-published-manifest.json.",
     );
   }
   const f = options.firefox;
@@ -136,8 +136,8 @@ export async function fetchStoreManifest(options: {
   };
   const perms = data.current_version?.file?.permissions ?? [];
   const hosts = data.current_version?.file?.host_permissions ?? [];
-  const outPath = join(options.rootDir, ".bunext", "store-manifest.json");
-  await mkdir(join(options.rootDir, ".bunext"), { recursive: true });
+  const outPath = join(options.rootDir, ".extkit", "store-manifest.json");
+  await mkdir(join(options.rootDir, ".extkit"), { recursive: true });
   await Bun.write(outPath, JSON.stringify({ permissions: perms, host_permissions: hosts }, null, 2));
   return outPath;
 }

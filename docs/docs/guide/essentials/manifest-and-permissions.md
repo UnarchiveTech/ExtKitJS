@@ -4,7 +4,7 @@
 
 ## Generated vs. User-Declared Manifest Keys
 
-| Category | Keys `extkit` Generates Automatically | Keys You Must Declare in `bunext.config.ts` |
+| Category | Keys `extkit` Generates Automatically | Keys You Must Declare in `extkit.config.ts` |
 | :--- | :--- | :--- |
 | **Core Metadata** | `manifest_version`, fallback `name` / `version` / `description` from `package.json`, `default_locale` (when `_locales/` exists) | Store `name`, `short_name`, `author`, `homepage_url`, custom `version` |
 | **Entrypoints & UI** | `background`, `action` (`browser_action` in MV2), `options_ui`, `side_panel` (`sidebar_action` in Firefox), `chrome_url_overrides.newtab`, `devtools_page`, `sandbox.pages`, `content_scripts` | Custom `action.default_title`, `commands`, `omnibox`, `chrome_settings_overrides` |

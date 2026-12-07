@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /**
- * Resolves a `bunext` runtime module path whether running from `src/*.ts` or bundled `dist/*.js`.
+ * Resolves a `extkit` runtime module path whether running from `src/*.ts` or bundled `dist/*.js`.
  */
 export function resolveRuntimeModule(name: string): string {
   const candidates = [

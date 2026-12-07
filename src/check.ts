@@ -16,8 +16,8 @@ export interface MigrationCheckReport {
 }
 
 const BUN_PLUGIN_REPLACEMENTS: Record<string, string> = {
-  "@wxt-dev/module-solid": "solidPlugin() from bunext/frameworks",
-  "@wxt-dev/unocss": "unocssPlugin() from bunext/frameworks",
+  "@wxt-dev/module-solid": "solidPlugin() from extkitjs/frameworks",
+  "@wxt-dev/unocss": "unocssPlugin() from extkitjs/frameworks",
 };
 
 async function findExtensionRoots(absRoot: string): Promise<string[]> {
@@ -90,7 +90,7 @@ export async function checkWxtProject(rootDir = process.cwd()): Promise<Migratio
       ) {
         blockers.push(`Vite-only plugin requires adapter or removal: ${dep}`);
       } else if (dep === "wxt-dev/i18n" || dep === "@wxt-dev/i18n") {
-        warnings.push("`@wxt-dev/i18n` detected; use built-in `i18n` helper from `bunext` / `#imports`.");
+        warnings.push("`@wxt-dev/i18n` detected; use built-in `i18n` helper from `extkit` / `#imports`.");
       }
     }
   }
@@ -100,14 +100,14 @@ export async function checkWxtProject(rootDir = process.cwd()): Promise<Migratio
   }
 
   for (const dir of pkgDirs) {
-    const hasBunextConfig = [
-      "bunext.config.ts",
-      "bunext.config.js",
-      "bunext.config.mjs",
-      "bunext.config.json",
-      "bunext.config.jsonc",
+    const hasExtkitConfig = [
+      "extkit.config.ts",
+      "extkit.config.js",
+      "extkit.config.mjs",
+      "extkit.config.json",
+      "extkit.config.jsonc",
     ].some((cfgFile) => existsSync(join(dir, cfgFile)));
-    if (hasBunextConfig) continue;
+    if (hasExtkitConfig) continue;
 
     for (const file of ["wxt.config.ts", "wxt.config.js", "wxt.config.mjs"]) {
       const full = join(dir, file);

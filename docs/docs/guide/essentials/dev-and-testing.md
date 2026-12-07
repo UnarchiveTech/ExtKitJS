@@ -8,8 +8,8 @@
 bunx extkitjs dev --browser chrome --port 3000 --open
 ```
 
-- Watches `rootDir` (including `entrypoints/`, `bunext.config.ts`, `public/`), rebuilds incrementally, and serves UI pages (or an HTML build-error overlay / `404` diagnostic on missing paths).
-- Injects a lightweight WebSocket client (`__bunext_reload.js`) on `ws://127.0.0.1:<port>/__bunext_reload` to auto-reload the extension on change.
+- Watches `rootDir` (including `entrypoints/`, `extkit.config.ts`, `public/`), rebuilds incrementally, and serves UI pages (or an HTML build-error overlay / `404` diagnostic on missing paths).
+- Injects a lightweight WebSocket client (`__extkit_reload.js`) on `ws://127.0.0.1:<port>/__extkit_reload` to auto-reload the extension on change.
 - Launches Chrome or Firefox directly with the unpacked extension loaded when `--open` is passed (`findBrowserExecutable()`, `launchExtensionBrowser()`, and `WebDriverBiDiClient`).
 
 ## Testing with `bun test` (`extkit test`)

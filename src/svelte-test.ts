@@ -5,7 +5,7 @@ import { sveltePlugin } from "./frameworks";
  * components compile with `generate: "client"` inside `bun test`.
  *
  * Run Svelte DOM tests with:
- *   `bun test --conditions=browser --preload bunext/svelte-test`
+ *   `bun test --conditions=browser --preload extkitjs/svelte-test`
  */
 export function registerSvelteTestPlugin(rootDir = process.cwd()): boolean {
   if (typeof Bun === "undefined" || typeof Bun.plugin !== "function") return false;

@@ -9,7 +9,7 @@ The bridge exists only while `extkit dev` runs. It is started after the first bu
 There is no fixed port. On start the bridge binds an ephemeral port and writes a session file:
 
 ```text
-{rootDir}/.bunext/control-session.json
+{rootDir}/.extkit/control-session.json
 ```
 
 | Field | Meaning |
@@ -26,7 +26,7 @@ There is no fixed port. On start the bridge binds an ephemeral port and writes a
 Every `extkit` control command reads this file from the project root, so two projects running `extkit dev` at once never see each other's sessions. If the file is missing you get:
 
 ```text
-No active control session found at <rootDir>/.bunext/control-session.json. Run `extkit dev` first.
+No active control session found at <rootDir>/.extkit/control-session.json. Run `extkit dev` first.
 ```
 
 The file is deleted when the dev server stops cleanly. A crashed dev process can leave a stale file behind — the request then fails to connect; delete the file or restart `extkit dev`.
@@ -43,7 +43,7 @@ What the bridge enforces:
 What it does not do:
 
 - It does not validate the `Origin` header, so treat the token — and the session file — as the only access control.
-- It does not set an explicit file mode on `.bunext/control-session.json`; it inherits your umask. Keep `.bunext/` out of version control (as the project-structure guide already recommends).
+- It does not set an explicit file mode on `.extkit/control-session.json`; it inherits your umask. Keep `.extkit/` out of version control (as the project-structure guide already recommends).
 - `eval` has no separate allow-flag: anyone who can read the session file can evaluate code in the browsing context.
 
 ## Commands

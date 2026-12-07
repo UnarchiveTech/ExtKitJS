@@ -63,7 +63,7 @@ bun run bench:all                               # WXT, Extension.js, Plasmo, ext
 
 | Example | `extkit build` (Zero-Move) | `extkit migrate --dry-run` |
 | :--- | :---: | :--- |
-| `with-popup` | **`1,710 ms`** (`510.89ms` build, 11 files) | 3 actions (`bunext.config.ts`, `entrypoints/popup.tsx`, `public/icon.png`) |
+| `with-popup` | **`1,710 ms`** (`510.89ms` build, 11 files) | 3 actions (`extkit.config.ts`, `entrypoints/popup.tsx`, `public/icon.png`) |
 | `with-content-scripts-ui` | **`760 ms`** (`607.9ms` build, 13 files) | 10 actions (7 content/CSUI scripts + `.woff2` + icon) |
 | `with-storage` | **`258 ms`** (`121.31ms` build, 14 files) | 5 actions (`background.ts`, `options.tsx`, `popup.tsx`, `icon.png`) |
 

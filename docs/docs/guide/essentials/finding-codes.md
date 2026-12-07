@@ -312,12 +312,12 @@ The audit reads the built `manifest.json` when one exists (otherwise the config 
 
 ### `project-config` — warn or fail
 
-**Cause:** with `warn`, the config loaded but `entrypointsDir` does not exist. With `fail`, loading the config threw — syntax error, a missing dependency imported by `bunext.config.ts`/`wxt.config.ts`, or an invalid export.
+**Cause:** with `warn`, the config loaded but `entrypointsDir` does not exist. With `fail`, loading the config threw — syntax error, a missing dependency imported by `extkit.config.ts`/`wxt.config.ts`, or an invalid export.
 
 **Fix:** run `extkit init` or correct `srcDir` for the warn case; fix the config syntax and `bun install` for the fail case.
 
 ### `prepared-types` — warn
 
-**Cause:** `.bunext/types/imports.d.ts` has not been generated, so `#imports` types may be missing.
+**Cause:** `.extkit/types/imports.d.ts` has not been generated, so `#imports` types may be missing.
 
 **Fix:** run `extkit prepare`.

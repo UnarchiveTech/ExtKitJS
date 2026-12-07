@@ -1,4 +1,4 @@
-export { defineConfig, defineBunextModule, loadConfig, saveProjectDefaults, createExtkitLogger } from "./config";
+export { defineConfig, defineExtkitModule, loadConfig, saveProjectDefaults, createExtkitLogger } from "./config";
 export { buildExtension, buildTargets, deduplicateSharedCssChunks, findCaseMismatchImports, findAffectedExtensions, scopePluginToPasses } from "./build";
 export { startDevServer, classifyDevChange } from "./dev";
 export { auditExtension, generateReviewerNotes } from "./audit";

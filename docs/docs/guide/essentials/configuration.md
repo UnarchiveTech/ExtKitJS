@@ -1,8 +1,8 @@
 # Configuration & Hooks
 
-`extkit` supports zero-config projects as well as `bunext.config.ts`, `bunext.config.js`, `bunext.config.jsonc` (`Bun.JSONC.parse`), and `bunext.config.toml` (`Bun.TOML.parse`).
+`extkit` supports zero-config projects as well as `extkit.config.ts`, `extkit.config.js`, `extkit.config.jsonc` (`Bun.JSONC.parse`), and `extkit.config.toml` (`Bun.TOML.parse`).
 
-## `bunext.config.ts` Reference
+## `extkit.config.ts` Reference
 
 ```ts
 import { defineConfig } from "extkitjs";

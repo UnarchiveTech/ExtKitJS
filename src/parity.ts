@@ -88,7 +88,7 @@ function extractWarResources(m: Record<string, any>): string[] {
 }
 
 /**
- * Compares two built extension output directories (e.g. WXT vs Bunext) and reports
+ * Compares two built extension output directories (e.g. WXT vs Extkit) and reports
  * differences in permissions, content-script scope, background, pages, WAR, and files.
  */
 export async function compareBuildOutputs(

@@ -24,12 +24,12 @@ Every command accepts `--browser, -b <chrome\|firefox\|firefox-android\|safari\|
 
 | Command | Flags | Description |
 | :--- | :--- | :--- |
-| `extkit test [dir]` | `--browser, -b`, any `bun test` flag | Run `bun test` with `BUNEXT_ROOT_DIR` set; scaffolds a starter E2E test when none exist |
+| `extkit test [dir]` | `--browser, -b`, any `bun test` flag | Run `bun test` with `EXTKIT_ROOT_DIR` set; scaffolds a starter E2E test when none exist |
 | `extkit audit [dir]` | `--browser`, `--mv`, `--prev <manifest>`, `--strict`, `--baseline <file>`, `--fix`, `--reviewer-notes`, `--json` | Permission, locale-parity, manifest-schema and CSP checks |
 | `extkit doctor [dir]` | `--browser`, `--mv`, `--json` | Environment and generated-artifact health checks |
 | `extkit env [dir]` | `--browser`, `--mv` | Print resolved config, output dir and discovered entrypoints as JSON |
 | `extkit clean [dir]` | `--profile`, `--all` | Remove `outDir` (and dev browser profiles with `--profile`/`--all`) |
-| `extkit prepare [dir]` | `--browser`, `--mv` | Generate `.bunext/types/imports.d.ts`, including `I18nMessageKey` |
+| `extkit prepare [dir]` | `--browser`, `--mv` | Generate `.extkit/types/imports.d.ts`, including `I18nMessageKey` |
 | `extkit listing [dir]` | `--browser`, `--mv`, `--write` | Render (or write) localized store listing metadata |
 | `extkit mcp [dir]` | `--serve` | Inspect WebMCP tools, or run the MCP stdio server |
 | `extkit check [dir]` | `--json` | Scan a WXT project for migration blockers |
@@ -76,8 +76,8 @@ The bridge also exposes `status`, `ping` and `logs:clear` (listed by `extkit cap
 Imported from `"extkitjs"` ([`src/index.ts`](../../src/index.ts)):
 
 ### Configuration & build
-- `defineConfig(config: BunextConfig): BunextConfig`
-- `defineBunextModule(mod: BunextModule): BunextModule`
+- `defineConfig(config: ExtkitConfig): ExtkitConfig`
+- `defineExtkitModule(mod: ExtkitModule): ExtkitModule`
 - `loadConfig(rootDir?, overrides?)`, `saveProjectDefaults(rootDir, defaults)`
 - `createExtkitLogger(config)`
 - `buildExtension(rootDir?, options?)`, `buildTargets(rootDir?, options?)` (targets via `options.targets`)
@@ -225,7 +225,7 @@ bun test --conditions=browser --preload extkitjs/svelte-test
 - `ManifestVersion = 2 | 3`
 - `BundlerBackend = "bun" | "vite"`
 - `EntrypointKind = "background" | "content" | "popup" | "options" | "sidepanel" | "newtab" | "devtools" | "sandbox" | "offscreen" | "dnr" | "unlisted" | ...`
-- `BunextConfig`, `ResolvedBunextConfig`, `BunextHooks`, `BunextModule`, `BunextPlugin`, `PerformanceBudgetsConfig`, `ManifestEnv`, `WebExtConfig`, `DevServerConfig`, `SafariConfig`, `FoldersConfig`, `LogLevel`, `LogFormat`
+- `ExtkitConfig`, `ResolvedExtkitConfig`, `ExtkitHooks`, `ExtkitModule`, `ExtkitPlugin`, `PerformanceBudgetsConfig`, `ManifestEnv`, `WebExtConfig`, `DevServerConfig`, `SafariConfig`, `FoldersConfig`, `LogLevel`, `LogFormat`
 - `DiscoveredEntrypoint`, `BuildResult`, `RpcPortChannel`
 - `ControlAction`, `ControlBridgeHandle`, `ControlBridgeOptions`, `ControlLogEntry`, `ControlLogQuery`, `ControlSessionInfo`, `ControlBridgeClientHandle`, `ControlBridgeClientOptions`
 - `SafariConvertOptions`, `SafariConvertResult`, `SafariConvertStage`
@@ -233,4 +233,4 @@ bun test --conditions=browser --preload extkitjs/svelte-test
 - `ConnectedDevice`, `DeviceDiscoveryReport`, `DeviceInstallResult`, `DevicePlatform`, `DiagnosticProbeResult`
 - `BrowserAdapter`, `AdapterCapabilities`, `AdapterCompatFinding`, `CompatibilityMatrixReport`, `SupportTier`
 
-> `bunext.config.ts` / `.bunextrc.json` and the generated `.bunext/` directory keep their historical names; the CLI accepts `extkit`, `extkitjs` and `bunext` as binary names.
+> `extkit.config.ts` / `.extkitrc.json` and the generated `.extkit/` directory keep their historical names; the CLI accepts `extkit`, `extkitjs` and `extkit` as binary names.

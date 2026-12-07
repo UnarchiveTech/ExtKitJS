@@ -230,7 +230,7 @@ export const storage = {
           subtle.deriveKey(
             {
               name: "PBKDF2",
-              salt: enc.encode(options.salt ?? `bunext-secure:${fullKey}`),
+              salt: enc.encode(options.salt ?? `extkit-secure:${fullKey}`),
               iterations: 100_000,
               hash: "SHA-256",
             },

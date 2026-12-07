@@ -94,13 +94,13 @@ export async function runDoctor(
       ...(!existsSync(cfg.entrypointsDir) ? { fix: "Run `extkit init` or check `srcDir`." } : {}),
     });
 
-    const hasPreparedTypes = existsSync(join(cfg.rootDir, ".bunext", "types", "imports.d.ts"));
+    const hasPreparedTypes = existsSync(join(cfg.rootDir, ".extkit", "types", "imports.d.ts"));
     checks.push({
       name: "prepared-types",
       status: hasPreparedTypes ? "pass" : "warn",
       message: hasPreparedTypes
-        ? ".bunext/types/imports.d.ts present"
-        : ".bunext/types/imports.d.ts not generated yet",
+        ? ".extkit/types/imports.d.ts present"
+        : ".extkit/types/imports.d.ts not generated yet",
       ...(!hasPreparedTypes ? { fix: "Run `extkit prepare`." } : {}),
     });
   } catch (err) {
@@ -108,7 +108,7 @@ export async function runDoctor(
       name: "project-config",
       status: "fail",
       message: `Failed to load project config: ${err instanceof Error ? err.message : String(err)}`,
-      fix: "Check bunext.config.ts / wxt.config.ts syntax or missing dependencies.",
+      fix: "Check extkit.config.ts / wxt.config.ts syntax or missing dependencies.",
     });
   }
 

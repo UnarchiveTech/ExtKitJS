@@ -4,7 +4,7 @@ export default defineManifest({
   manifest_version: 3,
   name: "CRXJS Benchmark Fixture",
   version: "1.0.0",
-  description: "Sample MV3 Chrome extension for CRXJS vs bunext benchmarking.",
+  description: "Sample MV3 Chrome extension for CRXJS vs extkit benchmarking.",
   permissions: ["storage"],
   action: {
     default_popup: "src/popup.html",

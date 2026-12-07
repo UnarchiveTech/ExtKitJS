@@ -5,12 +5,12 @@ export default defineContentScript({
   cssInjectionMode: "ui",
   main() {
     const ui = createShadowRootUi({
-      name: "bunext-react-badge",
+      name: "extkit-react-badge",
       css: `.badge { padding: 6px 10px; background: #111; color: #fff; }`,
       onMount(container) {
         const el = document.createElement("div");
         el.className = "badge";
-        el.textContent = "Bunext React Content UI";
+        el.textContent = "Extkit React Content UI";
         container.appendChild(el);
       },
     });

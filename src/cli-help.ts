@@ -15,7 +15,7 @@ export const HELP_SECTIONS: Array<{ title: string; commands: HelpCommand[] }> = 
     title: "Project setup",
     commands: [
       { usage: "init [dir] [--template <name>]", summary: "Scaffold a project from a template" },
-      { usage: "prepare [dir]", summary: "Generate #imports types and .bunext/tsconfig.json" },
+      { usage: "prepare [dir]", summary: "Generate #imports types and .extkit/tsconfig.json" },
       { usage: "migrate [dir] [--from <framework>]", summary: "Migrate from wxt, plasmo, extension.js, or crxjs" },
       { usage: "check [dir]", summary: "Check a wxt project's migration readiness" },
     ],

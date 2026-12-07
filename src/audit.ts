@@ -66,7 +66,7 @@ export async function auditExtension(
       rel.startsWith("dist/") ||
       rel.startsWith("dist\\") ||
       rel.includes("node_modules") ||
-      rel.includes(".bunext")
+      rel.includes(".extkit")
     ) {
       continue;
     }
@@ -712,15 +712,15 @@ export async function auditExtension(
   if (options.fix && suggestedPermissions.length > 0) {
     appliedFixes = [];
     const cfgCandidates = [
-      "bunext.config.ts",
-      "bunext.config.mts",
-      "bunext.config.js",
-      "bunext.config.mjs",
-      "bunext.config.json",
+      "extkit.config.ts",
+      "extkit.config.mts",
+      "extkit.config.js",
+      "extkit.config.mjs",
+      "extkit.config.json",
     ];
     const activeCfgName = cfgCandidates.find((f) => existsSync(join(config.rootDir, f)));
     const activeCfgPath = activeCfgName ? join(config.rootDir, activeCfgName) : undefined;
-    if (activeCfgName === "bunext.config.json" && activeCfgPath) {
+    if (activeCfgName === "extkit.config.json" && activeCfgPath) {
       try {
         const parsed = (await Bun.file(activeCfgPath).json()) as Record<string, any>;
         const mf = (parsed.manifest ??= {});

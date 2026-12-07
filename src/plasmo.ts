@@ -32,14 +32,14 @@ function readPackageJsonSync(rootDir: string): Record<string, any> | undefined {
 
 /**
  * Returns a diagnostic warning if a Plasmo project contains a `.parcelrc` file
- * whose custom transformers/optimizers are not executed by Bunext.
+ * whose custom transformers/optimizers are not executed by Extkit.
  */
 export function detectPlasmoParcelrcWarning(rootDir: string): string | undefined {
   const parcelrcPath = join(resolve(rootDir), ".parcelrc");
   if (!existsSync(parcelrcPath)) return undefined;
   return (
     `[extkit/plasmo] Detected ".parcelrc" at ${parcelrcPath}. Custom Parcel transformers/optimizers ` +
-    `are ignored by ExtKit; port custom transforms to bunext.config.ts plugins.`
+    `are ignored by ExtKit; port custom transforms to extkit.config.ts plugins.`
   );
 }
 
@@ -330,7 +330,7 @@ export async function discoverPlasmoEntrypoints(
     const msgHandlers = await findPlasmoMessageHandlers(absRoot);
     const portHandlers = await findPlasmoPortHandlers(absRoot);
     if (msgHandlers.length > 0 || portHandlers.length > 0) {
-      const autoBgDir = join(absRoot, ".bunext");
+      const autoBgDir = join(absRoot, ".extkit");
       const autoBgPath = join(autoBgDir, "background.ts");
       await mkdir(autoBgDir, { recursive: true });
       await writeFile(autoBgPath, generatePlasmoMessagesBridgeCode(msgHandlers, portHandlers), "utf8");
@@ -492,13 +492,13 @@ export function createPlasmoCompatPlugin(rootDir: string): BunPlugin {
   const clientEntry = resolveRuntimeModule("client");
 
   return {
-    name: "bunext-plasmo-compat",
+    name: "extkit-plasmo-compat",
     setup(builder) {
-      builder.onResolve({ filter: /^virtual:bunext-plasmo-messages$/ }, () => ({
-        path: "virtual:bunext-plasmo-messages",
-        namespace: "bunext-plasmo-msgs",
+      builder.onResolve({ filter: /^virtual:extkit-plasmo-messages$/ }, () => ({
+        path: "virtual:extkit-plasmo-messages",
+        namespace: "extkit-plasmo-msgs",
       }));
-      builder.onLoad({ filter: /.*/, namespace: "bunext-plasmo-msgs" }, async () => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-plasmo-msgs" }, async () => {
         const handlers = await findPlasmoMessageHandlers(rootDir);
         const portHandlers = await findPlasmoPortHandlers(rootDir);
         return {
@@ -510,22 +510,22 @@ export function createPlasmoCompatPlugin(rootDir: string): BunPlugin {
         };
       });
       builder.onLoad({ filter: /[\\/]background(?:[\\/]index)?\.(ts|js|mts|mjs)$/ }, async (args) => {
-        if (args.path.replaceAll("\\", "/").endsWith("/.bunext/background.ts")) return undefined;
+        if (args.path.replaceAll("\\", "/").endsWith("/.extkit/background.ts")) return undefined;
         const handlers = await findPlasmoMessageHandlers(rootDir);
         const portHandlers = await findPlasmoPortHandlers(rootDir);
         if (handlers.length === 0 && portHandlers.length === 0) return undefined;
         const src = await Bun.file(args.path).text();
-        if (src.includes("virtual:bunext-plasmo-messages")) return undefined;
+        if (src.includes("virtual:extkit-plasmo-messages")) return undefined;
         return {
-          contents: `import "virtual:bunext-plasmo-messages";\n${src}`,
+          contents: `import "virtual:extkit-plasmo-messages";\n${src}`,
           loader: args.path.endsWith(".js") || args.path.endsWith(".mjs") ? "js" : "ts",
         };
       });
       builder.onResolve({ filter: /\?plasmo-raw$/ }, (args) => ({
         path: args.path,
-        namespace: "bunext-plasmo-raw",
+        namespace: "extkit-plasmo-raw",
       }));
-      builder.onLoad({ filter: /.*/, namespace: "bunext-plasmo-raw" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-plasmo-raw" }, async (args) => {
         const realPath = args.path.replace(/\?plasmo-raw$/, "");
         return {
           contents: await Bun.file(realPath).text(),
@@ -565,10 +565,10 @@ export function createPlasmoCompatPlugin(rootDir: string): BunPlugin {
         }
         return {
           path: `${prefix}${resolvedPath}`,
-          namespace: "bunext-plasmo-scheme",
+          namespace: "extkit-plasmo-scheme",
         };
       });
-      builder.onLoad({ filter: /.*/, namespace: "bunext-plasmo-scheme" }, async (args) => {
+      builder.onLoad({ filter: /.*/, namespace: "extkit-plasmo-scheme" }, async (args) => {
         const isBase64 = args.path.startsWith("data-base64:");
         const filePath = args.path.slice(isBase64 ? "data-base64:".length : "data-text:".length);
         if (!isBase64) {
@@ -590,34 +590,34 @@ export function createPlasmoCompatPlugin(rootDir: string): BunPlugin {
         path: reactEntry,
       }));
       builder.onResolve({ filter: /^@plasmohq\/persistent$/ }, () => ({
-        path: "bunext-plasmo-persistent",
-        namespace: "bunext-plasmo",
+        path: "extkit-plasmo-persistent",
+        namespace: "extkit-plasmo",
       }));
       builder.onResolve({ filter: /^@plasmohq\/selector$/ }, () => ({
-        path: "bunext-plasmo-selector",
-        namespace: "bunext-plasmo",
+        path: "extkit-plasmo-selector",
+        namespace: "extkit-plasmo",
       }));
       builder.onResolve({ filter: /^@plasmohq\/permission-ui$/ }, () => ({
-        path: "bunext-plasmo-permission-ui",
-        namespace: "bunext-plasmo",
+        path: "extkit-plasmo-permission-ui",
+        namespace: "extkit-plasmo",
       }));
       builder.onResolve({ filter: /^extra\/cache-busting$/ }, () => ({
-        path: "bunext-plasmo-cache-busting",
-        namespace: "bunext-plasmo",
+        path: "extkit-plasmo-cache-busting",
+        namespace: "extkit-plasmo",
       }));
       builder.onResolve({ filter: /^@plasmohq\/storage$/ }, () => ({
-        path: "bunext-plasmo-storage",
-        namespace: "bunext-plasmo",
+        path: "extkit-plasmo-storage",
+        namespace: "extkit-plasmo",
       }));
       builder.onResolve({ filter: /^@plasmohq\/messaging(?:\/port)?$/ }, (args) => ({
-        path: args.path === "@plasmohq/messaging/port" ? "bunext-plasmo-messaging-port" : "bunext-plasmo-messaging",
-        namespace: "bunext-plasmo",
+        path: args.path === "@plasmohq/messaging/port" ? "extkit-plasmo-messaging-port" : "extkit-plasmo-messaging",
+        namespace: "extkit-plasmo",
       }));
       builder.onResolve({ filter: /^plasmo$/ }, () => ({
         path: clientEntry,
       }));
 
-      builder.onLoad({ filter: /^bunext-plasmo-storage$/, namespace: "bunext-plasmo" }, () => ({
+      builder.onLoad({ filter: /^extkit-plasmo-storage$/, namespace: "extkit-plasmo" }, () => ({
         contents: `import { storage } from ${JSON.stringify(storageEntry)};
 export class Storage {
   constructor(opts = {}) { this.area = opts.area ?? "sync"; }
@@ -644,7 +644,7 @@ export class SecureStorage extends Storage {
         loader: "ts",
       }));
 
-      builder.onLoad({ filter: /^bunext-plasmo-messaging$/, namespace: "bunext-plasmo" }, () => ({
+      builder.onLoad({ filter: /^extkit-plasmo-messaging$/, namespace: "extkit-plasmo" }, () => ({
         contents: `export {
   sendToBackground,
   sendToContentScript,
@@ -661,7 +661,7 @@ export class SecureStorage extends Storage {
         loader: "ts",
       }));
 
-      builder.onLoad({ filter: /^bunext-plasmo-messaging-port$/, namespace: "bunext-plasmo" }, () => ({
+      builder.onLoad({ filter: /^extkit-plasmo-messaging-port$/, namespace: "extkit-plasmo" }, () => ({
         contents: `export {
   getPort,
   removePort,
@@ -671,35 +671,35 @@ export class SecureStorage extends Storage {
         loader: "ts",
       }));
 
-      builder.onLoad({ filter: /^bunext-plasmo-persistent$/, namespace: "bunext-plasmo" }, () => ({
+      builder.onLoad({ filter: /^extkit-plasmo-persistent$/, namespace: "extkit-plasmo" }, () => ({
         contents: `export { PersistStorage } from ${JSON.stringify(clientEntry)};
 export { usePersistent } from ${JSON.stringify(reactEntry)};
 `,
         loader: "ts",
       }));
 
-      builder.onLoad({ filter: /^bunext-plasmo-selector$/, namespace: "bunext-plasmo" }, () => ({
+      builder.onLoad({ filter: /^extkit-plasmo-selector$/, namespace: "extkit-plasmo" }, () => ({
         contents: `export { startElementSelector } from ${JSON.stringify(clientEntry)};
 export { useSelector } from ${JSON.stringify(reactEntry)};
 `,
         loader: "ts",
       }));
 
-      builder.onLoad({ filter: /^bunext-plasmo-permission-ui$/, namespace: "bunext-plasmo" }, () => ({
+      builder.onLoad({ filter: /^extkit-plasmo-permission-ui$/, namespace: "extkit-plasmo" }, () => ({
         contents: `export { requestHostPermissions, hasHostPermissions } from ${JSON.stringify(clientEntry)};
 export { usePermissionRequest } from ${JSON.stringify(reactEntry)};
 `,
         loader: "ts",
       }));
 
-      builder.onLoad({ filter: /^bunext-plasmo-cache-busting$/, namespace: "bunext-plasmo" }, () => ({
+      builder.onLoad({ filter: /^extkit-plasmo-cache-busting$/, namespace: "extkit-plasmo" }, () => ({
         contents: `export { cacheBustUrl } from ${JSON.stringify(clientEntry)};
 `,
         loader: "ts",
       }));
 
       builder.onLoad({ filter: /[\\/]contents[\\/][^\\/]+\.(tsx|jsx)$/ }, async (args) => {
-        if (args.namespace === "bunext-plasmo-raw") return undefined;
+        if (args.namespace === "extkit-plasmo-raw") return undefined;
         const src = await Bun.file(args.path).text();
         const wrapped = wrapPlasmoCsuiSource(args.path, src, clientEntry);
         if (wrapped === src) return undefined;
@@ -711,18 +711,18 @@ export { usePermissionRequest } from ${JSON.stringify(reactEntry)};
 
 function rewritePlasmoImports(code: string): string {
   return code
-    .replace(/from\s+["']plasmo["']/g, 'from "bunext/client"')
-    .replace(/from\s+["']@plasmohq\/(?:storage|messaging|use-hashed-state)\/hook["']/g, 'from "bunext/react"')
-    .replace(/from\s+["']@plasmohq\/use-hashed-state["']/g, 'from "bunext/react"')
-    .replace(/from\s+["']@plasmohq\/(?:storage|messaging(?:\/port)?|persistent|selector|permission-ui)["']/g, 'from "bunext/client"')
-    .replace(/from\s+["']extra\/cache-busting["']/g, 'from "bunext/client"')
+    .replace(/from\s+["']plasmo["']/g, 'from "extkitjs/client"')
+    .replace(/from\s+["']@plasmohq\/(?:storage|messaging|use-hashed-state)\/hook["']/g, 'from "extkitjs/react"')
+    .replace(/from\s+["']@plasmohq\/use-hashed-state["']/g, 'from "extkitjs/react"')
+    .replace(/from\s+["']@plasmohq\/(?:storage|messaging(?:\/port)?|persistent|selector|permission-ui)["']/g, 'from "extkitjs/client"')
+    .replace(/from\s+["']extra\/cache-busting["']/g, 'from "extkitjs/client"')
     .replace(/from\s+(["'])data-text:([^"']+)\1/g, 'from $1$2?raw$1')
     .replace(/from\s+(["'])data-base64:([^"']+)\1/g, 'from $1$2?inline$1');
 }
 
 /**
  * Migrates a Plasmo project (`popup.tsx`, `contents/*.tsx`, `package.json#manifest`, `assets/`)
- * into a native `bunext` layout (`bunext.config.ts`, `entrypoints/`, `public/`).
+ * into a native `extkit` layout (`extkit.config.ts`, `entrypoints/`, `public/`).
  */
 export async function migratePlasmoProject(
   rootDir = process.cwd(),
@@ -740,17 +740,17 @@ export async function migratePlasmoProject(
   warnings.push(...detectPlasmoFeatureWarnings(absRoot));
 
   const manifest = readPlasmoPackageManifest(absRoot);
-  const configOut = join(absRoot, "bunext.config.ts");
+  const configOut = join(absRoot, "extkit.config.ts");
   if (!existsSync(configOut)) {
-    const hasLocalBunext = existsSync(join(absRoot, "node_modules", "bunext"));
-    const header = hasLocalBunext
-      ? `import { defineConfig } from "bunext";\n\n`
+    const hasLocalExtkit = existsSync(join(absRoot, "node_modules", "extkitjs"));
+    const header = hasLocalExtkit
+      ? `import { defineConfig } from "extkitjs";\n\n`
       : `const defineConfig = <T,>(c: T): T => c;\n\n`;
     const configCode = `${header}export default defineConfig({\n  manifest: ${JSON.stringify(manifest, null, 2)},\n});\n`;
     actions.push({
       kind: "create",
       to: configOut,
-      description: "Generate bunext.config.ts from package.json manifest",
+      description: "Generate extkit.config.ts from package.json manifest",
     });
     if (!dryRun) await writeFile(configOut, configCode, "utf8");
   }
@@ -786,7 +786,7 @@ export async function migratePlasmoProject(
     ) {
       let relOrig = relative(outEntryDir, ep.inputPath).replaceAll("\\", "/");
       if (!relOrig.startsWith(".")) relOrig = `./${relOrig}`;
-      nextCode = wrapPlasmoCsuiSource(relOrig, nextCode, "bunext/client", {
+      nextCode = wrapPlasmoCsuiSource(relOrig, nextCode, "extkitjs/client", {
         matches: ep.matches,
         runAt: ep.runAt,
         allFrames: ep.allFrames,

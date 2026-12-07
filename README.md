@@ -8,7 +8,7 @@
 
 ## Why `ExtKit`?
 
-`ExtKitJS` (`extkitjs`, CLI `extkit`, formerly `bunext`) started out of real-world CI/CD pain while maintaining multiple browser extensions—including **Temp Mail**, **Autofill**, **Hideit**, and **WebMCP**. Every small change meant waiting on heavy Node/Vite/Rollup build chains and large dependency trees across CI runs.
+`ExtKitJS` (`extkitjs`, CLI `extkit`, formerly `extkit`) started out of real-world CI/CD pain while maintaining multiple browser extensions—including **Temp Mail**, **Autofill**, **Hideit**, and **WebMCP**. Every small change meant waiting on heavy Node/Vite/Rollup build chains and large dependency trees across CI runs.
 
 Instead of wrapping external bundlers and utility packages, `ExtKit` takes a **Bun-first approach**: maximizing Bun's built-in primitives (`Bun.build()`, `Bun.serve()`, `Bun.Image`, `Bun.JSONC`, native compression, and hashing) to keep cold starts, dev rebuilds, and CI packaging fast with minimal external dependencies.
 
@@ -38,9 +38,9 @@ bunx extkitjs parity .output/chrome-mv3 dist/chrome-mv3
 ## Key Features
 
 * **Fast incremental & batched builds:** Per-pass dependency tracking skips unchanged passes in dev mode, and compatible classic content scripts batch into a single `Bun.build()` pass.
-* **Zero-config or multi-format config:** `bunext.config.ts`/`.js`/`.mjs`, `.jsonc` (`Bun.JSONC.parse`), `.toml` (`Bun.TOML.parse`), dynamic `manifest(env)`, and lifecycle `hooks`.
+* **Zero-config or multi-format config:** `extkit.config.ts`/`.js`/`.mjs`, `.jsonc` (`Bun.JSONC.parse`), `.toml` (`Bun.TOML.parse`), dynamic `manifest(env)`, and lifecycle `hooks`.
 * **Cross-browser:** Chrome MV3/MV2, Firefox MV3/MV2 (`background.scripts`, `gecko`, `sidebar_action`, `.xpi`), Firefox Android, and Safari WebExtensions (`xcrun` wrapper on macOS).
-* **Built-in DX:** `#imports` + `.bunext/types/`, Zero-HTML UI entrypoints (`popup.tsx`, `options.ts`, `sidepanel.vue`), `extkitjs/react` (`useStorage`), typed `i18n` (`locales/*.json`), `storage.defineItem()`, `createShadowRootUi()` + `splitShadowRootCss()`, `Bun.Image` auto-icons, `*.dnr.ts`, `*.rpc.ts`, and W3C WebMCP (`defineAgentTool`).
+* **Built-in DX:** `#imports` + `.extkit/types/`, Zero-HTML UI entrypoints (`popup.tsx`, `options.ts`, `sidepanel.vue`), `extkitjs/react` (`useStorage`), typed `i18n` (`locales/*.json`), `storage.defineItem()`, `createShadowRootUi()` + `splitShadowRootCss()`, `Bun.Image` auto-icons, `*.dnr.ts`, `*.rpc.ts`, and W3C WebMCP (`defineAgentTool`).
 * **Diagnostics & release safety:** `extkit inspect <entrypoint>`, `extkit parity`, `extkit audit`, `extkit doctor`, `extkit pack --from-build <dir>`, and `extkit publish`.
 * **Universal Plugin & Bundler Freedom:** Run `Bun.build()` by default for CI speed, drop in ecosystem plugins via `fromVitePlugin()`, `fromRollupPlugin()`, `fromRolldownPlugin()`, `fromEsbuildPlugin()`, and `fromUnplugin()`, or switch to `bundler: "vite"` whenever you need full Vite parity.
 

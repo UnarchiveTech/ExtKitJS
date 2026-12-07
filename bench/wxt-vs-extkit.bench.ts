@@ -6,10 +6,10 @@ import { join } from "node:path";
 const FIXTURE = join(import.meta.dir, "fixture");
 const DIST_CLI = join(import.meta.dir, "..", "dist", "cli.js");
 const SRC_CLI = join(import.meta.dir, "..", "src", "cli.ts");
-const BUNEXT_CLI = existsSync(DIST_CLI) ? DIST_CLI : SRC_CLI;
+const EXTKIT_CLI = existsSync(DIST_CLI) ? DIST_CLI : SRC_CLI;
 const WXT_BIN = join(FIXTURE, "node_modules", ".bin", "wxt");
-const WARMUP = Number(process.env.BUNEXT_BENCH_WARMUP ?? 1);
-const ITERATIONS = Number(process.env.BUNEXT_BENCH_ITERS ?? 7);
+const WARMUP = Number(process.env.EXTKIT_BENCH_WARMUP ?? 1);
+const ITERATIONS = Number(process.env.EXTKIT_BENCH_ITERS ?? 7);
 
 interface RunTiming {
   subprocessMs: number;
@@ -19,7 +19,7 @@ interface RunTiming {
 async function clearCaches() {
   for (const rel of [
     "dist-wxt",
-    "dist-bunext",
+    "dist-extkit",
     ".wxt",
     join("node_modules", ".cache"),
     join("node_modules", ".vite"),
@@ -68,10 +68,10 @@ function findZipSize(dir: string): number | undefined {
 
 const wxtBuildSub: number[] = [];
 const wxtBuildInt: number[] = [];
-const bunextBuildSub: number[] = [];
-const bunextBuildInt: number[] = [];
+const extkitBuildSub: number[] = [];
+const extkitBuildInt: number[] = [];
 const wxtZipSub: number[] = [];
-const bunextPackSub: number[] = [];
+const extkitPackSub: number[] = [];
 
 for (let i = 0; i < WARMUP + ITERATIONS; i++) {
   await clearCaches();
@@ -82,7 +82,7 @@ for (let i = 0; i < WARMUP + ITERATIONS; i++) {
     /Finished in (\d+(?:\.\d+)?)\s*ms/i,
   );
   const bb = await timeCmd(
-    [process.execPath, BUNEXT_CLI, "build", FIXTURE],
+    [process.execPath, EXTKIT_CLI, "build", FIXTURE],
     FIXTURE,
     /complete in (\d+(?:\.\d+)?)ms/i,
   );
@@ -92,7 +92,7 @@ for (let i = 0; i < WARMUP + ITERATIONS; i++) {
     /Finished in (\d+(?:\.\d+)?)\s*ms/i,
   );
   const bp = await timeCmd(
-    [process.execPath, BUNEXT_CLI, "pack", FIXTURE, "--allow-escalation"],
+    [process.execPath, EXTKIT_CLI, "pack", FIXTURE, "--allow-escalation"],
     FIXTURE,
     /complete in (\d+(?:\.\d+)?)ms/i,
   );
@@ -100,23 +100,23 @@ for (let i = 0; i < WARMUP + ITERATIONS; i++) {
   if (i >= WARMUP) {
     wxtBuildSub.push(wb.subprocessMs);
     if (wb.internalMs !== undefined) wxtBuildInt.push(wb.internalMs);
-    bunextBuildSub.push(bb.subprocessMs);
-    if (bb.internalMs !== undefined) bunextBuildInt.push(bb.internalMs);
+    extkitBuildSub.push(bb.subprocessMs);
+    if (bb.internalMs !== undefined) extkitBuildInt.push(bb.internalMs);
     wxtZipSub.push(wz.subprocessMs);
-    bunextPackSub.push(bp.subprocessMs);
+    extkitPackSub.push(bp.subprocessMs);
   }
 }
 
 const wxtZipBytes = findZipSize(join(FIXTURE, "dist-wxt"));
-const bunextZipBytes = statSync(join(FIXTURE, "dist-bunext", "chrome-mv3.zip")).size;
+const extkitZipBytes = statSync(join(FIXTURE, "dist-extkit", "chrome-mv3.zip")).size;
 const wxtPkgCount = existsSync(join(FIXTURE, "node_modules")) ? 127 : 0;
 
 const wxtBuildStats = stats(wxtBuildSub);
-const bunextBuildStats = stats(bunextBuildSub);
+const extkitBuildStats = stats(extkitBuildSub);
 const wxtIntStats = wxtBuildInt.length > 0 ? stats(wxtBuildInt) : undefined;
-const bunextIntStats = bunextBuildInt.length > 0 ? stats(bunextBuildInt) : undefined;
+const extkitIntStats = extkitBuildInt.length > 0 ? stats(extkitBuildInt) : undefined;
 const wxtZipStats = stats(wxtZipSub);
-const bunextPackStats = stats(bunextPackSub);
+const extkitPackStats = stats(extkitPackSub);
 
 console.log(
   JSON.stringify(
@@ -124,7 +124,7 @@ console.log(
       fixture: "bench/fixture (background + popup + content + css + shared.ts)",
       warmup: WARMUP,
       iterations: ITERATIONS,
-      bunextRunner: BUNEXT_CLI.endsWith("dist\\cli.js") || BUNEXT_CLI.endsWith("dist/cli.js") ? "dist/cli.js" : "src/cli.ts",
+      extkitRunner: EXTKIT_CLI.endsWith("dist\\cli.js") || EXTKIT_CLI.endsWith("dist/cli.js") ? "dist/cli.js" : "src/cli.ts",
       environment: {
         platform: process.platform,
         arch: process.arch,
@@ -132,25 +132,25 @@ console.log(
         bunVersion: Bun.version,
       },
       wxtBuildSubprocess: wxtBuildStats,
-      bunextBuildSubprocess: bunextBuildStats,
-      subprocessBuildSpeedup: `${(wxtBuildStats.medianMs / bunextBuildStats.medianMs).toFixed(2)}x`,
-      ...(wxtIntStats && bunextIntStats
+      extkitBuildSubprocess: extkitBuildStats,
+      subprocessBuildSpeedup: `${(wxtBuildStats.medianMs / extkitBuildStats.medianMs).toFixed(2)}x`,
+      ...(wxtIntStats && extkitIntStats
         ? {
             wxtBuildInternal: wxtIntStats,
-            bunextBuildInternal: bunextIntStats,
-            internalBuildSpeedup: `${(wxtIntStats.medianMs / bunextIntStats.medianMs).toFixed(2)}x`,
+            extkitBuildInternal: extkitIntStats,
+            internalBuildSpeedup: `${(wxtIntStats.medianMs / extkitIntStats.medianMs).toFixed(2)}x`,
           }
         : {}),
       wxtZipSubprocess: wxtZipStats,
-      bunextPackSubprocess: bunextPackStats,
-      packSpeedup: `${(wxtZipStats.medianMs / bunextPackStats.medianMs).toFixed(2)}x`,
+      extkitPackSubprocess: extkitPackStats,
+      packSpeedup: `${(wxtZipStats.medianMs / extkitPackStats.medianMs).toFixed(2)}x`,
       wxtZipBytes,
-      bunextZipBytes,
+      extkitZipBytes,
       zipSizeReduction: wxtZipBytes
-        ? `${(((wxtZipBytes - bunextZipBytes) / wxtZipBytes) * 100).toFixed(1)}% smaller`
+        ? `${(((wxtZipBytes - extkitZipBytes) / wxtZipBytes) * 100).toFixed(1)}% smaller`
         : undefined,
       wxtPackagesInstalled: wxtPkgCount,
-      bunextRuntimePackages: 3,
+      extkitRuntimePackages: 3,
     },
     null,
     2,

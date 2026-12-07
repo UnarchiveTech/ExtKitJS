@@ -1,13 +1,13 @@
 node_modules/
 dist/
 dist-wxt/
-dist-bext/
-dist-bunext/
+dist-extkit/
+dist-extkit/
 .wxt/
 .plasmo/
 build/
-.bext/
-.bunext/
+.extkit/
+.extkit/
 .bunpress/
 *.zip
 *.xpi

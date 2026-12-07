@@ -83,7 +83,7 @@ export interface FakeBrowserApi {
  * Lightweight browser-safe fake `chrome` / `browser` API for web previews and unit tests.
  */
 export function createFakeBrowserApi(
-  extensionId = "bunext-test-id",
+  extensionId = "extkit-test-id",
   options: FakeBrowserApiOptions = {},
 ): FakeBrowserApi {
   const listeners = new Set<

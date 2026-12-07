@@ -8,7 +8,7 @@ import {
   countPackages,
   installRequested,
   printTable,
-  runBunext,
+  runExtkit,
   timeCmd,
   type FrameworkBench,
   type Sampled,
@@ -16,7 +16,7 @@ import {
 
 /**
  * Benchmarks CRXJS, vite-plugin-web-extension, Bedframe, and ExtKit side-by-side.
- * Installs all temporary benchmark dependencies into `wxt-v2/.tmp-bench-*` (outside `bext/`).
+ * Installs all temporary benchmark dependencies into `wxt-v2/.tmp-bench-*` (outside `extkit/`).
  *
  *   bun run bench:frameworks
  *   bun run bench:frameworks --install
@@ -104,7 +104,7 @@ const bedframeRow = await benchExternal(
 );
 if (bedframeRow) rows.push(bedframeRow);
 
-// ExtKit (migrated from fixture-vite-webext in temp dir outside bext/)
+// ExtKit (migrated from fixture-vite-webext in temp dir outside extkit/)
 const extkitDir = join(WORKSPACE_ROOT, ".tmp-bench-extkit-webext");
 await rm(extkitDir, { recursive: true, force: true });
 await cp(join(BENCH_ROOT, "fixture-vite-webext"), extkitDir, {
@@ -112,7 +112,7 @@ await cp(join(BENCH_ROOT, "fixture-vite-webext"), extkitDir, {
   filter: (src) => !src.includes("node_modules") && !src.includes("dist"),
 });
 await migrateExtensionJsProject(extkitDir, { dryRun: false });
-rows.push(await runBunext(extkitDir, { framework: "ExtKit (webext)" }));
+rows.push(await runExtkit(extkitDir, { framework: "ExtKit (webext)" }));
 
 const extkitCrxDir = join(WORKSPACE_ROOT, ".tmp-bench-extkit-crxjs");
 await rm(extkitCrxDir, { recursive: true, force: true });
@@ -121,6 +121,6 @@ await cp(join(BENCH_ROOT, "fixture-crxjs"), extkitCrxDir, {
   filter: (src) => !src.includes("node_modules") && !src.includes("dist"),
 });
 await migrateCrxjsProject(extkitCrxDir, { dryRun: false });
-rows.push(await runBunext(extkitCrxDir, { framework: "ExtKit (crxjs)" }));
+rows.push(await runExtkit(extkitCrxDir, { framework: "ExtKit (crxjs)" }));
 
 printTable(rows);

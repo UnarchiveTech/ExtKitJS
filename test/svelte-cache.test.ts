@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { sveltePlugin } from "../src/frameworks";
 
 test("Svelte cache does not reuse output from an older compiler or plugin", async () => {
-  const root = await mkdtemp(join(tmpdir(), "bunext-svelte-cache-"));
+  const root = await mkdtemp(join(tmpdir(), "extkit-svelte-cache-"));
   try {
     const compilerDir = join(root, "node_modules", "svelte");
-    const cacheDir = join(root, ".bunext", "cache", "svelte");
+    const cacheDir = join(root, ".extkit", "cache", "svelte");
     await mkdir(compilerDir, { recursive: true });
     await mkdir(cacheDir, { recursive: true });
     await Bun.write(join(root, "package.json"), "{}");

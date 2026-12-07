@@ -1,3 +1,3 @@
 export function formatGreeting(context: string): string {
-  return `Hello from bunext (${context})!`;
+  return `Hello from extkit (${context})!`;
 }

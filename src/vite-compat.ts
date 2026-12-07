@@ -99,7 +99,7 @@ export function fromVitePlugin(input: ViteLikePlugin | ViteLikePlugin[]): BunPlu
   const virtualNullIds = new Map<string, string>();
 
   return {
-    name: `bunext-vite-compat(${plugins.map((p) => p.name ?? "anon").join(",")})`,
+    name: `extkit-vite-compat(${plugins.map((p) => p.name ?? "anon").join(",")})`,
     setup(builder) {
       const resolvedConfig: Record<string, unknown> = {
         mode: "production",
@@ -136,7 +136,7 @@ export function fromVitePlugin(input: ViteLikePlugin | ViteLikePlugin[]): BunPlu
             if (external) return { path: resolvedId, external: true };
             if (!isAbsoluteFsPath(resolvedId)) {
               if (resolvedId.startsWith("\0")) {
-                const safeId = `__bunext_null_${resolvedId.slice(1)}`;
+                const safeId = `__extkit_null_${resolvedId.slice(1)}`;
                 virtualNullIds.set(safeId, resolvedId);
                 return { path: safeId, namespace: "vite-virtual" };
               }
@@ -312,7 +312,7 @@ export function fromUnplugin<T = undefined>(
   const context = createSharedContext("fromUnplugin");
 
   return {
-    name: `bunext-unplugin(${plugins.map((p) => p.name ?? "anon").concat(nativeBunPlugins.map((p) => p.name)).join(",")})`,
+    name: `extkit-unplugin(${plugins.map((p) => p.name ?? "anon").concat(nativeBunPlugins.map((p) => p.name)).join(",")})`,
     async setup(builder) {
       for (const np of nativeBunPlugins) {
         await np.setup(builder);
@@ -430,7 +430,7 @@ export function fromRollupPlugin(input: ViteLikePlugin | ViteLikePlugin[]): BunP
   const adapted = fromVitePlugin(input);
   return {
     ...adapted,
-    name: adapted.name.replace("bunext-vite-compat", "bunext-rollup-compat"),
+    name: adapted.name.replace("extkit-vite-compat", "extkit-rollup-compat"),
   };
 }
 
@@ -441,7 +441,7 @@ export function fromRolldownPlugin(input: ViteLikePlugin | ViteLikePlugin[]): Bu
   const adapted = fromVitePlugin(input);
   return {
     ...adapted,
-    name: adapted.name.replace("bunext-vite-compat", "bunext-rolldown-compat"),
+    name: adapted.name.replace("extkit-vite-compat", "extkit-rolldown-compat"),
   };
 }
 
@@ -473,7 +473,7 @@ export interface EsbuildLikePlugin {
  */
 export function fromEsbuildPlugin(plugin: EsbuildLikePlugin): BunPlugin {
   return {
-    name: `bunext-esbuild-compat:${plugin.name}`,
+    name: `extkit-esbuild-compat:${plugin.name}`,
     async setup(builder) {
       await plugin.setup({
         initialOptions: {

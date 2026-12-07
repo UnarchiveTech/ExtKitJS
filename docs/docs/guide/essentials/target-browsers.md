@@ -34,7 +34,7 @@ Outputs are written to `dist/<browser>-mv<mv>` by default (for example, `dist/ch
 
 ## Dynamic Manifest per Target
 
-Pass a function to `manifest` in `bunext.config.ts` to customize fields per `browser`, `manifestVersion`, and `mode`:
+Pass a function to `manifest` in `extkit.config.ts` to customize fields per `browser`, `manifestVersion`, and `mode`:
 
 ```ts
 import { defineConfig } from "extkitjs";

@@ -220,7 +220,7 @@ export function assertSafeOutDir(outDir: string, rootDir: string, srcDir?: strin
 }
 
 async function ensureDevExtensionKey(rootDir: string): Promise<string> {
-  const keyPath = join(rootDir, ".bunext", "dev-key.txt");
+  const keyPath = join(rootDir, ".extkit", "dev-key.txt");
   if (existsSync(keyPath)) {
     const existing = (await Bun.file(keyPath).text()).trim();
     if (existing) return existing;
@@ -231,7 +231,7 @@ async function ensureDevExtensionKey(rootDir: string): Promise<string> {
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
   });
   const keyB64 = Buffer.from(publicKey).toString("base64");
-  await mkdir(join(rootDir, ".bunext"), { recursive: true });
+  await mkdir(join(rootDir, ".extkit"), { recursive: true });
   await Bun.write(keyPath, keyB64 + "\n");
   return keyB64;
 }
@@ -259,17 +259,17 @@ export interface BuildSessionCache {
 export function scopePluginToPasses(
   passes: import("./types").BuildPassKind[],
   plugin: import("bun").BunPlugin,
-): import("./types").BunextPlugin {
+): import("./types").ExtkitPlugin {
   return { ...plugin, passes };
 }
 
 function filterPluginsForFormat(
-  plugins: import("./types").BunextPlugin[],
+  plugins: import("./types").ExtkitPlugin[],
   format: "esm" | "iife",
   pass?: import("./types").BuildPassKind,
 ): import("bun").BunPlugin[] {
   return plugins.filter((p) => {
-    if (format === "iife" && p.name === "bunext-packed-locales") return false;
+    if (format === "iife" && p.name === "extkit-packed-locales") return false;
     if (pass && p.passes && !p.passes.includes(pass)) return false;
     return true;
   });
@@ -280,7 +280,7 @@ async function detectBrowserEnvBranching(srcDir: string): Promise<boolean> {
   const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,vue,svelte}");
   for await (const rel of glob.scan({ cwd: srcDir, onlyFiles: true })) {
     const norm = rel.replaceAll("\\", "/");
-    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".bunext/")) continue;
+    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".extkit/")) continue;
     try {
       const txt = await Bun.file(join(srcDir, rel)).text();
       if (/\bimport\.meta\.env\.(?:BROWSER|CHROME|FIREFOX|SAFARI|EDGE|OPERA)\b/.test(txt)) {
@@ -303,12 +303,12 @@ export interface BuildOptions extends LoadConfigOverrides {
 
 function createDepTrackerPlugin(deps: Set<string>): import("bun").BunPlugin {
   const recordPath = (rawPath: string) => {
-    if (!rawPath || rawPath.startsWith("bunext")) return;
+    if (!rawPath || rawPath.startsWith("extkitjs")) return;
     const clean = rawPath.replace(/\?(ext-url|raw|inline|url|worker)$/, "");
     if (existsSync(clean)) deps.add(resolve(clean));
   };
   return {
-    name: "bunext-dep-tracker",
+    name: "extkit-dep-tracker",
     setup(builder) {
       builder.onResolve({ filter: /^\./ }, (args) => {
         if (args.resolveDir) {
@@ -327,7 +327,7 @@ function createDepTrackerPlugin(deps: Set<string>): import("bun").BunPlugin {
 function isGlobalInvalidatorFile(changedAbs: string): boolean {
   const b = basename(changedAbs).toLowerCase();
   return (
-    b.startsWith("bunext.config.") ||
+    b.startsWith("extkit.config.") ||
     b.startsWith("wxt.config.") ||
     b === "package.json" ||
     b === "tsconfig.json" ||
@@ -343,7 +343,7 @@ function createDevReloadSnippet(port: number): string {
   let timer;
   function connect() {
     try {
-      const ws = new WebSocket("ws://127.0.0.1:${port}/__bunext_reload");
+      const ws = new WebSocket("ws://127.0.0.1:${port}/__extkit_reload");
       const emitEv = (event) => {
         try { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "event", event })); } catch {}
       };
@@ -367,7 +367,7 @@ function createDevReloadSnippet(port: number): string {
                       {
                         target,
                         func: () => {
-                          window.dispatchEvent(new CustomEvent("__bunext_cs_cleanup"));
+                          window.dispatchEvent(new CustomEvent("__extkit_cs_cleanup"));
                         },
                       },
                       () => {
@@ -549,7 +549,7 @@ async function withOutDirLock<T>(outDir: string, fn: () => Promise<T>): Promise<
 }
 
 async function swapStagedOutDir(stageDir: string, finalOutDir: string): Promise<void> {
-  const backupDir = `${finalOutDir}.__bunext_prev_${process.pid}_${Date.now()}`;
+  const backupDir = `${finalOutDir}.__extkit_prev_${process.pid}_${Date.now()}`;
   let movedExisting = false;
   if (existsSync(finalOutDir)) {
     await rename(finalOutDir, backupDir);
@@ -654,8 +654,8 @@ export function findAffectedExtensions(
   const isExtensionDir = (dir: string) =>
     existsSync(join(dir, "entrypoints")) ||
     existsSync(join(dir, "src", "entrypoints")) ||
-    existsSync(join(dir, "bunext.config.ts")) ||
-    existsSync(join(dir, "bunext.config.json"));
+    existsSync(join(dir, "extkit.config.ts")) ||
+    existsSync(join(dir, "extkit.config.json"));
 
   if (isExtensionDir(absRoot)) candidates.push(absRoot);
   for (const parent of ["apps", "packages", "extensions"]) {
@@ -765,7 +765,7 @@ export async function buildExtension(
   assertSafeOutDir(finalOutDir, config.rootDir, config.srcDir);
 
   return withOutDirLock(finalOutDir, async () => {
-    const stageDir = `${finalOutDir}.__bunext_stage_${process.pid}_${Date.now()}`;
+    const stageDir = `${finalOutDir}.__extkit_stage_${process.pid}_${Date.now()}`;
     await mkdir(dirname(finalOutDir), { recursive: true });
     await rm(stageDir, { recursive: true, force: true });
     await mkdir(stageDir, { recursive: true });
@@ -872,7 +872,7 @@ export async function buildExtension(
     ? [createPlasmoCompatPlugin(config.rootDir)]
     : [];
   const jsxInJsPlugin: import("bun").BunPlugin = {
-    name: "bunext-jsx-in-js",
+    name: "extkit-jsx-in-js",
     setup(b) {
       b.onLoad({ filter: /\.js$/ }, async (args) => {
         if (args.path.includes("node_modules")) return undefined;
@@ -887,13 +887,13 @@ export async function buildExtension(
   const workerEntries = new Map<string, string>();
   const scriptEntries = new Map<string, { outName: string; isModule: boolean }>();
   const wxtModulesCompatPlugin: import("bun").BunPlugin = {
-    name: "bunext-wxt-modules-compat",
+    name: "extkit-wxt-modules-compat",
     setup(b) {
       b.onResolve({ filter: /^@wxt-dev\/(browser|storage|i18n|webextension-polyfill)$/ }, (args) => ({
         path: args.path,
-        namespace: "bunext-wxt-runtime",
+        namespace: "extkit-wxt-runtime",
       }));
-      b.onLoad({ filter: /.*/, namespace: "bunext-wxt-runtime" }, (args) => {
+      b.onLoad({ filter: /.*/, namespace: "extkit-wxt-runtime" }, (args) => {
         const clientEntry = resolveRuntimeModule("client");
         const storageEntry = resolveRuntimeModule("storage");
         if (args.path === "@wxt-dev/storage") {
@@ -909,9 +909,9 @@ export async function buildExtension(
       });
       b.onResolve(
         { filter: /^@wxt-dev\/(module-react|module-vue|module-svelte|module-solid|unocss|auto-icons|analytics)$/ },
-        (args) => ({ path: args.path, namespace: "bunext-wxt-module" }),
+        (args) => ({ path: args.path, namespace: "extkit-wxt-module" }),
       );
-      b.onLoad({ filter: /.*/, namespace: "bunext-wxt-module" }, (args) => ({
+      b.onLoad({ filter: /.*/, namespace: "extkit-wxt-module" }, (args) => ({
         contents: `export default { name: ${JSON.stringify(args.path)}, setup() {} };\n`,
         loader: "ts",
       }));
@@ -920,14 +920,14 @@ export async function buildExtension(
   const polyfillPlugins: import("bun").BunPlugin[] = config.polyfill
     ? [
         {
-          name: "bunext-global-polyfill",
+          name: "extkit-global-polyfill",
           setup(b) {
             const clientEntry = resolveRuntimeModule("client");
-            b.onResolve({ filter: /^virtual:bunext-polyfill$/ }, () => ({
-              path: "virtual:bunext-polyfill",
-              namespace: "bunext-polyfill",
+            b.onResolve({ filter: /^virtual:extkit-polyfill$/ }, () => ({
+              path: "virtual:extkit-polyfill",
+              namespace: "extkit-polyfill",
             }));
-            b.onLoad({ filter: /.*/, namespace: "bunext-polyfill" }, () => ({
+            b.onLoad({ filter: /.*/, namespace: "extkit-polyfill" }, () => ({
               contents: `import { browser as __bextBrowser } from ${JSON.stringify(clientEntry)};\nif (typeof (globalThis as any).browser === "undefined") (globalThis as any).browser = __bextBrowser;\n`,
               loader: "ts",
             }));
@@ -936,7 +936,7 @@ export async function buildExtension(
               const entryDirNorm = config.entrypointsDir.replaceAll("\\", "/");
               if (!norm.startsWith(entryDirNorm + "/")) return undefined;
               const src = await Bun.file(args.path).text();
-              if (src.includes("virtual:bunext-polyfill")) return undefined;
+              if (src.includes("virtual:extkit-polyfill")) return undefined;
               const loader = args.path.endsWith(".tsx")
                 ? "tsx"
                 : args.path.endsWith(".jsx")
@@ -944,7 +944,7 @@ export async function buildExtension(
                   : args.path.endsWith(".js") || args.path.endsWith(".mjs")
                     ? "js"
                     : "ts";
-              return { contents: `import "virtual:bunext-polyfill";\n${src}`, loader };
+              return { contents: `import "virtual:extkit-polyfill";\n${src}`, loader };
             });
           },
         },
@@ -1026,7 +1026,7 @@ export async function buildExtension(
       backend: "bun",
       plugins: bgPlugins.map((p) => p.name),
     });
-    const bgRoot = bgEntries[0]!.inputPath.replaceAll("\\", "/").endsWith("/.bunext/background.ts")
+    const bgRoot = bgEntries[0]!.inputPath.replaceAll("\\", "/").endsWith("/.extkit/background.ts")
       ? dirname(bgEntries[0]!.inputPath)
       : buildRootDir;
     const bgResult = await Bun.build({
@@ -1425,7 +1425,7 @@ export async function buildExtension(
 
   const runZeroHtmlPass = async () => {
     if (zeroHtmlEntries.length === 0) return;
-    const zeroHtmlDir = join(config.rootDir, ".bunext", "zero-html");
+    const zeroHtmlDir = join(config.rootDir, ".extkit", "zero-html");
     await mkdir(zeroHtmlDir, { recursive: true });
     const generatedHtmlPaths: string[] = [];
 
@@ -1666,7 +1666,7 @@ if (typeof (Mod as any).default === "function") {
         format: "iife",
         splitting: false,
         plugins: filterPluginsForFormat(
-          basePlugins.filter((p) => p.name !== "bunext-query-imports"),
+          basePlugins.filter((p) => p.name !== "extkit-query-imports"),
           "iife",
           "worker",
         ),
@@ -1701,7 +1701,7 @@ if (typeof (Mod as any).default === "function") {
         external: config.external,
         reactCompiler: config.reactCompiler,
         plugins: filterPluginsForFormat(
-          basePlugins.filter((p) => p.name !== "bunext-query-imports"),
+          basePlugins.filter((p) => p.name !== "extkit-query-imports"),
           scriptFormat,
           "script",
         ),
@@ -1746,11 +1746,11 @@ if (typeof (Mod as any).default === "function") {
   }
 
   if (options.devReloadPort) {
-    const reloadScriptPath = join(config.outDir, "__bunext_reload.js");
+    const reloadScriptPath = join(config.outDir, "__extkit_reload.js");
     await Bun.write(
       reloadScriptPath,
       `try {
-  const ws = new WebSocket("ws://127.0.0.1:${options.devReloadPort}/__bunext_reload");
+  const ws = new WebSocket("ws://127.0.0.1:${options.devReloadPort}/__extkit_reload");
   ws.onmessage = (e) => {
     if (e.data === "reload") { location.reload(); return; }
     try {
@@ -1769,12 +1769,12 @@ if (typeof (Mod as any).default === "function") {
     );
     emittedOutputs.push(reloadScriptPath);
 
-    const uiReloadTag = `<script src="/__bunext_reload.js"></script>`;
+    const uiReloadTag = `<script src="/__extkit_reload.js"></script>`;
     await Promise.all(
       [...Object.values(htmlFiles), ...unlistedHtmlFiles].map(async (htmlPath) => {
         if (!htmlPath) return;
         const html = await Bun.file(htmlPath).text();
-        if (!html.includes("__bunext_reload.js")) {
+        if (!html.includes("__extkit_reload.js")) {
           await Bun.write(htmlPath, html.replace("</body>", `${uiReloadTag}</body>`));
         }
       }),

@@ -15,7 +15,7 @@ export interface TelemetryState {
 }
 
 function getTelemetryPath(rootDir?: string): string {
-  if (rootDir) return join(resolve(rootDir), ".bunext", "telemetry.json");
+  if (rootDir) return join(resolve(rootDir), ".extkit", "telemetry.json");
   return join(homedir(), ".extkit", "telemetry.json");
 }
 

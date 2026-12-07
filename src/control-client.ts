@@ -21,7 +21,7 @@ export interface ControlClientLogEntry {
 }
 
 export interface ControlBridgeClientOptions {
-  /** `wsUrl` from `.bunext/control-session.json` (or `readControlSession()`). */
+  /** `wsUrl` from `.extkit/control-session.json` (or `readControlSession()`). */
   url?: string;
   /** Override or add command handlers. Defaults handle `act` and `storage`. */
   handlers?: Record<string, ControlCommandHandler>;
@@ -124,7 +124,7 @@ export function connectControlBridge(
   const url = options.url ?? (globalThis as any).__EXTKIT_CONTROL_URL;
   if (typeof url !== "string" || !url) {
     throw new Error(
-      "[extkit] connectControlBridge requires a ws:// URL; read it from .bunext/control-session.json",
+      "[extkit] connectControlBridge requires a ws:// URL; read it from .extkit/control-session.json",
     );
   }
   const g = globalThis as any;
