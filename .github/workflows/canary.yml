@@ -32,7 +32,7 @@ jobs:
       - name: Setup Node (npm CLI)
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
 
       - name: Install dependencies
@@ -58,16 +58,8 @@ jobs:
             console.log("Canary version:", pkg.version);
           '
 
-      - name: Publish canary to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "NPM_TOKEN not set; running dry-run preview."
-            npm publish --access public --tag canary --dry-run
-            exit 0
-          fi
-          npm publish --access public --provenance --tag canary
+      - name: Publish canary to npm (OIDC)
+        run: npm publish --access public --provenance --tag canary
 
       - name: Clean up earlier workflow runs
         if: success()
