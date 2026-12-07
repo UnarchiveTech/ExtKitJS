@@ -142,22 +142,22 @@
 
     <section class="ek-section" aria-labelledby="ek-bench-heading">
       <h2 id="ek-bench-heading" class="ek-section-title">Built for speed, not Vite overhead</h2>
-      <p class="ek-section-desc">42x fewer dependencies than Vite/WXT using Bun.build(), Bun.Image, Bun.JSONC, and oxc-parser.</p>
+      <p class="ek-section-desc">3 installed packages vs. 127 in WXT (42x fewer). Measured cold subprocess builds on Bun 1.4.6 (<a href="https://docs.extkitjs.dev/guide/benchmarks">full benchmark methodology</a>).</p>
       <div class="ek-bench-grid">
         <div class="ek-bench-row">
           <strong>ExtKitJS</strong>
-          <div class="ek-bench-track"><div class="ek-bench-fill is-extkit" style="width: 6%"></div></div>
-          <span>~0.08s (22.3x)</span>
+          <div class="ek-bench-track"><div class="ek-bench-fill is-extkit" style="width: 3%"></div></div>
+          <span>101 ms (22.33x vs WXT)</span>
         </div>
         <div class="ek-bench-row">
-          <span>WXT (Vite)</span>
-          <div class="ek-bench-track"><div class="ek-bench-fill" style="width: 78%"></div></div>
-          <span>~1.8s</span>
+          <span>WXT 0.21.5 (Vite)</span>
+          <div class="ek-bench-track"><div class="ek-bench-fill" style="width: 35%"></div></div>
+          <span>2,258 ms</span>
         </div>
         <div class="ek-bench-row">
-          <span>Plasmo / Parcel</span>
+          <span>Plasmo 0.90.5 (Parcel)</span>
           <div class="ek-bench-track"><div class="ek-bench-fill" style="width: 100%"></div></div>
-          <span>~2.4s+</span>
+          <span>5,249-6,524 ms</span>
         </div>
       </div>
     </section>

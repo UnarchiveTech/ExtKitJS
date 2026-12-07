@@ -116,8 +116,31 @@ function initTabs() {
   }
 }
 
+function applyTheme(theme) {
+  const html = document.documentElement;
+  html.setAttribute("data-bp-theme", theme);
+  html.classList.toggle("dark", theme === "dark");
+  html.classList.toggle("light", theme === "light");
+}
+
+window.toggleTheme = function toggleTheme() {
+  const html = document.documentElement;
+  const saved = html.getAttribute("data-bp-theme");
+  const isDark =
+    saved === "dark" ||
+    (saved !== "light" &&
+      (html.classList.contains("dark") ||
+        window.matchMedia("(prefers-color-scheme: dark)").matches));
+  const next = isDark ? "light" : "dark";
+  applyTheme(next);
+  try {
+    localStorage.setItem("bunpress-theme", next);
+  } catch {}
+};
+
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initTabs);
 } else {
   initTabs();
 }
+document.addEventListener("bp:navigated", initTabs);

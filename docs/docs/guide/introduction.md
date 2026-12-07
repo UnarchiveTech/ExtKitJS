@@ -2,7 +2,7 @@
 
 Welcome to **ExtKitJS** - a fast, all-in-one toolkit for building Chrome, Firefox, Safari, Android, and HarmonyOS browser extensions using **Bun**.
 
-Whether you are building your **very first browser extension** or **migrating an existing project** from WXT, Plasmo, Extension.js, or CRXJS, ExtKitJS gives you one simple workflow with zero bundler headaches.
+Created at **UnarchiveTech** because building our own extensions (**Temp Mail & Form Autofill**, **HideIt**, and **WebMCP**) with Node/Vite/Rollup chains was too slow, ExtKitJS gives you one Bun-native workflow with minimal dependencies. Whether you are building your **very first browser extension** or **migrating an existing project** from WXT, Plasmo, Extension.js, or CRXJS, ExtKitJS handles manifest generation and bundling automatically.
 
 ## How a Browser Extension Works (in 60 Seconds)
 
@@ -26,8 +26,8 @@ You don't have to hand-write `manifest.json` paths or configure Webpack/Vite - d
 
 | What you get | Why it matters |
 | :--- | :--- |
-| **Instant builds (`~80ms`)** | Powered by `Bun.build()`, `oxc-parser`, and `Bun.Image` - up to **22.3x faster** than Vite-based tools |
-| **42x fewer dependencies** | No sprawling `node_modules` tree of Babel, Rollup, `sharp`, or `archiver` |
+| **Instant builds (`101 ms` cold / `48 ms` internal)** | Powered by `Bun.build()`, `oxc-parser`, and `Bun.Image` - **22.33x faster** than WXT `0.21.5` on `bench/fixture` |
+| **42x fewer dependencies (3 vs. 127)** | No sprawling `node_modules` tree of Babel, Rollup, `sharp`, or `archiver` |
 | **One codebase, every browser** | Build Chrome MV3/MV2, Firefox (`.xpi`), Safari, Firefox Android, and HarmonyOS with `--targets` |
 | **Built-in testing & store audit** | `extkit test`, `extkit audit` (catches store rejections early), and `extkit pack` come out of the box |
 

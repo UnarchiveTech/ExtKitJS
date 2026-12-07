@@ -40,7 +40,7 @@ export default {
       {
         property: "og:description",
         content:
-          "Build, test, audit, and ship Chrome, Firefox, and Safari extensions 22.3x faster with Bun 1.4+ and oxc-parser.",
+          "Build, test, audit, and ship Chrome, Firefox, and Safari extensions 22.33x faster with Bun 1.4+ and oxc-parser.",
       },
     ],
     ["meta", { property: "og:image", content: "https://docs.extkitjs.dev/social-preview.svg" }],
@@ -60,7 +60,10 @@ export default {
           { text: "Compatibility Matrix", link: "/guide/compatibility-matrix", description: "WXT, Plasmo & Extension.js parity" },
           { text: "Target Browsers", link: "/guide/essentials/target-browsers", description: "Chrome, Firefox, Safari, MV2/MV3" },
           { text: "Migrating from WXT", link: "/guide/migration-from-wxt", description: "extkit check & Vite escape hatch" },
-          { text: "Benchmarks", link: "/guide/benchmarks", description: "22.3x faster builds vs WXT" },
+          { text: "Migrating from Plasmo", link: "/guide/migration-from-plasmo", description: "CSUI, messaging & zero-move compat" },
+          { text: "Migrating from Extension.js", link: "/guide/migration-from-extensionjs", description: "extension.config.js & MV2/MV3" },
+          { text: "Migrating from CRXJS & Vite", link: "/guide/migration-from-crxjs", description: "CRXJS, vite-plugin-web-extension & Bedframe" },
+          { text: "Benchmarks", link: "/guide/benchmarks", description: "22.33x faster builds vs WXT" },
         ],
       },
       {
@@ -111,7 +114,10 @@ export default {
         {
           text: "Migration",
           items: [
-            { text: "Migrating from WXT / Extension.js", link: "/guide/migration-from-wxt" },
+            { text: "Migrating from WXT", link: "/guide/migration-from-wxt" },
+            { text: "Migrating from Plasmo", link: "/guide/migration-from-plasmo" },
+            { text: "Migrating from Extension.js", link: "/guide/migration-from-extensionjs" },
+            { text: "Migrating from CRXJS & Vite", link: "/guide/migration-from-crxjs" },
             { text: "Compatibility Matrix", link: "/guide/compatibility-matrix" },
           ],
         },

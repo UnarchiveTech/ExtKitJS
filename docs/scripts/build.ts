@@ -65,4 +65,21 @@ if (siteConfig.search?.enabled) {
 
 await cp(publicDir, outDir, { recursive: true });
 
+const rootRedirectHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="refresh" content="0; url=/guide/introduction">
+  <link rel="canonical" href="https://docs.extkitjs.dev/guide/introduction">
+  <title>ExtKitJS Documentation</title>
+  <script>location.replace("/guide/introduction" + location.search + location.hash);</script>
+</head>
+<body>
+  <p>Redirecting to <a href="/guide/introduction">ExtKitJS Documentation</a>...</p>
+</body>
+</html>
+`;
+await Bun.write(join(outDir, "index.html"), rootRedirectHtml);
+await Bun.write(join(outDir, "_redirects"), "/ /guide/introduction 302\n");
+
 console.log(`Built ${markdownFiles.length} documentation pages -> ${relative(process.cwd(), outDir) || outDir}`);
