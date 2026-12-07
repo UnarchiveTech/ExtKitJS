@@ -63,8 +63,8 @@ export function compactDirCssSelectors(css: string): string {
       ),
       "$1:dir(rtl)$2",
     )
-    .replace(new RegExp(`:not\\(:(?:is|-webkit-any)\\(${escaped}\\)\\)`, "g"), ":dir(ltr)")
-    .replace(new RegExp(`:(?:is|-webkit-any)\\(${escaped}\\)`, "g"), ":dir(rtl)");
+    .replace(new RegExp(`:not\\(:(?:is|-webkit-any|-moz-any)\\(${escaped}\\)\\)`, "g"), ":dir(ltr)")
+    .replace(new RegExp(`:(?:is|-webkit-any|-moz-any)\\(${escaped}\\)`, "g"), ":dir(rtl)");
 }
 
 function splitTopLevelCssRules(css: string): string[] {
@@ -621,23 +621,20 @@ export async function findCaseMismatchImports(
     while ((m = importRe.exec(text)) !== null) {
       const spec = m[1]!;
       const resolvedBase = resolve(baseDir, spec);
-      let candidatePath: string | undefined;
+      const parent = dirname(resolvedBase);
+      const targetBase = basename(resolvedBase);
       for (const ext of CASE_EXTS) {
-        if (existsSync(resolvedBase + ext)) {
-          candidatePath = resolvedBase + ext;
-          break;
+        const expectedName = targetBase + ext;
+        const actualName = exactSegment(parent, expectedName);
+        if (!actualName) continue;
+        if (actualName !== expectedName) {
+          findings.push({
+            file,
+            specifier: spec,
+            actualPath: join(parent, actualName),
+          });
         }
-      }
-      if (!candidatePath) continue;
-      const parent = dirname(candidatePath);
-      const targetName = basename(candidatePath);
-      const actualName = exactSegment(parent, targetName);
-      if (actualName && actualName !== targetName) {
-        findings.push({
-          file,
-          specifier: spec,
-          actualPath: join(parent, actualName),
-        });
+        break;
       }
     }
   }

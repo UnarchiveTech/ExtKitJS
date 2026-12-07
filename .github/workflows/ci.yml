@@ -25,16 +25,19 @@ jobs:
           bun-version: latest
 
       - name: Install dependencies
-        run: bun install
+        run: |
+          bun install
+          bun install --cwd examples/react-mv3
+          bun install --cwd bench/fixture
+
+      - name: Build dist + declarations
+        run: bun run build:cli
 
       - name: Typecheck
         run: bun run typecheck
 
       - name: Run tests
         run: bun test --timeout 30000
-
-      - name: Build dist + declarations
-        run: bun run build:cli
 
       - name: Smoke test compiled CLI
         run: bun dist/cli.js --version
