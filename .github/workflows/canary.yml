@@ -59,7 +59,12 @@ jobs:
           '
 
       - name: Publish canary to npm (OIDC)
-        run: npm publish --access public --provenance --tag canary
+        run: |
+          if [ "${{ github.event.repository.private }}" = "true" ]; then
+            npm publish --access public --tag canary
+          else
+            npm publish --access public --provenance --tag canary
+          fi
 
       - name: Clean up earlier workflow runs
         if: success()

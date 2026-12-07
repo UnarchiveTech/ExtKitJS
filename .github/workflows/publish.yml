@@ -45,4 +45,8 @@ jobs:
             *canary*) TAG="canary" ;;
             *next*|*alpha*|*beta*|*rc*) TAG="next" ;;
           esac
-          npm publish --access public --provenance --tag "$TAG"
+          if [ "${{ github.event.repository.private }}" = "true" ]; then
+            npm publish --access public --tag "$TAG"
+          else
+            npm publish --access public --provenance --tag "$TAG"
+          fi
