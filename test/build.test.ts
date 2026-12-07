@@ -5518,6 +5518,10 @@ test("webextension-toolbox inspirations: vendor manifest keys, pkg defaults, ven
     const mismatches = await findCaseMismatchImports([join(tmpDir, "entrypoints", "popup", "main.ts")]);
     expect(mismatches.length).toBe(1);
     expect(mismatches[0]!.specifier).toBe("./helperfile");
+    await Bun.write(
+      join(tmpDir, "entrypoints", "popup", "main.ts"),
+      `import { x } from "./HelperFile";\nconsole.log(x);\n`,
+    );
 
     await saveProjectDefaults(tmpDir, {
       browser: "firefox",

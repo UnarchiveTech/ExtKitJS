@@ -522,13 +522,16 @@ export function createPlasmoCompatPlugin(rootDir: string): BunPlugin {
         };
       });
       builder.onResolve({ filter: /\?plasmo-raw$/ }, (args) => ({
-        path: args.path.replace(/\?plasmo-raw$/, ""),
+        path: args.path,
         namespace: "bunext-plasmo-raw",
       }));
-      builder.onLoad({ filter: /.*/, namespace: "bunext-plasmo-raw" }, async (args) => ({
-        contents: await Bun.file(args.path).text(),
-        loader: args.path.endsWith(".jsx") ? "jsx" : "tsx",
-      }));
+      builder.onLoad({ filter: /.*/, namespace: "bunext-plasmo-raw" }, async (args) => {
+        const realPath = args.path.replace(/\?plasmo-raw$/, "");
+        return {
+          contents: await Bun.file(realPath).text(),
+          loader: realPath.endsWith(".jsx") ? "jsx" : "tsx",
+        };
+      });
       builder.onResolve({ filter: /^(data-url|url):/ }, (args) => {
         const prefix = args.path.startsWith("data-url:") ? "data-url:" : "url:";
         const rawSpec = args.path.slice(prefix.length);
