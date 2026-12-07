@@ -4,6 +4,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { join, resolve } from "node:path";
 import pkg from "../package.json";
+import { formatHelp } from "./cli-help";
 import { auditExtension, generateReviewerNotes } from "./audit";
 import { assertSafeOutDir, buildExtension, findAffectedExtensions, type BuildSessionCache } from "./build";
 import { checkWxtProject } from "./check";
@@ -25,16 +26,49 @@ import {
   type PublishTarget,
 } from "./publish";
 import { startMcpServer } from "./mcp-server";
-import { migratePlasmoProject } from "./plasmo";
+import { migratePlasmoProject, parsePlasmoTargetSpec } from "./plasmo";
 import { migrateWxtProject } from "./wxt-migrate";
 import {
   detectSourceFramework,
+  migrateBedframeProject,
   migrateCrxjsProject,
   migrateExtensionJsProject,
+  migrateViteWebExtProject,
   resolveExtensionPackageRoot,
   type SourceFramework,
 } from "./extensionjs-migrate";
 import { inspectAgentTools } from "./webmcp";
+import { launchExtensionBrowser, runExtension } from "./browser";
+import { sendControlCommand, type ControlAction } from "./control-bridge";
+import { convertSafariExtension } from "./safari";
+import { clearTelemetry, getTelemetryStatus, setTelemetryEnabled } from "./telemetry";
+import {
+  formatAuditReport,
+  formatCheckReport,
+  formatDeterminismReport,
+  formatDoctorReport,
+  formatInitSuccess,
+  formatMigrateReport,
+  formatParityReport,
+  formatSmokeReport,
+  printReport,
+  runInitWizard,
+} from "./cli-ui";
+import {
+  checkAdapterCompatibility,
+  formatCompatCheckReport,
+  formatCompatMatrix,
+  getCompatibilityMatrix,
+  type SupportTier,
+} from "./adapters";
+import {
+  discoverDevices,
+  formatDeviceInstallResult,
+  formatDevicesReport,
+  installOnDevice,
+  scaffoldDiagnosticProbeExtension,
+  type DevicePlatform,
+} from "./devices";
 import type { BrowserTarget, ManifestVersion } from "./types";
 
 const rawArgs = Bun.argv.slice(2);
@@ -54,7 +88,26 @@ function parseFlags(args: string[], allowUnknown = false) {
   let matrix = false;
   let analyze = false;
   let template: InitTemplate = "vanilla-ts";
+  let templateExplicit = false;
+  let json = false;
+  let tier: SupportTier | undefined;
+  let devicePlatform: DevicePlatform | "all" = "all";
+  let device: boolean | string = false;
+  let checkCompat = false;
+  let probe = false;
+  let debug = false;
+  let mode: "development" | "production" | undefined;
+  const filterEntrypoints: string[] = [];
   let target: PublishTarget = "chrome";
+  let rawTarget: string | undefined;
+  const targetsList: string[] = [];
+  let bundleId: string | undefined;
+  let developmentTeam: string | undefined;
+  let appName: string | undefined;
+  let macOsOnly = false;
+  let logLevelFilter: string | undefined;
+  let logFormatFlag: string | undefined;
+  let logLimit: number | undefined;
   let zipPath: string | undefined;
   let fromBuildDir: string | undefined;
   let dryRun = false;
@@ -149,13 +202,60 @@ function parseFlags(args: string[], allowUnknown = false) {
         process.exit(2);
       }
       template = val as InitTemplate;
+      templateExplicit = true;
+    } else if (arg === "--json") {
+      json = true;
+    } else if (arg === "--targets") {
+      const val = requireValue(arg, i++);
+      for (const item of val.split(",").map((s) => s.trim()).filter(Boolean)) {
+        targetsList.push(item);
+      }
     } else if (arg === "--target") {
       const val = requireValue(arg, i++);
-      if (!validTargets.has(val as PublishTarget)) {
+      rawTarget = val;
+      if (validTargets.has(val as PublishTarget)) {
+        target = val as PublishTarget;
+      } else if (
+        command !== "init" &&
+        command !== "compat" &&
+        command !== "compatibility" &&
+        !(command === "build" && parsePlasmoTargetSpec(val))
+      ) {
         console.error(`Invalid publish target "${val}". Expected: ${[...validTargets].join(", ")}`);
         process.exit(2);
       }
-      target = val as PublishTarget;
+    } else if (arg === "--check") {
+      checkCompat = true;
+    } else if (arg === "--probe") {
+      probe = true;
+    } else if (arg === "--debug") {
+      debug = true;
+    } else if (arg === "--bundle-id") {
+      bundleId = requireValue(arg, i++);
+    } else if (arg === "--team") {
+      developmentTeam = requireValue(arg, i++);
+    } else if (arg === "--app-name") {
+      appName = requireValue(arg, i++);
+    } else if (arg === "--macos-only") {
+      macOsOnly = true;
+    } else if (arg === "--level") {
+      logLevelFilter = requireValue(arg, i++);
+    } else if (arg === "--format") {
+      logFormatFlag = requireValue(arg, i++);
+    } else if (arg === "--limit") {
+      logLimit = Number(requireValue(arg, i++));
+    } else if (arg === "--mode") {
+      const val = requireValue(arg, i++);
+      if (val !== "development" && val !== "production") {
+        console.error(`Invalid --mode "${val}". Expected: development, production`);
+        process.exit(2);
+      }
+      mode = val;
+    } else if (arg === "--filter-entrypoint") {
+      const val = requireValue(arg, i++);
+      for (const item of val.split(",").map((s) => s.trim()).filter(Boolean)) {
+        filterEntrypoints.push(item);
+      }
     } else if (arg === "--zip") {
       zipPath = resolve(requireValue(arg, i++));
     } else if (arg === "--from-build") {
@@ -203,6 +303,28 @@ function parseFlags(args: string[], allowUnknown = false) {
       againstStore = val;
     } else if (arg === "--poll") {
       poll = true;
+    } else if (arg === "--tier") {
+      const val = Number(requireValue(arg, i++));
+      if (val !== 1 && val !== 2 && val !== 3 && val !== 4) {
+        console.error(`Invalid --tier "${val}". Expected: 1, 2, 3, or 4`);
+        process.exit(2);
+      }
+      tier = val as SupportTier;
+    } else if (arg === "--platform") {
+      const val = requireValue(arg, i++).toLowerCase();
+      if (val !== "android" && val !== "ios" && val !== "harmonyos" && val !== "all") {
+        console.error(`Invalid --platform "${val}". Expected: android, ios, harmonyos, all`);
+        process.exit(2);
+      }
+      devicePlatform = val;
+    } else if (arg === "--device") {
+      const next = args[i + 1];
+      if (next && !next.startsWith("-")) {
+        device = next;
+        i++;
+      } else {
+        device = true;
+      }
     } else if (arg === "--serve") {
       serve = true;
     } else if (arg === "--channel") {
@@ -214,10 +336,18 @@ function parseFlags(args: string[], allowUnknown = false) {
       channel = val as "listed" | "unlisted" | "beta";
     } else if (arg === "--from") {
       const f = requireValue(arg, i++).toLowerCase();
-      if (f === "wxt" || f === "plasmo" || f === "extension" || f === "crxjs") from = f;
-      else if (f === "extension.js" || f === "extensionjs") from = "extension";
+      if (
+        f === "wxt" ||
+        f === "plasmo" ||
+        f === "extension" ||
+        f === "crxjs" ||
+        f === "vite-web-extension" ||
+        f === "bedframe"
+      ) {
+        from = f;
+      } else if (f === "extension.js" || f === "extensionjs") from = "extension";
       else {
-        console.error(`Invalid --from "${f}". Expected: wxt, plasmo, extension, crxjs`);
+        console.error(`Invalid --from "${f}". Expected: wxt, plasmo, extension, crxjs, vite-web-extension, bedframe`);
         process.exit(2);
       }
     } else if (arg.startsWith("-")) {
@@ -244,7 +374,26 @@ function parseFlags(args: string[], allowUnknown = false) {
     matrix,
     analyze,
     template,
+    templateExplicit,
+    json,
+    tier,
+    devicePlatform,
+    device,
+    checkCompat,
+    probe,
+    debug,
+    mode,
+    filterEntrypoints,
     target,
+    rawTarget,
+    targetsList,
+    bundleId,
+    developmentTeam,
+    appName,
+    macOsOnly,
+    logLevelFilter,
+    logFormatFlag,
+    logLimit,
     zipPath,
     fromBuildDir,
     dryRun,
@@ -294,7 +443,26 @@ const {
   matrix,
   analyze,
   template,
+  templateExplicit,
+  json,
+  tier,
+  devicePlatform,
+  device,
+  checkCompat,
+  probe,
+  debug,
+  mode,
+  filterEntrypoints,
   target,
+  rawTarget,
+  targetsList,
+  bundleId,
+  developmentTeam,
+  appName,
+  macOsOnly,
+  logLevelFilter,
+  logFormatFlag,
+  logLimit,
   zipPath,
   fromBuildDir,
   dryRun,
@@ -324,8 +492,38 @@ const {
 
 switch (wantsHelp ? "help" : command) {
   case "init": {
-    const res = await initProject(targetDir, template, { force, nativeHost });
-    console.log(`Initialized bunext (${res.template}) in ${res.rootDir}`);
+    let initDir = targetDir;
+    let initTemplate = template;
+    let initNativeHost = nativeHost;
+    if (
+      process.stdin.isTTY &&
+      process.stdout.isTTY &&
+      positionals.length === 0 &&
+      !templateExplicit &&
+      !nativeHost &&
+      !json
+    ) {
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        const wizard = await runInitWizard({
+          defaultDir: ".",
+          defaultTemplate: template,
+          defaultNativeHost: nativeHost,
+          ask: (prompt) => rl.question(prompt),
+        });
+        initDir = resolve(wizard.dir);
+        initTemplate = wizard.template;
+        initNativeHost = wizard.nativeHost;
+      } finally {
+        rl.close();
+      }
+    }
+    const res = await initProject(initDir, initTemplate, {
+      force,
+      nativeHost: initNativeHost,
+      target: rawTarget,
+    });
+    printReport(res, json, (data, ansi) => formatInitSuccess(data, ansi));
     break;
   }
   case "dev": {
@@ -338,11 +536,11 @@ switch (wantsHelp ? "help" : command) {
         ...(copyIgnore.length > 0 ? { copyIgnore } : {}),
         ...(compileIgnore.length > 0 ? { compileIgnore } : {}),
       });
-      console.log(`[bunext] Saved defaults to ${savedPath}`);
+      console.log(`[extkit] Saved defaults to ${savedPath}`);
     }
-    const dev = await startDevServer(targetDir, { browser, manifestVersion, open, port });
+    const dev = await startDevServer(targetDir, { browser, manifestVersion, open, port, device });
     console.log(
-      `[bunext dev] watching ${targetDir} (ws://127.0.0.1:${dev.port}/__bunext_reload)${
+      `[extkit dev] watching ${targetDir} (ws://127.0.0.1:${dev.port}/__bunext_reload)${
         dev.browserPid ? ` | browser pid ${dev.browserPid}` : ""
       }`,
     );
@@ -362,23 +560,43 @@ switch (wantsHelp ? "help" : command) {
         ...(copyIgnore.length > 0 ? { copyIgnore } : {}),
         ...(compileIgnore.length > 0 ? { compileIgnore } : {}),
       });
-      console.log(`[bunext] Saved defaults to ${savedPath}`);
+      console.log(`[extkit] Saved defaults to ${savedPath}`);
     }
-    const runs: Array<{ b?: BrowserTarget; mv?: ManifestVersion }> = matrix
-      ? [
-          { b: "chrome", mv: 3 },
-          { b: "chrome", mv: 2 },
-          { b: "firefox", mv: 3 },
-          { b: "firefox", mv: 2 },
-          { b: "safari", mv: 3 },
-        ]
-      : all
+    const explicitTargetSpecs =
+      targetsList.length > 0
+        ? targetsList
+        : rawTarget && parsePlasmoTargetSpec(rawTarget)
+          ? [rawTarget]
+          : undefined;
+    const configTargets =
+      !matrix && !all && !browser && !manifestVersion && !explicitTargetSpecs
+        ? (await loadConfig(targetDir, { mode })).targets
+        : undefined;
+    const activeTargetSpecs = explicitTargetSpecs ?? configTargets;
+    const runs: Array<{ b?: BrowserTarget; mv?: ManifestVersion }> = activeTargetSpecs?.length
+      ? activeTargetSpecs.map((spec) => {
+          const parsed = parsePlasmoTargetSpec(spec);
+          if (!parsed) {
+            console.error(`Invalid target "${spec}". Expected e.g. chrome-mv3, firefox-mv2.`);
+            process.exit(2);
+          }
+          return { b: parsed.browser, mv: parsed.manifestVersion ?? manifestVersion };
+        })
+      : matrix
         ? [
-            { b: "chrome", mv: manifestVersion },
-            { b: "firefox", mv: manifestVersion },
-            { b: "safari", mv: manifestVersion },
+            { b: "chrome", mv: 3 },
+            { b: "chrome", mv: 2 },
+            { b: "firefox", mv: 3 },
+            { b: "firefox", mv: 2 },
+            { b: "safari", mv: 3 },
           ]
-        : [{ b: browser, mv: manifestVersion }];
+        : all
+          ? [
+              { b: "chrome", mv: manifestVersion },
+              { b: "firefox", mv: manifestVersion },
+              { b: "safari", mv: manifestVersion },
+            ]
+          : [{ b: browser, mv: manifestVersion }];
 
     const sessionCache: BuildSessionCache = {
       entrypointsByDir: new Map(),
@@ -407,10 +625,13 @@ switch (wantsHelp ? "help" : command) {
           dropConsole: dropConsole ? true : undefined,
           ...(copyIgnore.length > 0 ? { copyIgnore } : {}),
           ...(compileIgnore.length > 0 ? { compileIgnore } : {}),
+          ...(filterEntrypoints.length > 0 ? { filterEntrypoints } : {}),
+          ...(debug ? { debug: true } : {}),
+          ...(mode ? { mode } : {}),
           sessionCache,
         });
         console.log(
-          `bunext build (${b ?? "default"}${mv ? ` mv${mv}` : ""}) complete in ${result.durationMs}ms -> ${result.outDir} (${result.outputs.length} files)`,
+          `extkit build (${b ?? "default"}${mv ? ` mv${mv}` : ""}) complete in ${result.durationMs}ms -> ${result.outDir} (${result.outputs.length} files)`,
         );
       if (analyze) {
         let total = 0;
@@ -492,8 +713,8 @@ switch (wantsHelp ? "help" : command) {
       console.error(JSON.stringify(audit, null, 2));
       console.error(
         audit.escalatedPermissions.length > 0 && !allowEscalation
-          ? "bunext pack blocked due to permission escalation. Pass --allow-escalation to override."
-          : "bunext pack blocked due to audit errors.",
+          ? "extkit pack blocked due to permission escalation. Pass --allow-escalation to override."
+          : "extkit pack blocked due to audit errors.",
       );
       process.exit(1);
     }
@@ -517,7 +738,7 @@ switch (wantsHelp ? "help" : command) {
       outZip = `${packOutDir}.${ext}`;
     }
     await zipDirectory(packOutDir, outZip);
-    console.log(`bunext pack complete -> ${outZip}`);
+    console.log(`extkit pack complete -> ${outZip}`);
     break;
   }
   case "test": {
@@ -551,7 +772,7 @@ switch (wantsHelp ? "help" : command) {
       await Bun.write(
         scaffoldPath,
         `import { expect, test } from "bun:test";
-import { launchTestExtension } from "bunext/testing";
+import { launchTestExtension } from "extkitjs";
 
 test("extension boots and service worker evaluates", async () => {
   const ext = await launchTestExtension();
@@ -568,7 +789,7 @@ test("extension boots and service worker evaluates", async () => {
 });
 `,
       );
-      console.log(`[bunext test] Scaffolded starter E2E test -> ${scaffoldPath}`);
+      console.log(`[extkit test] Scaffolded starter E2E test -> ${scaffoldPath}`);
     }
     const proc = Bun.spawn([process.execPath, "test", ...bunTestArgs], {
       cwd: testCwd,
@@ -585,14 +806,14 @@ test("extension boots and service worker evaluates", async () => {
   case "publish": {
     let resolvedZipPath = zipPath;
     if (!resolvedZipPath) {
-      // Build + pack automatically when no --zip is supplied, so `bunext publish`
+      // Build + pack automatically when no --zip is supplied, so `extkit publish`
       // is reachable without a separate build/pack step (closes the B12 gap).
       const pubBrowser: BrowserTarget = target === "firefox" ? "firefox" : "chrome";
       const buildRes = await buildExtension(targetDir, { browser: pubBrowser, manifestVersion });
       const ext = pubBrowser === "firefox" ? "xpi" : "zip";
       resolvedZipPath = `${buildRes.outDir}.${ext}`;
       await zipDirectory(buildRes.outDir, resolvedZipPath);
-      console.log(`[bunext publish] built + packed -> ${resolvedZipPath}`);
+      console.log(`[extkit publish] built + packed -> ${resolvedZipPath}`);
     }
     const firefoxCreds =
       target === "firefox"
@@ -629,8 +850,8 @@ test("extension boots and service worker evaluates", async () => {
       console.error(JSON.stringify(audit, null, 2));
       console.error(
         audit.escalatedPermissions.length > 0 && !allowEscalation
-          ? "bunext publish blocked due to permission escalation. Pass --allow-escalation to override."
-          : "bunext publish blocked due to audit errors.",
+          ? "extkit publish blocked due to permission escalation. Pass --allow-escalation to override."
+          : "extkit publish blocked due to audit errors.",
       );
       process.exit(1);
     }
@@ -680,7 +901,7 @@ test("extension boots and service worker evaluates", async () => {
       baselinePath,
       fix,
     });
-    console.log(JSON.stringify(report, null, 2));
+    printReport(report, json, (data, ansi) => formatAuditReport(data, ansi));
     if (reviewerNotes) {
       const notes = generateReviewerNotes(report);
       const notesPath = join(targetDir, "REVIEWER_NOTES.md");
@@ -692,7 +913,7 @@ test("extension boots and service worker evaluates", async () => {
   }
   case "doctor": {
     const report = await runDoctor(targetDir, { browser, manifestVersion });
-    console.log(JSON.stringify(report, null, 2));
+    printReport(report, json, (data, ansi) => formatDoctorReport(data, ansi));
     if (!report.ok) process.exit(1);
     break;
   }
@@ -738,7 +959,7 @@ test("extension boots and service worker evaluates", async () => {
   }
   case "prepare": {
     const res = await prepareProject(targetDir, { browser, manifestVersion });
-    console.log(`bunext prepare complete -> ${res.bunextDir}`);
+    console.log(`extkit prepare complete -> ${res.bunextDir}`);
     break;
   }
   case "listing": {
@@ -758,14 +979,14 @@ test("extension boots and service worker evaluates", async () => {
   }
   case "check": {
     const report = await checkWxtProject(targetDir);
-    console.log(JSON.stringify(report, null, 2));
+    printReport(report, json, (data, ansi) => formatCheckReport(data, ansi));
     if (!report.ready) process.exit(1);
     break;
   }
   case "inspect": {
     const query = positionals[0];
     if (!query) {
-      console.error("Usage: bunext inspect <entrypoint> [dir]");
+      console.error("Usage: extkit inspect <entrypoint> [dir]");
       process.exit(2);
     }
     const dir = positionals[1] ? resolve(positionals[1]) : process.cwd();
@@ -776,13 +997,13 @@ test("extension boots and service worker evaluates", async () => {
   case "parity": {
     const expectedDir = positionals[0];
     if (!expectedDir) {
-      console.error("Usage: bunext parity <wxtOutDir> [bunextOutDir]");
+      console.error("Usage: extkit parity <wxtOutDir> [extkitOutDir]");
       process.exit(2);
     }
     const actualDir =
       positionals[1] ?? (await loadConfig(process.cwd(), { browser, manifestVersion })).outDir;
     const report = await compareBuildOutputs(expectedDir, actualDir);
-    console.log(JSON.stringify(report, null, 2));
+    printReport(report, json, (data, ansi) => formatParityReport(data, ansi));
     if (!report.compatible) process.exit(1);
     break;
   }
@@ -790,7 +1011,7 @@ test("extension boots and service worker evaluates", async () => {
     const expectedDir = positionals[0];
     const actualDir = positionals[1];
     if (!expectedDir || !actualDir) {
-      console.error("Usage: bunext rehearse <wxtOutDir> <bunextOutDir> [--browser chrome|firefox]");
+      console.error("Usage: extkit rehearse <wxtOutDir> <extkitOutDir> [--browser chrome|firefox]");
       process.exit(2);
     }
     const report = await rehearseMigration(expectedDir, actualDir, { browser });
@@ -802,7 +1023,7 @@ test("extension boots and service worker evaluates", async () => {
     const prevDir = positionals[0];
     const nextDir = positionals[1];
     if (!prevDir || !nextDir) {
-      console.error("Usage: bunext upgrade-rehearse <prevOutDir> <nextOutDir> [--browser chrome|firefox]");
+      console.error("Usage: extkit upgrade-rehearse <prevOutDir> <nextOutDir> [--browser chrome|firefox]");
       process.exit(2);
     }
     const report = await rehearseUpgrade(prevDir, nextDir, { browser });
@@ -877,10 +1098,16 @@ test("extension boots and service worker evaluates", async () => {
         ? await migratePlasmoProject(effectiveTargetDir, { dryRun: cliDryRun })
         : sourceFramework === "crxjs"
           ? await migrateCrxjsProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
-          : sourceFramework === "extension"
-            ? await migrateExtensionJsProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
-            : await migrateWxtProject(effectiveTargetDir, { dryRun: cliDryRun });
-    console.log(JSON.stringify({ framework: sourceFramework, ...res }, null, 2));
+          : sourceFramework === "vite-web-extension"
+            ? await migrateViteWebExtProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
+            : sourceFramework === "bedframe"
+              ? await migrateBedframeProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
+              : sourceFramework === "extension"
+                ? await migrateExtensionJsProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
+                : await migrateWxtProject(effectiveTargetDir, { dryRun: cliDryRun });
+    printReport({ framework: sourceFramework, ...res }, json, (data, ansi) =>
+      formatMigrateReport(sourceFramework!, data, ansi),
+    );
     if (verify && !cliDryRun) {
       const verification = await verifyMigration(effectiveTargetDir, { browser, skipMigrate: true });
       console.log(JSON.stringify({ verification }, null, 2));
@@ -893,54 +1120,182 @@ test("extension boots and service worker evaluates", async () => {
       ? targetDir
       : (await buildExtension(targetDir, { browser, manifestVersion })).outDir;
     const smoke = await runSmokeCheck(builtDir, { browser });
-    console.log(JSON.stringify(smoke, null, 2));
+    printReport(smoke, json, (data, ansi) => formatSmokeReport(data, ansi));
     if (!smoke.passed) process.exit(1);
     break;
   }
   case "verify-determinism": {
     const det = await verifyDeterministicBuild(targetDir, { browser, manifestVersion });
-    console.log(JSON.stringify(det, null, 2));
+    printReport(det, json, (data, ansi) => formatDeterminismReport(data, ansi));
     if (!det.deterministic) process.exit(1);
+    break;
+  }
+  case "compat":
+  case "compatibility": {
+    if (probe) {
+      const outDir = positionals[0] ? resolve(positionals[0]) : resolve(process.cwd(), "dist", "extkit-probe");
+      const probeRes = await scaffoldDiagnosticProbeExtension(outDir, { browser });
+      printReport(probeRes, json, (d) => `Scaffolded diagnostic probe extension -> ${d.outDir}`);
+      break;
+    }
+    if (checkCompat) {
+      const checkRes = await checkAdapterCompatibility(targetDir, {
+        target: rawTarget ?? positionals[0],
+        browser,
+        manifestVersion,
+      });
+      printReport(checkRes, json, (data, ansi) => formatCompatCheckReport(data, ansi));
+      if (!checkRes.compatible) process.exit(1);
+      break;
+    }
+    const report = getCompatibilityMatrix({ target: rawTarget ?? positionals[0], tier });
+    printReport(report, json, (data, ansi) => formatCompatMatrix(data, ansi));
+    break;
+  }
+  case "devices": {
+    const report = await discoverDevices({ platform: devicePlatform });
+    printReport(report, json, (data, ansi) => formatDevicesReport(data, ansi));
+    break;
+  }
+  case "install": {
+    const cfg = await loadConfig(targetDir, { browser, manifestVersion });
+    const installOutDir =
+      fromBuildDir ??
+      (existsSync(join(cfg.outDir, "manifest.json"))
+        ? cfg.outDir
+        : (await buildExtension(targetDir, { browser, manifestVersion })).outDir);
+    const installRes = await installOnDevice({
+      target: browser ?? cfg.browser,
+      outDir: installOutDir,
+      deviceId: typeof device === "string" ? device : undefined,
+      dryRun,
+    });
+    printReport(installRes, json, (data, ansi) => formatDeviceInstallResult(data, ansi));
+    if (!installRes.ok) process.exit(1);
+    break;
+  }
+  case "safari": {
+    const cfg = await loadConfig(targetDir, { browser: "safari", manifestVersion });
+    const built = existsSync(join(cfg.outDir, "manifest.json"))
+      ? { outDir: cfg.outDir }
+      : await buildExtension(targetDir, { browser: "safari", manifestVersion });
+    const res = await convertSafariExtension({
+      outDir: built.outDir,
+      appName: appName ?? cfg.safari?.appName ?? String(cfg.manifest.name ?? "Extension"),
+      bundleIdentifier: bundleId ?? cfg.safari?.bundleId,
+      developmentTeam: developmentTeam ?? cfg.safari?.developmentTeam,
+      appIcon: cfg.safari?.appIcon,
+      macOsOnly: macOsOnly || cfg.safari?.macOsOnly,
+      forceRegenerate: force || cfg.safari?.forceRegenerate,
+      dryRun,
+    });
+    if (json) console.log(JSON.stringify(res, null, 2));
+    else console.log(res.message);
+    if (!res.ok) process.exit(1);
+    break;
+  }
+  case "start": {
+    const cfg = await loadConfig(targetDir, { browser, manifestVersion });
+    const built = await buildExtension(targetDir, { browser, manifestVersion, mode: "production" });
+    const proc = await launchExtensionBrowser(cfg.rootDir, built.outDir, built.browser, undefined, {
+      webExt: cfg.webExt,
+      companionExtensions: cfg.companionExtensions,
+    });
+    if (!proc) {
+      await runExtension(built.outDir, { browser: built.browser });
+    }
+    break;
+  }
+  case "preview": {
+    const built = await buildExtension(targetDir, { browser, manifestVersion, mode: "production" });
+    const srv = Bun.serve({
+      hostname: "127.0.0.1",
+      port: port ?? 0,
+      async fetch(req) {
+        const reqPath = new URL(req.url).pathname.replace(/^\/+/, "") || "manifest.json";
+        const file = Bun.file(join(built.outDir, reqPath));
+        if (await file.exists()) return new Response(file);
+        return new Response("Not found", { status: 404 });
+      },
+    });
+    console.log(`[extkit preview] Serving ${built.outDir} at http://127.0.0.1:${srv.port}/`);
+    if (json) console.log(JSON.stringify({ outDir: built.outDir, url: `http://127.0.0.1:${srv.port}/` }, null, 2));
+    break;
+  }
+  case "capabilities": {
+    const matrixReport = getCompatibilityMatrix({ target: rawTarget ?? positionals[0], tier });
+    const caps = {
+      version: pkg.version,
+      bun: Bun.version,
+      adapters: matrixReport,
+      controlBridge: {
+        actions: ["status", "ping", "reload", "navigate", "eval", "open", "act", "storage", "logs", "logs:clear"],
+        logFormats: ["pretty", "json", "ndjson"],
+      },
+      features: {
+        polyfillGlobal: true,
+        hashContentScripts: true,
+        foldersOverride: true,
+        companionExtensions: true,
+        telemetry: true,
+        safariConverter: true,
+      },
+    };
+    console.log(JSON.stringify(caps, null, 2));
+    break;
+  }
+  case "reload":
+  case "navigate":
+  case "eval":
+  case "open":
+  case "act":
+  case "logs":
+  case "storage": {
+    const action = command as ControlAction;
+    const payload: Record<string, unknown> = {};
+    if (action === "navigate" || action === "open") payload.url = positionals[0] ?? "";
+    else if (action === "eval") payload.expression = positionals.join(" ");
+    else if (action === "logs") {
+      if (logLevelFilter) payload.level = logLevelFilter;
+      if (logLimit) payload.limit = logLimit;
+    } else if (action === "storage") {
+      payload.op = positionals[0] ?? "get";
+      payload.key = positionals[1];
+      payload.value = positionals[2];
+    }
+    const res = await sendControlCommand(targetDir, action, payload);
+    if (action === "logs" && (logFormatFlag === "ndjson")) {
+      for (const entry of ((res.result as any)?.entries ?? [])) {
+        console.log(JSON.stringify(entry));
+      }
+    } else if (json || logFormatFlag === "json") {
+      console.log(JSON.stringify(res, null, 2));
+    } else {
+      console.log(JSON.stringify(res));
+    }
+    if (!res.ok) process.exit(1);
+    break;
+  }
+  case "telemetry": {
+    const sub = positionals[0] ?? "status";
+    if (sub === "enable") await setTelemetryEnabled(true, targetDir);
+    else if (sub === "disable") await setTelemetryEnabled(false, targetDir);
+    else if (sub === "clear") await clearTelemetry(targetDir);
+    const status = await getTelemetryStatus(targetDir);
+    if (json) console.log(JSON.stringify(status, null, 2));
+    else console.log(`Telemetry ${status.enabled ? "enabled" : "disabled"} (${status.eventCount} local events) at ${status.path}`);
     break;
   }
   case "version":
   case "--version":
   case "-v":
-    console.log(`bunext v${pkg.version}`);
+    console.log(`extkit v${pkg.version}`);
     break;
   case "help": {
-    console.log(`bunext v${pkg.version} (Bun ${Bun.version})
-
-Usage:
-  bunext init [dir] [--template vanilla-ts|react-ts|vue-ts|svelte-ts|solid-ts|webmcp] [--native-host] [--force]
-  bunext dev [dir] [--browser chrome|firefox|safari] [--port 3000] [--open [popup|options|sidepanel]]
-  bunext build [dir] [--browser chrome|firefox|safari] [--mv 2|3] [--all] [--matrix] [--analyze] [--drop-console]
-  bunext pack [dir] [--browser chrome|firefox|safari] [--mv 2|3] [--from-build <dir>] [--zip <path>] [--prev old-manifest.json] [--allow-escalation]
-  bunext publish --target <chrome|firefox|edge> --zip <path> [--channel listed|unlisted|beta] [--against-store firefox] [--prev old-manifest.json] [--allow-escalation] [--poll] [--dry-run]
-  bunext inspect <entrypoint> [dir] [--browser chrome|firefox|safari] [--mv 2|3]
-  bunext parity <expectedOutDir> [actualOutDir] [--browser chrome|firefox|safari] [--mv 2|3]
-  bunext listing [dir] [--browser chrome|firefox|safari] [--write]
-  bunext test [dir] [--browser chrome|firefox] [bun-test-args...]
-  bunext audit [dir] [--prev old-manifest.json] [--fix]
-  bunext doctor [dir]
-  bunext env [dir] [--browser chrome|firefox|safari] [--mv 2|3]
-  bunext clean [dir] [--profile] [--all]
-  bunext mcp [dir]
-  bunext check [wxt-dir]
-  bunext migrate [dir] [--from wxt|plasmo|extension|crxjs] [--mv2-to-mv3] [--write] [--dry-run]
-  bunext prepare [dir]
-  bunext version
-
-Examples:
-  bunext init my-ext --template react-ts
-  bunext dev --open popup
-  bunext build --analyze
-  bunext pack --from-build dist/chrome-mv3
-  bunext inspect background
-  bunext parity .output/chrome-mv3 dist/chrome-mv3`);
+    console.log(formatHelp());
     break;
   }
   default:
-    console.error(`Unknown command: "${command}". Run \`bunext --help\` for usage.`);
+    console.error(`Unknown command: "${command}". Run \`extkit --help\` for usage.`);
     process.exit(2);
 }

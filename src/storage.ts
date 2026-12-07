@@ -222,7 +222,7 @@ export const storage = {
       if (keyPromise) return keyPromise;
       const subtle = globalThis.crypto?.subtle;
       if (!subtle) {
-        throw new Error("[bunext/storage] WebCrypto subtle API is required for defineSecureItem()");
+        throw new Error("[extkit/storage] WebCrypto subtle API is required for defineSecureItem()");
       }
       keyPromise = subtle
         .importKey("raw", enc.encode(options.password), "PBKDF2", false, ["deriveKey"])
@@ -273,7 +273,7 @@ export const storage = {
       } catch (err) {
         if (throwOnError) {
           throw new Error(
-            `[bunext/storage] Failed to decrypt "${fullKey}" during migration: ${err instanceof Error ? err.message : String(err)}`,
+            `[extkit/storage] Failed to decrypt "${fullKey}" during migration: ${err instanceof Error ? err.message : String(err)}`,
           );
         }
         return options.fallback;

@@ -1,4 +1,4 @@
-# Migrating to `bunext`
+# Migrating to `extkit`
 
 > Full, authoritative guides live in [`docs/docs/guide/migration-from-wxt.md`](docs/docs/guide/migration-from-wxt.md), [`docs/docs/guide/compatibility-matrix.md`](docs/docs/guide/compatibility-matrix.md), and [`docs/docs/guide/essentials/manifest-and-permissions.md`](docs/docs/guide/essentials/manifest-and-permissions.md).
 
@@ -6,7 +6,7 @@
 Run the migration blocker scanner on your existing WXT repository:
 
 ```bash
-bunx bunext check ./my-wxt-extension
+bunx extkitjs check ./my-wxt-extension
 ```
 
 ## 2. Config Mapping (`wxt.config.ts` → `bunext.config.ts` / `.jsonc` / `.toml`)
@@ -20,34 +20,34 @@ bunx bunext check ./my-wxt-extension
 * `registerRpcService` / `createRpcClient` (typed cross-context messaging)
 
 ## 4. Automated Migration (`WXT`, `Plasmo`, `Extension.js`, `CRXJS`)
-`bunext migrate` defaults to a safe dry-run and auto-detects WXT, Plasmo, Extension.js, or CRXJS (including monorepo sub-packages like `apps/extension/`). Pass `--write` to apply changes and `--verify` to run `prepare`, `build`, and `parity` in one command:
+`extkit migrate` defaults to a safe dry-run and auto-detects WXT, Plasmo, Extension.js, or CRXJS (including monorepo sub-packages like `apps/extension/`). Pass `--write` to apply changes and `--verify` to run `prepare`, `build`, and `parity` in one command:
 
 ```bash
-bunx bunext migrate ./my-extension                        # dry-run preview
-bunx bunext migrate ./my-extension --write --verify       # migrate + prepare + build + parity
-bunx bunext migrate ./my-extension --from wxt --write
-bunx bunext migrate ./my-extension --from plasmo --write
-bunx bunext migrate ./my-extension --from extension --write
-bunx bunext migrate ./my-extension --from crxjs --write
+bunx extkitjs migrate ./my-extension                        # dry-run preview
+bunx extkitjs migrate ./my-extension --write --verify       # migrate + prepare + build + parity
+bunx extkitjs migrate ./my-extension --from wxt --write
+bunx extkitjs migrate ./my-extension --from plasmo --write
+bunx extkitjs migrate ./my-extension --from extension --write
+bunx extkitjs migrate ./my-extension --from crxjs --write
 ```
 
-Compare your previous build output against `bunext` output:
+Compare your previous build output against `extkit` output:
 
 ```bash
-bunx bunext parity .output/chrome-mv3 dist/chrome-mv3
-bunx bunext smoke dist/chrome-mv3
+bunx extkitjs parity .output/chrome-mv3 dist/chrome-mv3
+bunx extkitjs smoke dist/chrome-mv3
 ```
 
 ### Zero-Move Plasmo Compatibility
-`bunext build` also works directly on untouched Plasmo projects (`"plasmo"` in `package.json`):
+`extkit build` also works directly on untouched Plasmo projects (`"plasmo"` in `package.json`):
 * **Root/`src/` UI & CSUI entrypoints:** `popup.tsx`, `options.tsx`, `background.ts`, `contents/*.tsx` (`export const config`), `tabs/*`, `sandboxes/*`
 * **Zero-HTML UI entrypoints:** `popup.tsx`, `options.ts`, `sidepanel.vue`, `newtab.svelte` auto-mount without boilerplate HTML
-* **Hooks & Storage:** `useStorage` from `bunext/react` (accepts both `StorageItem<T>` and Plasmo string keys) + shims for `@plasmohq/storage`, `@plasmohq/storage/hook`, `@plasmohq/messaging`
+* **Hooks & Storage:** `useStorage` from `extkitjs/react` (accepts both `StorageItem<T>` and Plasmo string keys) + shims for `@plasmohq/storage`, `@plasmohq/storage/hook`, `@plasmohq/messaging`
 * **Parcel schemes & env:** `data-text:`, `data-base64:`, `~/` / `~assets/` aliases, `PLASMO_PUBLIC_*` env defines, and `package.json#manifest`
 
 ## 5. Store Audit & Packaging
 ```bash
-bunx bunext audit --reviewer-notes
-bunx bunext pack --from-build dist/chrome-mv3
-bunx bunext pack --browser firefox --mv 3
+bunx extkitjs audit --reviewer-notes
+bunx extkitjs pack --from-build dist/chrome-mv3
+bunx extkitjs pack --browser firefox --mv 3
 ```

@@ -118,12 +118,12 @@ export function resolveExtensionPageUrl(
       }
     }
     throw new Error(
-      `[bunext test] Could not resolve Firefox internal UUID for "${urlOrPage}" (extensionId=${extensionId ?? "unknown"}).`,
+      `[extkit test] Could not resolve Firefox internal UUID for "${urlOrPage}" (extensionId=${extensionId ?? "unknown"}).`,
     );
   }
   if (!extensionId) {
     throw new Error(
-      `[bunext test] Cannot open "${urlOrPage}" shorthand without an extensionId from CDP Extensions.loadUnpacked.`,
+      `[extkit test] Cannot open "${urlOrPage}" shorthand without an extensionId from CDP Extensions.loadUnpacked.`,
     );
   }
   return `chrome-extension://${extensionId}/${pagePath}`;
@@ -180,7 +180,7 @@ async function fetchCdpTargets(debugPort: number) {
 
 /**
  * Builds an extension, launches a real browser with CDP/BiDi enabled, and returns
- * page + service-worker evaluation helpers for E2E tests (`bunext test --browser`).
+ * page + service-worker evaluation helpers for E2E tests (`extkit test --browser`).
  */
 export async function launchTestExtension(
   options: LaunchTestExtensionOptions = {},
@@ -198,7 +198,7 @@ export async function launchTestExtension(
   if (!launched || !launched.debugPort) {
     launched?.kill();
     throw new Error(
-      `[bunext test] Could not launch ${build.browser} with remote debugging (executable missing or unsupported target).`,
+      `[extkit test] Could not launch ${build.browser} with remote debugging (executable missing or unsupported target).`,
     );
   }
 
@@ -232,7 +232,7 @@ export async function launchTestExtension(
       await Bun.sleep(100);
     }
     throw new Error(
-      `[bunext test] Timed out after ${timeoutMs}ms waiting for content script${selectorOrMarker ? ` (${selectorOrMarker})` : ""}.`,
+      `[extkit test] Timed out after ${timeoutMs}ms waiting for content script${selectorOrMarker ? ` (${selectorOrMarker})` : ""}.`,
     );
   };
 
@@ -309,7 +309,7 @@ export async function launchTestExtension(
           );
           if (!bgRealm) {
             throw new Error(
-              "[bunext test] No Firefox extension background realm exposed via WebDriver BiDi script.getRealms.",
+              "[extkit test] No Firefox extension background realm exposed via WebDriver BiDi script.getRealms.",
             );
           }
           const res = await bidi.send<{
@@ -337,7 +337,7 @@ export async function launchTestExtension(
   const versionMeta = (await versionRes.json()) as { webSocketDebuggerUrl?: string };
   if (!versionMeta.webSocketDebuggerUrl) {
     launched.kill();
-    throw new Error(`[bunext test] Missing CDP browser WebSocket URL on port ${debugPort}.`);
+    throw new Error(`[extkit test] Missing CDP browser WebSocket URL on port ${debugPort}.`);
   }
   const browserClient = await WebDriverBiDiClient.connect(versionMeta.webSocketDebuggerUrl, 5000);
   openCleanups.push(() => browserClient.close());
@@ -365,7 +365,7 @@ export async function launchTestExtension(
       await Bun.sleep(50);
     }
     if (!pageWsUrl) {
-      throw new Error(`[bunext test] Could not attach to page target ${targetId}.`);
+      throw new Error(`[extkit test] Could not attach to page target ${targetId}.`);
     }
 
     const page: TestExtensionPage = {
@@ -409,7 +409,7 @@ export async function launchTestExtension(
         await Bun.sleep(100);
       }
       throw new Error(
-        `[bunext test] Timed out waiting for extension service worker target${launched.extensionId ? ` (${launched.extensionId})` : ""}.`,
+        `[extkit test] Timed out waiting for extension service worker target${launched.extensionId ? ` (${launched.extensionId})` : ""}.`,
       );
     },
   };

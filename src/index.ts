@@ -1,5 +1,5 @@
-export { defineConfig, defineBunextModule, loadConfig, saveProjectDefaults } from "./config";
-export { buildExtension, deduplicateSharedCssChunks, findCaseMismatchImports, findAffectedExtensions } from "./build";
+export { defineConfig, defineBunextModule, loadConfig, saveProjectDefaults, createExtkitLogger } from "./config";
+export { buildExtension, buildTargets, deduplicateSharedCssChunks, findCaseMismatchImports, findAffectedExtensions, scopePluginToPasses } from "./build";
 export { startDevServer, classifyDevChange } from "./dev";
 export { auditExtension, generateReviewerNotes } from "./audit";
 export { checkWxtProject } from "./check";
@@ -70,12 +70,12 @@ export { publishExtension } from "./publish";
 export {
   registerRpcService,
   createRpcClient,
-  createRpcPlugin,
   registerMainWorldRpcRelay,
   createMainWorldRpcClient,
   registerRpcPort,
   createRpcPortClient,
 } from "./rpc";
+export { createRpcPlugin } from "./rpc-plugin";
 export type { RpcPortChannel } from "./rpc";
 export { WebDriverBiDiClient } from "./bidi";
 export {
@@ -91,7 +91,15 @@ export {
   type SafariConvertResult,
   type SafariConvertStage,
 } from "./safari";
-export { isPlasmoProject, discoverPlasmoEntrypoints, migratePlasmoProject } from "./plasmo";
+export {
+  isPlasmoProject,
+  discoverPlasmoEntrypoints,
+  migratePlasmoProject,
+  parsePlasmoTargetSpec,
+  readPlasmoTargets,
+  detectPlasmoParcelrcWarning,
+  detectPlasmoFeatureWarnings,
+} from "./plasmo";
 export {
   detectSourceFramework,
   resolveExtensionPackageRoot,
@@ -99,8 +107,45 @@ export {
   migrateExtensionJsProject,
   isCrxjsProject,
   migrateCrxjsProject,
+  isViteWebExtProject,
+  migrateViteWebExtProject,
+  isBedframeProject,
+  migrateBedframeProject,
   upgradeManifestMv2ToMv3,
+  detectExtensionJsRspackWarning,
 } from "./extensionjs-migrate";
+export {
+  startControlBridge,
+  readControlSession,
+  sendControlCommand,
+  getControlSessionPath,
+  LogRingBuffer,
+  type ControlAction,
+  type ControlBridgeHandle,
+  type ControlBridgeOptions,
+  type ControlLogEntry,
+  type ControlLogQuery,
+  type ControlSessionInfo,
+} from "./control-bridge";
+export {
+  connectControlBridge,
+  type ControlBridgeClientHandle,
+  type ControlBridgeClientOptions,
+  type ControlClientLogEntry,
+  type ControlCommandContext,
+  type ControlCommandHandler,
+  type ControlStorageAreaName,
+  type ControlStorageOperation,
+} from "./control-client";
+export {
+  isTelemetryEnabled,
+  setTelemetryEnabled,
+  recordTelemetryEvent,
+  getTelemetryStatus,
+  clearTelemetry,
+  type TelemetryEventRecord,
+  type TelemetryState,
+} from "./telemetry";
 export { migrateWxtProject } from "./wxt-migrate";
 export {
   defineBackground,
@@ -109,6 +154,11 @@ export {
   injectScript,
   createContentScriptContext,
   createShadowRootUi,
+  createIntegratedUi,
+  createIframeUi,
+  MatchPattern,
+  defineWxtPlugin,
+  getEntrypoint,
   registerRuntimeContentScript,
   defineNetRules,
   defineAppConfig,
@@ -140,4 +190,40 @@ export {
   type TestExtensionHandle,
   type TestExtensionPage,
 } from "./test-runner";
+export {
+  defineBrowserAdapter,
+  BrowserAdapterRegistry,
+  BUILTIN_BROWSER_ADAPTERS,
+  defaultAdapterRegistry,
+  getCompatibilityMatrix,
+  formatCompatMatrix,
+  checkAdapterCompatibility,
+  formatCompatCheckReport,
+  type BrowserAdapter,
+  type AdapterCapabilities,
+  type AdapterCompatFinding,
+  type AdapterEngine,
+  type AdapterPlatform,
+  type CapabilityStatus,
+  type CompatCheckReport,
+  type CompatibilityMatrixReport,
+  type SupportTier,
+} from "./adapters";
+export {
+  discoverDevices,
+  installOnDevice,
+  parseAdbDevicesOutput,
+  parseHdcTargetsOutput,
+  parseSimctlDevicesOutput,
+  formatDevicesReport,
+  formatDeviceInstallResult,
+  scaffoldDiagnosticProbeExtension,
+  type ConnectedDevice,
+  type DeviceCommandRunner,
+  type DeviceDiscoveryReport,
+  type DeviceInstallOptions,
+  type DeviceInstallResult,
+  type DevicePlatform,
+  type DiagnosticProbeResult,
+} from "./devices";
 export type * from "./types";

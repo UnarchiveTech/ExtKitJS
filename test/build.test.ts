@@ -1244,7 +1244,7 @@ test("dev serves HTML error overlay on rebuild failure", async () => {
     const res = await fetch(`http://127.0.0.1:${dev.port}/popup.html`);
     expect(res.status).toBe(500);
     expect(res.headers.get("content-type")).toContain("text/html");
-    expect(await res.text()).toContain("bunext dev build error");
+    expect(await res.text()).toContain("extkit dev build error");
   } finally {
     dev.stop();
     await rm(tmpDir, { recursive: true, force: true });
@@ -1799,7 +1799,7 @@ test("regression Round 3: collision error, nested entrypoints, dynamic matches e
     expect(await Bun.file(join(initDir, "tsconfig.json")).exists()).toBe(true);
     expect(await Bun.file(join(initDir, ".gitignore")).exists()).toBe(true);
     const pkg = await Bun.file(join(initDir, "package.json")).json();
-    expect(pkg.scripts.postinstall).toBe("bunext prepare");
+    expect(pkg.scripts.postinstall).toBe("extkit prepare");
   } finally {
     await rm(initDir, { recursive: true, force: true });
   }
@@ -3878,11 +3878,11 @@ test("migrateCrxjsProject evaluates manifest.config.ts, rewrites vite scripts, a
     });
     const res = await migrateCrxjsProject(tmpDir, { dryRun: false });
     expect(res.actions.some((a) => a.description.includes("manifest.config.ts"))).toBe(true);
-    expect(res.actions.some((a) => a.description.includes("vite to bunext"))).toBe(true);
+    expect(res.actions.some((a) => a.description.includes("vite to extkit"))).toBe(true);
 
     const pkg = JSON.parse(await Bun.file(join(tmpDir, "package.json")).text());
-    expect(pkg.scripts.dev).toBe("bunext dev");
-    expect(pkg.scripts.build).toBe("bunext build");
+    expect(pkg.scripts.dev).toBe("extkit dev");
+    expect(pkg.scripts.build).toBe("extkit build");
     expect(existsSync(join(tmpDir, "bunext.config.ts"))).toBe(true);
     expect(existsSync(join(tmpDir, "entrypoints", "popup.html"))).toBe(true);
     expect(existsSync(join(tmpDir, "entrypoints", "background.ts"))).toBe(true);
@@ -3985,6 +3985,39 @@ test("verifyDeterministicBuild and simulateServiceWorkerRestart preserve storage
     expect(await api.runtime.sendMessage({ ping: 3 })).toEqual({ ok: true, persisted: 42 });
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("detectSourceFramework + migrateViteWebExtProject and migrateBedframeProject", async () => {
+  const { buildExtension, detectSourceFramework, migrateBedframeProject, migrateViteWebExtProject } = await import(
+    "../src/index"
+  );
+  const { cp: fsCp } = await import("node:fs/promises");
+  const webExtTmp = join(import.meta.dir, ".tmp-migrate-vite-webext");
+  const bedframeTmp = join(import.meta.dir, ".tmp-migrate-bedframe");
+  await rm(webExtTmp, { recursive: true, force: true });
+  await rm(bedframeTmp, { recursive: true, force: true });
+
+  try {
+    await fsCp(join(import.meta.dir, "..", "bench", "fixture-vite-webext"), webExtTmp, { recursive: true });
+    expect(detectSourceFramework(webExtTmp).detected).toBe("vite-web-extension");
+    const webExtMig = await migrateViteWebExtProject(webExtTmp, { dryRun: false });
+    expect(webExtMig.actions.some((a) => a.description.includes("vite to extkit"))).toBe(true);
+    const webExtPkg = JSON.parse(await Bun.file(join(webExtTmp, "package.json")).text());
+    expect(webExtPkg.scripts.build).toBe("extkit build");
+    expect(existsSync((await buildExtension(webExtTmp, { browser: "chrome" })).manifestPath)).toBe(true);
+
+    await fsCp(join(import.meta.dir, "..", "bench", "fixture-bedframe"), bedframeTmp, { recursive: true });
+    expect(detectSourceFramework(bedframeTmp).detected).toBe("bedframe");
+    const bedMig = await migrateBedframeProject(bedframeTmp, { dryRun: false });
+    expect(bedMig.actions.some((a) => a.description.includes("bedframe.config.ts"))).toBe(true);
+    expect(bedMig.actions.some((a) => a.description.includes("bedframe to extkit"))).toBe(true);
+    const bedPkg = JSON.parse(await Bun.file(join(bedframeTmp, "package.json")).text());
+    expect(bedPkg.scripts.build).toBe("extkit build");
+    expect(existsSync((await buildExtension(bedframeTmp, { browser: "chrome" })).manifestPath)).toBe(true);
+  } finally {
+    await rm(webExtTmp, { recursive: true, force: true });
+    await rm(bedframeTmp, { recursive: true, force: true });
   }
 });
 
@@ -4925,8 +4958,8 @@ void helper();
   try {
     await migrateWxtProject(tmpDir, { dryRun: false });
     const pkg = await Bun.file(join(tmpDir, "package.json")).json();
-    expect(pkg.scripts.dev).toBe("bunext dev");
-    expect(pkg.scripts.zip).toBe("bunext pack");
+    expect(pkg.scripts.dev).toBe("extkit dev");
+    expect(pkg.scripts.zip).toBe("extkit pack");
     expect(pkg.scripts.check).toBe("ls dist/chrome-mv3");
     const tsRaw = await Bun.file(join(tmpDir, "tsconfig.json")).text();
     expect(tsRaw).toContain("// NOTE: keep this comment");
@@ -5029,8 +5062,8 @@ test("Pre-launch-fixes: parity missing/diff checks, jsonc incremental rebuild, C
   const helpProc = Bun.spawnSync(["bun", cliPath, "--help"], { stdout: "pipe", stderr: "pipe" });
   expect(helpProc.exitCode).toBe(0);
   const helpOut = helpProc.stdout.toString();
-  expect(helpOut).toContain("bunext parity");
-  expect(helpOut).toContain("bunext inspect");
+  expect(helpOut).toContain("extkit parity");
+  expect(helpOut).toContain("extkit inspect");
   expect(helpOut).toContain("--from-build");
 
   const badProc = Bun.spawnSync(["bun", cliPath, "buidl"], { stdout: "pipe", stderr: "pipe" });
@@ -5419,7 +5452,7 @@ test("initProject workflow template scaffolds typed RPC background, popup, conte
   try {
     await initProject(tmpDir, "workflow");
     const pkgJson = await Bun.file(join(tmpDir, "package.json")).json();
-    expect(pkgJson.scripts.validate).toBe("bunext build && bunext audit");
+    expect(pkgJson.scripts.validate).toBe("extkit build && extkit audit");
     const bg = await Bun.file(join(tmpDir, "entrypoints", "background.ts")).text();
     const popup = await Bun.file(join(tmpDir, "entrypoints", "popup", "main.ts")).text();
     const content = await Bun.file(join(tmpDir, "entrypoints", "content.ts")).text();
@@ -5589,7 +5622,7 @@ test("out-of-the-box features: reviewer notes, dead i18n pruning, affected works
     try {
       const uiRes = await fetch(`http://127.0.0.1:${dev.port}/__bunext_ui`);
       expect(uiRes.status).toBe(200);
-      expect(await uiRes.text()).toContain("bunext Dev Dashboard");
+      expect(await uiRes.text()).toContain("extkit Dev Dashboard");
       const stateRes = await fetch(`http://127.0.0.1:${dev.port}/__bunext_state`);
       expect(stateRes.status).toBe(200);
       const stateJson = (await stateRes.json()) as { lastBuild?: { browser?: string } };
@@ -5828,6 +5861,882 @@ test("plasmo migration emits literal matches in CSUI wrapper and resolves ~alias
     const migrated = await Bun.file(join(tmpDir, "entrypoints", "overlay.content.tsx")).text();
     expect(migrated).toContain(`matches: ["https://example.com/*"]`);
     expect(migrated).not.toContain(`__cfg.matches`);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("cli-ui interactive init wizard selects template, directory, and nativeHost", async () => {
+  const { runInitWizard } = await import("../src/cli-ui");
+  const prompts: string[] = [];
+  const answers = ["my-ext", "2", "y"];
+  const res = await runInitWizard({
+    defaultDir: ".",
+    ask: async (p) => {
+      prompts.push(p);
+      return answers.shift() ?? "";
+    },
+    writeLine: () => {},
+  });
+  expect(res).toEqual({ dir: "my-ext", template: "react-ts", nativeHost: true });
+  expect(prompts.length).toBe(3);
+
+  const defAnswers = ["", "", ""];
+  const defRes = await runInitWizard({
+    defaultDir: ".",
+    ask: async () => defAnswers.shift() ?? "",
+    writeLine: () => {},
+  });
+  expect(defRes).toEqual({ dir: ".", template: "vanilla-ts", nativeHost: false });
+
+  await expect(
+    runInitWizard({
+      defaultDir: ".",
+      ask: async (p) => (p.includes("Select template") ? "invalid-tpl" : ""),
+      writeLine: () => {},
+    }),
+  ).rejects.toThrow("Invalid template choice");
+});
+
+test("cli-ui TTY formatters and --json fallback work cleanly", async () => {
+  const {
+    createAnsi,
+    shouldUseJson,
+    formatDoctorReport,
+    formatAuditReport,
+    formatMigrateReport,
+    formatInitSuccess,
+  } = await import("../src/cli-ui");
+
+  expect(shouldUseJson(true, true)).toBe(true);
+  expect(shouldUseJson(false, false)).toBe(true);
+  expect(shouldUseJson(false, true)).toBe(false);
+
+  const plain = createAnsi(false);
+  const colored = createAnsi(true);
+  expect(plain.green("ok")).toBe("ok");
+  expect(colored.green("ok")).toContain("\x1b[32m");
+
+  const docText = formatDoctorReport(
+    {
+      ok: true,
+      bunVersion: "1.3.10",
+      platform: "win32",
+      checks: [{ name: "bun", status: "pass", message: "Bun runtime OK" }],
+    },
+    plain,
+  );
+  expect(docText).toContain("ExtKit Doctor PASS");
+  expect(docText).toContain("bun: Bun runtime OK");
+
+  const auditText = formatAuditReport(
+    {
+      ok: true,
+      detectedApis: ["storage"],
+      declaredPermissions: ["storage"],
+      suggestedPermissions: [],
+      unusedDeclaredPermissions: [],
+      escalatedPermissions: [],
+      escalatedHostPermissions: [],
+      findings: [],
+    },
+    plain,
+  );
+  expect(auditText).toContain("ExtKit Audit PASS");
+  expect(auditText).toContain("No audit findings.");
+
+  const migText = formatMigrateReport(
+    "wxt",
+    { dryRun: true, changedFiles: ["package.json"], warnings: ["check polyfill"] },
+    plain,
+  );
+  expect(migText).toContain("ExtKit Migrate (wxt) DRY-RUN");
+  expect(migText).toContain("1 changed");
+
+  const initText = formatInitSuccess({ rootDir: "/tmp/app", template: "react-ts" }, plain);
+  expect(initText).toContain("Initialized extkit (react-ts) in /tmp/app");
+});
+
+test("extkit doctor --json emits structured JSON", async () => {
+  const proc = Bun.spawnSync(["bun", "run", "src/cli.ts", "doctor", "--json"], {
+    cwd: join(import.meta.dir, ".."),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const parsed = JSON.parse(proc.stdout.toString()) as {
+    bunVersion: string;
+    checks: unknown[];
+  };
+  expect(typeof parsed.bunVersion).toBe("string");
+  expect(Array.isArray(parsed.checks)).toBe(true);
+});
+
+test("BrowserAdapterRegistry and compatibility matrix track tiers 1-4 and custom adapters", async () => {
+  const {
+    BrowserAdapterRegistry,
+    defineBrowserAdapter,
+    getCompatibilityMatrix,
+    formatCompatMatrix,
+  } = await import("../src");
+  const { createAnsi } = await import("../src/cli-ui");
+
+  const reg = new BrowserAdapterRegistry();
+  const custom = defineBrowserAdapter({
+    id: "aira-harmonyos",
+    name: "Aira Browser (HarmonyOS)",
+    engine: "arkweb",
+    platforms: ["harmonyos"],
+    tier: 3,
+    manifestVersions: [3],
+    packageFormats: ["crx"],
+    capabilities: {
+      build: "partial",
+      runtime: "unknown",
+      devAndDebug: "unknown",
+      deviceInstall: "unknown",
+      packaging: "partial",
+      signing: "unknown",
+      publishing: "unknown",
+    },
+  });
+  reg.register(custom);
+
+  const tier1 = getCompatibilityMatrix({ tier: 1, registry: reg });
+  expect(tier1.adapters.map((a) => a.id)).toEqual(["chrome", "edge", "firefox"]);
+
+  const tier4 = getCompatibilityMatrix({ tier: 4, registry: reg });
+  expect(tier4.adapters.map((a) => a.id)).toEqual(["uc-harmonyos", "qq-harmonyos"]);
+
+  const aira = getCompatibilityMatrix({ target: "aira-harmonyos", registry: reg });
+  expect(aira.count).toBe(1);
+  const formatted = formatCompatMatrix(aira, createAnsi(false));
+  expect(formatted).toContain("aira-harmonyos");
+  expect(formatted).toContain("T3");
+});
+
+test("device parsers and discoverDevices handle ADB, HDC, and Xcode simctl", async () => {
+  const {
+    parseAdbDevicesOutput,
+    parseHdcTargetsOutput,
+    parseSimctlDevicesOutput,
+    discoverDevices,
+    formatDevicesReport,
+  } = await import("../src");
+  const { createAnsi } = await import("../src/cli-ui");
+
+  const adb = parseAdbDevicesOutput(
+    "List of devices attached\nemulator-5554          device product:sdk_gphone64 model:Pixel_8 device:emu\nabc123                 unauthorized\n",
+  );
+  expect(adb).toEqual([
+    {
+      id: "emulator-5554",
+      platform: "android",
+      tool: "adb",
+      state: "connected",
+      model: "Pixel_8",
+      name: "emu",
+    },
+    {
+      id: "abc123",
+      platform: "android",
+      tool: "adb",
+      state: "unauthorized",
+    },
+  ]);
+
+  const hdc = parseHdcTargetsOutput("[Empty]\n127.0.0.1:5555\n");
+  expect(hdc).toEqual([
+    { id: "127.0.0.1:5555", platform: "harmonyos", tool: "hdc", state: "connected" },
+  ]);
+
+  const sim = parseSimctlDevicesOutput(
+    JSON.stringify({
+      devices: {
+        "com.apple.CoreSimulator.SimRuntime.iOS-18-0": [
+          { udid: "SIM-1", name: "iPhone 16 Pro", state: "Booted" },
+          { udid: "SIM-2", name: "iPhone 15", state: "Shutdown" },
+        ],
+      },
+    }),
+  );
+  expect(sim).toEqual([
+    {
+      id: "SIM-1",
+      platform: "ios",
+      tool: "xcrun",
+      state: "booted",
+      name: "iPhone 16 Pro",
+      model: "iPhone 16 Pro",
+    },
+  ]);
+
+  const report = await discoverDevices({
+    hostPlatform: "darwin",
+    which: (bin) => `/usr/local/bin/${bin}`,
+    runCommand: async (cmd) => {
+      if (cmd[0] === "adb") return { exitCode: 0, stdout: "emulator-5554 device model:Pixel_8\n" };
+      if (cmd[0] === "hdc") return { exitCode: 0, stdout: "HDC-01\n" };
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({
+          devices: { ios: [{ udid: "SIM-1", name: "iPhone 16", state: "Booted" }] },
+        }),
+      };
+    },
+  });
+  expect(report.tools).toEqual({ adb: true, hdc: true, xcrun: true });
+  expect(report.devices.length).toBe(3);
+  const text = formatDevicesReport(report, createAnsi(false));
+  expect(text).toContain("ExtKit Connected Devices (3)");
+  expect(text).toContain("Pixel_8");
+});
+
+test("extkit compat --json and devices --json emit structured JSON", async () => {
+  const compatProc = Bun.spawnSync(["bun", "run", "src/cli.ts", "compat", "--tier", "2", "--json"], {
+    cwd: join(import.meta.dir, ".."),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const compatJson = JSON.parse(compatProc.stdout.toString()) as {
+    count: number;
+    adapters: Array<{ id: string; tier: number }>;
+  };
+  expect(compatJson.count).toBeGreaterThanOrEqual(4);
+  expect(compatJson.adapters.some((a) => a.id === "firefox-android")).toBe(true);
+  expect(compatJson.adapters.some((a) => a.id === "safari")).toBe(true);
+  expect(compatJson.adapters.some((a) => a.id === "huawei-desktop")).toBe(true);
+
+  const devProc = Bun.spawnSync(["bun", "run", "src/cli.ts", "devices", "--json"], {
+    cwd: join(import.meta.dir, ".."),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const devJson = JSON.parse(devProc.stdout.toString()) as {
+    tools: { adb: boolean; hdc: boolean; xcrun: boolean };
+    devices: unknown[];
+  };
+  expect(typeof devJson.tools.adb).toBe("boolean");
+  expect(Array.isArray(devJson.devices)).toBe(true);
+});
+
+test("wxt migration detects extkitjs and locale-compression setup and enables packedLocalesPlugin", async () => {
+  const { migrateWxtProject } = await import("../src");
+  const tmpDir = join(import.meta.dir, ".tmp-wxt-locale-pack-" + Date.now());
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await Bun.write(
+    join(tmpDir, "package.json"),
+    JSON.stringify({
+      name: "wxt-locale-test",
+      version: "1.0.0",
+      devDependencies: { wxt: "^0.20.0", extkitjs: "1.0.0-canary.0" },
+    }),
+  );
+  await Bun.write(
+    join(tmpDir, "wxt.config.ts"),
+    `import { defineConfig } from "wxt";
+import { compressLocales } from "./plugins/compress-locales";
+export default defineConfig({
+  vite: () => ({ plugins: [compressLocales()] }),
+  manifest: { name: "Locale Test" },
+});
+`,
+  );
+  await Bun.write(join(tmpDir, "entrypoints", "background.ts"), `export default defineBackground(() => {});\n`);
+  try {
+    await migrateWxtProject(tmpDir, { dryRun: false });
+    const generated = await Bun.file(join(tmpDir, "bunext.config.ts")).text();
+    expect(generated).toContain(`import { defineConfig, packedLocalesPlugin } from "extkitjs";`);
+    expect(generated).toContain(`plugins: [packedLocalesPlugin()],`);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("installOnDevice handles adb (firefox-android), xcrun (safari), and hdc (huawei-desktop)", async () => {
+  const { installOnDevice, formatDeviceInstallResult, defaultAdapterRegistry } = await import("../src");
+  const { createAnsi } = await import("../src/cli-ui");
+
+  expect(typeof defaultAdapterRegistry.get("firefox-android")?.installOnDevice).toBe("function");
+  expect(typeof defaultAdapterRegistry.get("safari")?.installOnDevice).toBe("function");
+  expect(typeof defaultAdapterRegistry.get("huawei-desktop")?.installOnDevice).toBe("function");
+
+  const adbCmds: string[][] = [];
+  const androidRes = await installOnDevice({
+    target: "firefox-android",
+    outDir: "/tmp/dist/firefox-android-mv3",
+    devPort: 4123,
+    which: (bin) => (bin === "adb" ? "/usr/bin/adb" : null),
+    runCommand: async (cmd) => {
+      adbCmds.push(cmd);
+      if (cmd[0] === "adb" && cmd[1] === "devices") {
+        return { exitCode: 0, stdout: "List of devices attached\nemulator-5554 device model:Pixel_8\n" };
+      }
+      return { exitCode: 0, stdout: "" };
+    },
+  });
+  expect(androidRes.ok).toBe(true);
+  expect(androidRes.deviceId).toBe("emulator-5554");
+  expect(adbCmds).toContainEqual(["adb", "-s", "emulator-5554", "reverse", "tcp:4123", "tcp:4123"]);
+  expect(adbCmds).toContainEqual([
+    "adb",
+    "-s",
+    "emulator-5554",
+    "push",
+    "/tmp/dist/firefox-android-mv3",
+    "/data/local/tmp/extkit/firefox-android-mv3",
+  ]);
+  expect(formatDeviceInstallResult(androidRes, createAnsi(false))).toContain("ExtKit Device Install OK");
+
+  const safariWinRes = await installOnDevice({
+    target: "safari",
+    outDir: "/tmp/dist/safari-mv3",
+    hostPlatform: "win32",
+  });
+  expect(safariWinRes.ok).toBe(false);
+  expect(safariWinRes.message).toContain("requires macOS");
+
+  const safariMacRes = await installOnDevice({
+    target: "safari",
+    outDir: "/tmp/dist/safari-mv3",
+    hostPlatform: "darwin",
+    which: (bin) => (bin === "xcrun" ? "/usr/bin/xcrun" : null),
+    runCommand: async (cmd) => {
+      if (cmd[1] === "simctl") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ devices: { ios: [{ udid: "SIM-99", name: "iPhone 16", state: "Booted" }] } }),
+        };
+      }
+      return { exitCode: 0, stdout: "" };
+    },
+  });
+  expect(safariMacRes.ok).toBe(true);
+  expect(safariMacRes.deviceId).toBe("SIM-99");
+  expect(safariMacRes.commands[0]?.slice(0, 3)).toEqual([
+    "xcrun",
+    "safari-web-extension-converter",
+    "/tmp/dist/safari-mv3",
+  ]);
+
+  const hdcCmds: string[][] = [];
+  const hdcRes = await installOnDevice({
+    target: "huawei-desktop",
+    outDir: "/tmp/dist/huawei-mv3",
+    devPort: 5111,
+    which: (bin) => (bin === "hdc" ? "/usr/bin/hdc" : null),
+    runCommand: async (cmd) => {
+      hdcCmds.push(cmd);
+      if (cmd[1] === "list") return { exitCode: 0, stdout: "HDC-DEV-1\n" };
+      return { exitCode: 0, stdout: "" };
+    },
+  });
+  expect(hdcRes.ok).toBe(true);
+  expect(hdcRes.deviceId).toBe("HDC-DEV-1");
+  expect(hdcCmds).toContainEqual(["hdc", "-t", "HDC-DEV-1", "rport", "tcp:5111", "tcp:5111"]);
+  expect(hdcCmds).toContainEqual([
+    "hdc",
+    "-t",
+    "HDC-DEV-1",
+    "file",
+    "send",
+    "/tmp/dist/huawei-mv3",
+    "/data/local/tmp/extkit/huawei-mv3",
+  ]);
+});
+
+test("scopePluginToPasses and readWxtConfigFallback attach pass-scoped plugins", async () => {
+  const { scopePluginToPasses } = await import("../src");
+  const { readWxtConfigFallback } = await import("../src/wxt-migrate");
+
+  const scoped = scopePluginToPasses(["html"], { name: "only-html", setup() {} });
+  expect(scoped.passes).toEqual(["html"]);
+
+  const tmpDir = join(import.meta.dir, ".tmp-wxt-fallback-plugins-" + Date.now());
+  await mkdir(join(tmpDir, "src", "utils", "i18n"), { recursive: true });
+  await mkdir(join(tmpDir, "src", "locales"), { recursive: true });
+  await Bun.write(join(tmpDir, "src", "utils", "i18n", "i18n-background.ts"), "export const bg = 1;\n");
+  await Bun.write(join(tmpDir, "src", "utils", "i18n", "i18n-utils.ts"), "export const ui = 1;\n");
+  await Bun.write(join(tmpDir, "src", "locales", "th.json"), JSON.stringify({ hello: "x".repeat(1200) }));
+  await Bun.write(
+    join(tmpDir, "wxt.config.ts"),
+    `import { packedLocalesPlugin, sharedUiI18nPlugin } from "./scripts/vite/packed-locales";
+export default { srcDir: "src", manifest: { name: "Fallback Test" } };
+`,
+  );
+  try {
+    const cfg = await readWxtConfigFallback(tmpDir);
+    const names = (cfg?.plugins ?? []).map((p) => p.name);
+    expect(names).toContain("bunext-packed-locales");
+    expect(names).toContain("bunext-shared-ui-i18n");
+    const uiPlugin = cfg?.plugins?.find((p) => p.name === "bunext-shared-ui-i18n");
+    expect(uiPlugin?.passes).toEqual(["html"]);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("WXT runtime helpers: MatchPattern, defineWxtPlugin, getEntrypoint", async () => {
+  const { MatchPattern, defineWxtPlugin, getEntrypoint } = await import("../src");
+
+  const all = new MatchPattern("<all_urls>");
+  expect(all.includes("https://example.com/a")).toBe(true);
+  expect(all.includes("chrome://settings")).toBe(false);
+
+  const sub = new MatchPattern("https://*.example.com/app/*");
+  expect(sub.includes("https://example.com/app/1")).toBe(true);
+  expect(sub.includes("https://sub.example.com/app/2?x=1")).toBe(true);
+  expect(sub.includes("https://other.com/app/1")).toBe(false);
+  expect(() => new MatchPattern("invalid-pattern")).toThrow("Invalid MatchPattern");
+
+  const fn = () => {};
+  expect(defineWxtPlugin(fn)).toBe(fn);
+  expect(getEntrypoint()).toBeUndefined();
+});
+
+test("WXT config parity (publicDir, entrypointsDir, filterEntrypoints, outDirTemplate) and lifecycle hooks", async () => {
+  const { buildExtension } = await import("../src");
+  const tmpDir = join(import.meta.dir, ".tmp-wxt-hooks-parity-" + Date.now());
+  await mkdir(join(tmpDir, "custom-entries"), { recursive: true });
+  await mkdir(join(tmpDir, "custom-public"), { recursive: true });
+  await Bun.write(join(tmpDir, "custom-public", "hello.txt"), "hi");
+  await Bun.write(join(tmpDir, "custom-entries", "background.ts"), "export default () => {};\n");
+  await Bun.write(join(tmpDir, "custom-entries", "popup.html"), "<html><body>hi</body></html>\n");
+
+  const fired: string[] = [];
+  await Bun.write(
+    join(tmpDir, "bunext.config.ts"),
+    `export default {
+  entrypointsDir: "custom-entries",
+  publicDir: "custom-public",
+  filterEntrypoints: ["background"],
+  outDirTemplate: "{{browser}}-custom-mv{{manifestVersion}}",
+  webExt: { disabled: true, firefoxPrefs: { "xpinstall.signatures.required": false } },
+  dev: { server: { host: "0.0.0.0", port: 4321 } },
+  hooks: {
+    "config:resolved": (ext) => { globalThis.__extkitHookFired.push("config:resolved:" + Boolean(ext.logger)); },
+    "entrypoints:found": (_ext, list) => { globalThis.__extkitHookFired.push("entrypoints:found:" + list.length); },
+    "entrypoints:resolved": (_ext, list) => { globalThis.__extkitHookFired.push("entrypoints:resolved:" + list.length); },
+    "build:before": (_cfg, ext) => { globalThis.__extkitHookFired.push("build:before:" + Boolean(ext)); },
+    "build:publicAssets": (_ext, files) => { globalThis.__extkitHookFired.push("build:publicAssets:" + files.length); },
+    "build:manifestGenerated": (_m, _cfg, ext) => { globalThis.__extkitHookFired.push("build:manifestGenerated:" + Boolean(ext)); },
+    "build:done": (_res, ext) => { globalThis.__extkitHookFired.push("build:done:" + Boolean(ext)); },
+  },
+};
+`,
+  );
+  (globalThis as any).__extkitHookFired = fired;
+  try {
+    const res = await buildExtension(tmpDir, { browser: "chrome", manifestVersion: 3 });
+    expect(res.outDir.replaceAll("\\", "/")).toContain("dist/chrome-custom-mv3");
+    expect(existsSync(join(res.outDir, "hello.txt"))).toBe(true);
+    expect(res.entrypoints.map((e) => e.name)).toEqual(["background"]);
+    expect(fired).toEqual([
+      "config:resolved:true",
+      "entrypoints:found:2",
+      "entrypoints:resolved:1",
+      "build:before:true",
+      "build:publicAssets:1",
+      "build:manifestGenerated:true",
+      "build:done:true",
+    ]);
+  } finally {
+    delete (globalThis as any).__extkitHookFired;
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("browser-api wraps MV2 chrome callbacks into Promises and preserves lastError", async () => {
+  const { browser } = await import("../src/browser-api");
+  const prevBrowser = (globalThis as any).browser;
+  const prevChrome = (globalThis as any).chrome;
+  delete (globalThis as any).browser;
+
+  let lastErr: { message: string } | undefined;
+  const listener = () => {};
+  let addedListener: unknown;
+  (globalThis as any).chrome = {
+    runtime: {
+      get lastError() {
+        return lastErr;
+      },
+      getURL: (p: string) => `chrome-extension://abc/${p}`,
+    },
+    storage: {
+      local: {
+        get: (key: string, cb: (v: Record<string, unknown>) => void) => cb({ [key]: 123 }),
+        set: (_obj: Record<string, unknown>, cb: () => void) => {
+          lastErr = { message: "QUOTA_BYTES" };
+          cb();
+          lastErr = undefined;
+        },
+      },
+    },
+    tabs: {
+      onUpdated: {
+        addListener: (fn: unknown) => {
+          addedListener = fn;
+        },
+      },
+    },
+  };
+
+  try {
+    expect(browser.runtime.getURL("popup.html")).toBe("chrome-extension://abc/popup.html");
+    await expect(browser.storage.local.get("k")).resolves.toEqual({ k: 123 });
+    await expect(browser.storage.local.set({ k: 1 })).rejects.toThrow("QUOTA_BYTES");
+    browser.tabs.onUpdated.addListener(listener);
+    expect(addedListener).toBe(listener);
+  } finally {
+    if (prevBrowser !== undefined) (globalThis as any).browser = prevBrowser;
+    else delete (globalThis as any).browser;
+    if (prevChrome !== undefined) (globalThis as any).chrome = prevChrome;
+    else delete (globalThis as any).chrome;
+  }
+});
+
+test("checkAdapterCompatibility, diagnostic probe, HarmonyOS native host, and imports.dirs work", async () => {
+  const {
+    checkAdapterCompatibility,
+    scaffoldDiagnosticProbeExtension,
+    initProject,
+    prepareProject,
+  } = await import("../src");
+
+  const tmpDir = join(import.meta.dir, ".tmp-mobile-parity-" + Date.now());
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "custom-utils"), { recursive: true });
+  await Bun.write(join(tmpDir, "custom-utils", "helper.ts"), "export const x = 1;\n");
+  await Bun.write(
+    join(tmpDir, "entrypoints", "background.ts"),
+    "chrome.sidePanel?.open?.({}); chrome.offscreen?.createDocument?.({});\n",
+  );
+  let preparedHookFired = false;
+  await Bun.write(
+    join(tmpDir, "bunext.config.ts"),
+    `export default {
+  imports: { dirs: ["custom-utils"] },
+  suppressWarnings: true,
+  hooks: { "prepare:types": () => { globalThis.__extkitPrepHook = true; } },
+};
+`,
+  );
+
+  try {
+    const prep = await prepareProject(tmpDir);
+    preparedHookFired = Boolean((globalThis as any).__extkitPrepHook);
+    expect(preparedHookFired).toBe(true);
+    expect(prep.autoImportFiles.some((f) => f.endsWith("custom-utils/helper.ts"))).toBe(true);
+
+    const ffAndroid = await checkAdapterCompatibility(tmpDir, { target: "firefox-android" });
+    expect(ffAndroid.compatible).toBe(false);
+    expect(ffAndroid.findings.some((f) => f.code.includes("SIDEPANEL"))).toBe(true);
+    expect(ffAndroid.findings.some((f) => f.code.includes("OFFSCREEN"))).toBe(true);
+
+    const probeDir = join(tmpDir, "probe-ext");
+    const probe = await scaffoldDiagnosticProbeExtension(probeDir, { browser: "firefox-android" });
+    expect(probe.files.length).toBe(3);
+    expect(existsSync(join(probeDir, "probe.js"))).toBe(true);
+    const probeManifest = JSON.parse(await Bun.file(join(probeDir, "manifest.json")).text());
+    expect(probeManifest.browser_specific_settings?.gecko?.id).toBe("probe@extkit.dev");
+
+    const hmosDir = join(tmpDir, "hmos-app");
+    await initProject(hmosDir, "vanilla-ts", { nativeHost: true, target: "huawei-desktop" });
+    expect(existsSync(join(hmosDir, "native-host", "harmonyos", "WebNativeMessagingExtensionAbility.ets"))).toBe(true);
+    expect(existsSync(join(hmosDir, "native-host", "harmonyos", "module.json5"))).toBe(true);
+    expect(existsSync(join(hmosDir, "native-host", "harmonyos", "shared_config.json"))).toBe(true);
+  } finally {
+    delete (globalThis as any).__extkitPrepHook;
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Plasmo CSUI lifecycle, @plasmohq/messaging relay/Port, .parcelrc + PLASMO_PUBLIC_* d.ts, and targets matrix", async () => {
+  const {
+    buildTargets,
+    detectPlasmoParcelrcWarning,
+    migratePlasmoProject,
+    parsePlasmoTargetSpec,
+    prepareProject,
+    readPlasmoTargets,
+  } = await import("../src");
+  const client = await import("../src/client");
+  const reactSrc = await Bun.file(join(import.meta.dir, "..", "src", "react.ts")).text();
+
+  // 1. parsePlasmoTargetSpec
+  expect(parsePlasmoTargetSpec("chrome-mv3")).toEqual({ browser: "chrome", manifestVersion: 3 });
+  expect(parsePlasmoTargetSpec("firefox-mv2")).toEqual({ browser: "firefox", manifestVersion: 2 });
+  expect(parsePlasmoTargetSpec("edge-mv3")).toEqual({ browser: "edge", manifestVersion: 3 });
+  expect(parsePlasmoTargetSpec("invalid-mv9")).toBeUndefined();
+
+  // 2. @plasmohq/messaging relay + sendToBackgroundViaRelay
+  const listeners = new Set<(e: any) => void>();
+  const mockPort = {
+    addEventListener(type: string, fn: (e: any) => void, opts?: { signal?: AbortSignal }) {
+      if (type !== "message") return;
+      listeners.add(fn);
+      opts?.signal?.addEventListener("abort", () => listeners.delete(fn));
+    },
+    removeEventListener(type: string, fn: (e: any) => void) {
+      if (type === "message") listeners.delete(fn);
+    },
+    postMessage(data: any) {
+      for (const fn of [...listeners]) fn({ data, origin: "" });
+    },
+  };
+  const stopRelay = client.relay(
+    { name: "ping-relay" },
+    async (payload) => ({ ok: true, echo: payload.body }),
+    mockPort as any,
+  );
+  const relayReply = await client.sendToBackgroundViaRelay<{ x: number }, { ok: boolean; echo: { x: number } }>(
+    { name: "ping-relay", body: { x: 42 } },
+    mockPort as any,
+  );
+  expect(relayReply).toEqual({ ok: true, echo: { x: 42 } });
+  stopRelay();
+
+  // 3. @plasmohq/messaging/hook exports
+  expect(reactSrc).toContain("export function useMessage");
+  expect(reactSrc).toContain("export function usePort");
+  expect(reactSrc).toContain("export function useMessageRelay");
+  expect(reactSrc).toContain("export function useRelay");
+  expect(typeof client.mountPlasmoCsui).toBe("function");
+  expect(typeof client.getPort).toBe("function");
+  expect(typeof client.listenPort).toBe("function");
+
+  // 4. .parcelrc warning + PLASMO_PUBLIC_* .d.ts + targets matrix build
+  const tmpDir = join(import.meta.dir, ".tmp-plasmo-matrix-" + Date.now());
+  await mkdir(join(tmpDir, "contents"), { recursive: true });
+  await mkdir(join(tmpDir, "node_modules", "react"), { recursive: true });
+  await mkdir(join(tmpDir, "node_modules", "react-dom"), { recursive: true });
+  await Bun.write(join(tmpDir, "node_modules", "react", "package.json"), '{"name":"react","main":"index.js"}');
+  await Bun.write(join(tmpDir, "node_modules", "react", "index.js"), "export function createElement(t,p,...c){return {t,p,c};}\n");
+  await Bun.write(join(tmpDir, "node_modules", "react", "jsx-runtime.js"), "export function jsx(t,p){return {t,p};}\nexport const jsxs = jsx;\n");
+  await Bun.write(join(tmpDir, "node_modules", "react-dom", "package.json"), '{"name":"react-dom","exports":{"./client":"./client.js"}}');
+  await Bun.write(join(tmpDir, "node_modules", "react-dom", "client.js"), "export function createRoot(){return {render(){},unmount(){}};}\n");
+  await Bun.write(
+    join(tmpDir, "package.json"),
+    JSON.stringify(
+      {
+        name: "plasmo-matrix-ext",
+        version: "1.0.0",
+        dependencies: { plasmo: "^0.90.0" },
+        targets: ["chrome-mv3", "firefox-mv2"],
+      },
+      null,
+      2,
+    ),
+  );
+  await Bun.write(join(tmpDir, ".env"), "PLASMO_PUBLIC_API_KEY=demo-key\n");
+  await Bun.write(join(tmpDir, ".parcelrc"), '{"extends":"@plasmohq/parcel-config"}\n');
+  await Bun.write(join(tmpDir, "background.ts"), "console.log('bg');\n");
+  await Bun.write(
+    join(tmpDir, "contents", "inline.tsx"),
+    `import type { PlasmoCSConfig, PlasmoGetInlineAnchor, PlasmoGetStyle, PlasmoGetShadowHostId } from "plasmo";
+export const config: PlasmoCSConfig = { matches: ["https://example.com/*"] };
+export const getShadowHostId: PlasmoGetShadowHostId = () => "my-inline-host";
+export const getStyle: PlasmoGetStyle = () => {
+  const s = document.createElement("style");
+  s.textContent = ".badge{color:red}";
+  return s;
+};
+export const getInlineAnchor: PlasmoGetInlineAnchor = () => document.body;
+export default function Badge() { return <span>ok:{process.env.PLASMO_PUBLIC_API_KEY}</span>; }
+`,
+  );
+
+  try {
+    expect(readPlasmoTargets(tmpDir)).toEqual(["chrome-mv3", "firefox-mv2"]);
+    expect(detectPlasmoParcelrcWarning(tmpDir)).toContain(".parcelrc");
+
+    const prep = await prepareProject(tmpDir);
+    expect(prep.plasmoEnvDtsPath).toBeTruthy();
+    expect(existsSync(prep.plasmoEnvDtsPath!)).toBe(true);
+    const dts = await Bun.file(prep.plasmoEnvDtsPath!).text();
+    expect(dts).toContain("readonly PLASMO_PUBLIC_API_KEY: string;");
+    expect(prep.warnings?.some((w) => w.includes(".parcelrc"))).toBe(true);
+
+    const migrated = await migratePlasmoProject(tmpDir, { dryRun: true });
+    expect(migrated.warnings.some((w) => w.includes(".parcelrc"))).toBe(true);
+
+    const results = await buildTargets(tmpDir);
+    expect(results.length).toBe(2);
+    expect(results[0]!.browser).toBe("chrome");
+    expect(results[1]!.browser).toBe("firefox");
+    const chromeManifest = JSON.parse(await Bun.file(results[0]!.manifestPath).text());
+    const ffManifest = JSON.parse(await Bun.file(results[1]!.manifestPath).text());
+    expect(chromeManifest.manifest_version).toBe(3);
+    expect(ffManifest.manifest_version).toBe(2);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Plasmo background/ports/*.ts bridge, niche @plasmohq/* shims, and WXT fakeBrowser + @wxt-dev/* aliases", async () => {
+  const { buildExtension, detectPlasmoFeatureWarnings, discoverPlasmoEntrypoints } = await import("../src");
+  const client = await import("../src/client");
+  const { fakeBrowser } = await import("../src/testing");
+
+  // 1. WXT fakeBrowser singleton + reset()
+  await fakeBrowser.storage.local.set({ token: "abc" });
+  expect(await fakeBrowser.storage.local.get("token")).toEqual({ token: "abc" });
+  fakeBrowser.reset();
+  expect(await fakeBrowser.storage.local.get("token")).toEqual({});
+
+  // 2. Plasmo niche runtime helpers
+  const persist = new client.PersistStorage({ namespace: "ns" });
+  expect(persist.namespace).toBe("ns:");
+  expect(client.cacheBustUrl("https://example.com/a.js", "123")).toBe("https://example.com/a.js?_cb=123");
+  expect(typeof client.startElementSelector).toBe("function");
+  expect(typeof client.requestHostPermissions).toBe("function");
+
+  // 3. Plasmo background/ports/*.ts auto-discovery & puro warning
+  const plasmoDir = join(import.meta.dir, ".tmp-plasmo-ports-" + Date.now());
+  await mkdir(join(plasmoDir, "background", "ports"), { recursive: true });
+  await Bun.write(
+    join(plasmoDir, "package.json"),
+    JSON.stringify({ name: "ports-ext", version: "1.0.0", dependencies: { plasmo: "^0.90.0", puro: "^1.0.0" } }),
+  );
+  await Bun.write(
+    join(plasmoDir, "background", "ports", "stream.ts"),
+    `export default async function handler(req, res) { res.send({ ok: true, got: req.body }); }\n`,
+  );
+  await Bun.write(
+    join(plasmoDir, "popup.tsx"),
+    `import { PersistStorage } from "@plasmohq/persistent";
+import { cacheBustUrl } from "extra/cache-busting";
+export default function Popup() { console.log(PersistStorage, cacheBustUrl("/x")); return null; }
+`,
+  );
+
+  // 4. WXT @wxt-dev/browser + @wxt-dev/storage compat build
+  const wxtDir = join(import.meta.dir, ".tmp-wxt-dev-compat-" + Date.now());
+  await mkdir(join(wxtDir, "entrypoints"), { recursive: true });
+  await Bun.write(
+    join(wxtDir, "entrypoints", "background.ts"),
+    `import { browser } from "@wxt-dev/browser";
+import { storage } from "@wxt-dev/storage";
+import { i18n } from "@wxt-dev/i18n";
+console.log(typeof browser, typeof storage, typeof i18n);
+`,
+  );
+
+  try {
+    expect(detectPlasmoFeatureWarnings(plasmoDir).some((w) => w.includes("puro"))).toBe(true);
+    const eps = await discoverPlasmoEntrypoints(plasmoDir);
+    expect(eps.some((e) => e.kind === "background")).toBe(true);
+    const autoBg = await Bun.file(join(plasmoDir, ".bunext", "background.ts")).text();
+    expect(autoBg).toContain("__plasmoPortHandlers");
+    expect(autoBg).toContain('"stream"');
+
+    const wxtRes = await buildExtension(wxtDir);
+    expect(wxtRes.outputs.length).toBeGreaterThan(0);
+  } finally {
+    await rm(plasmoDir, { recursive: true, force: true });
+    await rm(wxtDir, { recursive: true, force: true });
+  }
+});
+
+test("extension.js parity: define, polyfill, folders, hashContentScripts, Rspack warning, Safari dryRun, controlBridge, and telemetry", async () => {
+  const {
+    buildExtension,
+    clearTelemetry,
+    convertSafariExtension,
+    detectExtensionJsRspackWarning,
+    getTelemetryStatus,
+    loadConfig,
+    recordTelemetryEvent,
+    sendControlCommand,
+    setTelemetryEnabled,
+    startControlBridge,
+  } = await import("../src");
+
+  const tmpDir = join(import.meta.dir, ".tmp-extjs-parity-" + Date.now());
+  await mkdir(join(tmpDir, "entrypoints"), { recursive: true });
+  await mkdir(join(tmpDir, "extra-scripts"), { recursive: true });
+  await mkdir(join(tmpDir, "extra-pages"), { recursive: true });
+  await mkdir(join(tmpDir, "custom-public"), { recursive: true });
+
+  await Bun.write(join(tmpDir, "custom-public", "hello.txt"), "hi");
+  await Bun.write(join(tmpDir, "extra-scripts", "helper.ts"), "export const h = 1;\n");
+  await Bun.write(join(tmpDir, "extra-pages", "welcome.html"), "<html><body>Welcome</body></html>\n");
+  await Bun.write(
+    join(tmpDir, "extension.config.js"),
+    "export default { config: (cfg) => cfg };\n",
+  );
+  await Bun.write(
+    join(tmpDir, "bunext.config.ts"),
+    `export default {
+  define: { __EXT_TAG__: "v-extjs" },
+  polyfill: true,
+  hashContentScripts: true,
+  folders: { scripts: "extra-scripts", pages: "extra-pages", public: "custom-public" },
+  safari: { appName: "DemoApp", bundleId: "dev.extkit.demo", developmentTeam: "TEAM123", macOsOnly: true },
+  suppressWarnings: true,
+};
+`,
+  );
+  await Bun.write(
+    join(tmpDir, "entrypoints", "content.ts"),
+    `export default { matches: ["https://example.com/*"], main() { console.log(__EXT_TAG__, typeof (globalThis as any).browser); } };\n`,
+  );
+
+  try {
+    expect(detectExtensionJsRspackWarning(tmpDir)).toContain("Rspack");
+
+    const cfg = await loadConfig(tmpDir);
+    expect(cfg.polyfill).toBe(true);
+    expect(cfg.hashContentScripts).toBe(true);
+    expect(cfg.safari?.bundleId).toBe("dev.extkit.demo");
+
+    const built = await buildExtension(tmpDir);
+    const manifest = JSON.parse(await Bun.file(built.manifestPath).text());
+    const csFile = manifest.content_scripts[0].js[0] as string;
+    expect(csFile).toMatch(/^content-scripts\/content-[a-z0-9]+\.js$/i);
+    const csCode = await Bun.file(join(built.outDir, csFile)).text();
+    expect(csCode).toContain("v-extjs");
+    expect(csCode).toContain("globalThis");
+    expect(existsSync(join(built.outDir, "hello.txt"))).toBe(true);
+    expect(existsSync(join(built.outDir, "helper.js"))).toBe(true);
+    expect(existsSync(join(built.outDir, "welcome.html"))).toBe(true);
+
+    // Safari converter dry-run with config keys
+    const saf = await convertSafariExtension({
+      outDir: built.outDir,
+      appName: cfg.safari!.appName!,
+      bundleIdentifier: cfg.safari!.bundleId,
+      developmentTeam: cfg.safari!.developmentTeam,
+      macOsOnly: cfg.safari!.macOsOnly,
+      forceRegenerate: true,
+      dryRun: true,
+    });
+    expect(saf.ok).toBe(true);
+    expect(saf.commandArgs).toContain("--macos-only");
+    expect(saf.commandArgs).toContain("--force");
+    expect(saf.bundleIdentifier).toBe("dev.extkit.demo");
+
+    // Control bridge + ring buffer logs + authenticated commands
+    const bridge = await startControlBridge({ rootDir: tmpDir, browser: "chrome", outDir: built.outDir });
+    try {
+      bridge.pushLog({ level: "info", context: "background", text: "booted" });
+      const logsRes = await sendControlCommand<{ entries: Array<{ text: string }> }>(tmpDir, "logs", { limit: 10 });
+      expect(logsRes.ok).toBe(true);
+      expect(logsRes.result?.entries[0]?.text).toBe("booted");
+      const statusRes = await sendControlCommand<{ logCount: number }>(tmpDir, "status");
+      expect(statusRes.ok).toBe(true);
+      expect(statusRes.result?.logCount).toBe(1);
+    } finally {
+      await bridge.stop();
+    }
+
+    // Telemetry opt-in & local event log
+    await setTelemetryEnabled(true, tmpDir);
+    expect(await recordTelemetryEvent("build", { browser: "chrome" }, tmpDir)).toBe(true);
+    const tel = await getTelemetryStatus(tmpDir);
+    expect(tel.enabled).toBe(true);
+    expect(tel.eventCount).toBe(1);
+    await clearTelemetry(tmpDir);
+    expect((await getTelemetryStatus(tmpDir)).eventCount).toBe(0);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }

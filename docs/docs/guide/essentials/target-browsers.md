@@ -6,24 +6,24 @@ Build for Chrome, Firefox, and Safari—in both Manifest V3 and Manifest V2—fr
 
 ```bash
 # Chrome MV3 (default)
-bunx bunext build --browser chrome --mv 3
+bunx extkitjs build --browser chrome --mv 3
 
 # Chrome MV2
-bunx bunext build --browser chrome --mv 2
+bunx extkitjs build --browser chrome --mv 2
 
 # Firefox MV3 or MV2
-bunx bunext build --browser firefox --mv 3
-bunx bunext build --browser firefox --mv 2
+bunx extkitjs build --browser firefox --mv 3
+bunx extkitjs build --browser firefox --mv 2
 
 # Safari WebExtension
-bunx bunext build --browser safari
+bunx extkitjs build --browser safari
 ```
 
 Outputs are written to `dist/<browser>-mv<mv>` by default (for example, `dist/chrome-mv3`, `dist/firefox-mv3`).
 
 ## Browser-Specific Manifest Mapping
 
-`bunext` automatically adapts `manifest.json` fields to each target browser:
+`extkit` automatically adapts `manifest.json` fields to each target browser:
 
 | Feature | Chrome MV3 | Firefox (MV2 / MV3) | Safari |
 | :--- | :--- | :--- | :--- |
@@ -37,7 +37,7 @@ Outputs are written to `dist/<browser>-mv<mv>` by default (for example, `dist/ch
 Pass a function to `manifest` in `bunext.config.ts` to customize fields per `browser`, `manifestVersion`, and `mode`:
 
 ```ts
-import { defineConfig } from "bunext";
+import { defineConfig } from "extkitjs";
 
 export default defineConfig({
   manifest: ({ browser, manifestVersion, mode }) => ({
@@ -58,14 +58,36 @@ export default defineConfig({
 
 ## Safari Xcode Conversion
 
-`bunext` exports `convertSafariExtension()` to wrap your built extension using Apple's `xcrun safari-web-extension-converter` on macOS:
+`extkit` exports `convertSafariExtension()` to verify built Safari assets and wrap them with Apple's `xcrun safari-web-extension-converter` on macOS:
 
 ```ts
-import { convertSafariExtension } from "bunext";
+import { convertSafariExtension } from "extkitjs";
 
-await convertSafariExtension({
-  extensionDir: "dist/safari-mv3",
+const result = await convertSafariExtension({
+  outDir: "dist/safari-mv3",
   appName: "MyExtension",
   bundleIdentifier: "com.example.myextension",
+  projectLocation: "safari-xcode",
+  developmentTeam: "ABCDE12345",
+  appIcon: "assets/icon.png",
+  macOsOnly: false,
+  forceRegenerate: false,
+  dryRun: false,
 });
+
+console.log(result.stage, result.manifestPath, result.requiresMacOS);
 ```
+
+| Option | Required | Purpose |
+| :--- | :---: | :--- |
+| `outDir` | ✅ | Built assets directory containing `manifest.json` |
+| `appName` | ✅ | Xcode app/target name |
+| `bundleIdentifier` | — | Bundle ID passed to the converter |
+| `projectLocation` | — | Output directory for the generated Xcode project |
+| `developmentTeam` | — | Apple development team for signing |
+| `appIcon` | — | Icon copied into the app wrapper |
+| `macOsOnly` | — | Restrict the generated project to macOS |
+| `forceRegenerate` | — | Rebuild an existing Xcode project |
+| `dryRun` | — | Resolve stage and command without executing `xcrun` |
+
+It resolves `{ ok, stage, outDir, manifestPath, requiresMacOS, message }` plus any resolved `projectLocation` / `bundleIdentifier` / `developmentTeam` and the `commandArgs` it would run. `stage` is one of `assets-missing`, `assets-ready-macos-required`, `xcode-error`, or `xcode-ready`; on a non-macOS host it reports `requiresMacOS: true` and never runs `xcrun`. The `extkit safari` command wraps the same function (`--app-name`, `--bundle-id`, `--team`, `--macos-only`, `--force`, `--dry-run`, `--json`).

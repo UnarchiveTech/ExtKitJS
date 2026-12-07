@@ -1,4 +1,4 @@
-# Contributing & Releasing `bunext`
+# Contributing & Releasing `ExtKit` (`extkit`)
 
 ## Local Development
 
@@ -47,16 +47,16 @@ npm publish --access public --tag canary
 
 ## Localized Store Listings (`locales/*.json` + `store-listing/`)
 
-`bunext` validates and exports localized store metadata across Chrome Web Store, Microsoft Edge Partner Center, Firefox AMO, and Safari App Store Connect:
+`extkit` validates and exports localized store metadata across Chrome Web Store, Microsoft Edge Partner Center, Firefox AMO, and Safari App Store Connect:
 
-1. **Package i18n (`locales/<lang>.json` or `_locales/<lang>/messages.json`):** Use `__MSG_appName__` / `__MSG_appDesc__` in `manifest`; `bunext` auto-sets `default_locale` and compiles `_locales/`.
+1. **Package i18n (`locales/<lang>.json` or `_locales/<lang>/messages.json`):** Use `__MSG_appName__` / `__MSG_appDesc__` in `manifest`; `extkit` auto-sets `default_locale` and compiles `_locales/`.
 2. **Long descriptions & store frontmatter (`store-listing/<lang>.md`):** Optional Markdown per locale with optional YAML frontmatter (`subtitle`, `keywords`, `promoText`, `videoUrl`).
 3. **Localized screenshots (`store-listing/<lang>/*.png` or `public/store/<lang>/*.png`):** Checked by `auditExtension()` against store dimension rules (e.g. `1280×800` or `640×400` for Chrome/Edge/Opera).
 4. **Generate & sync:** `generateStoreListing(rootDir, { write: true })` resolves `__MSG_*__`, checks store-specific character limits, and writes both `STORE_LISTING.md` and `store-listing.json`. For Firefox AMO, `publishExtension({ target: "firefox", syncListingMetadata: true, ... })` pushes localized `name`, `summary`, and `description` via AMO v5 `PATCH`.
 
 ## Cross-Browser Testing Matrix (Preview vs Native)
 
-| Capability | Simulated Preview (`bunext dev` + `createFakeBrowserApi()`) | Native Extension Runner (`runBrowserFixture` / Browser) |
+| Capability | Simulated Preview (`extkit dev` + `createFakeBrowserApi()`) | Native Extension Runner (`runBrowserFixture` / Browser) |
 | :--- | :--- | :--- |
 | Popup / Options / SidePanel UI & DOM | Yes (fast, works in any browser/WebKit) | Yes |
 | `storage` & `i18n` state flows | Yes (in-memory fake adapter) | Yes (real browser storage) |
@@ -71,19 +71,19 @@ Use simulated previews (see `examples/web-demo/`) for rapid UI/WebKit checks, an
 
 Apple distributes Safari Web Extensions inside a native app container (`.ipa` / `.pkg`), **not** as a standalone `.zip`:
 
-1. **Build WebExtension assets:** `bun run build` / `bunext build --browser safari` -> `dist/safari-mv3/`.
+1. **Build WebExtension assets:** `bun run build` / `extkit build --browser safari` -> `dist/safari-mv3/`.
 2. **Generate Xcode project:** Call `convertSafariExtension({ outDir: "dist/safari-mv3", projectLocation: "safari-xcode", appName: "MyExt", bundleIdentifier: "com.example.myext" })` (verifies `manifest.json` in `outDir`, reports `stage`, `outDir`, `manifestPath`, and `requiresMacOS`, and runs `xcrun safari-web-extension-converter` on macOS).
 3. **Archive & sign:** Run `xcodebuild -scheme MyExt archive` and export a signed `.ipa` (iOS) or `.pkg` (macOS).
-4. **Upload:** Submit the `.ipa`/`.pkg` via Xcode Organizer or `xcrun altool --upload-app` (not `bunext pack` `.zip`).
-5. **Localize App Store metadata:** Run `bunext listing --browser safari --write` to validate Safari limits (`name ≤ 30`, `subtitle ≤ 30`, `keywords ≤ 100`, `promoText ≤ 170`) and manage localizations in App Store Connect.
+4. **Upload:** Submit the `.ipa`/`.pkg` via Xcode Organizer or `xcrun altool --upload-app` (not `extkit pack` `.zip`).
+5. **Localize App Store metadata:** Run `extkit listing --browser safari --write` to validate Safari limits (`name ≤ 30`, `subtitle ≤ 30`, `keywords ≤ 100`, `promoText ≤ 170`) and manage localizations in App Store Connect.
 
 ## Svelte Client Component Testing in `bun test`
 
 In Bun, `import { mount } from "svelte"` defaults to the server export (`lifecycle_function_unavailable`) and `.svelte` files are not compiled unless preloaded:
 
 ```bash
-bun test --conditions=browser --preload bunext/svelte-test
+bun test --conditions=browser --preload extkitjs/svelte-test
 ```
 
 - `--conditions=browser` selects Svelte's browser/client runtime (`mount()`, `unmount()`).
-- `--preload bunext/svelte-test` registers `sveltePlugin()` via `Bun.plugin()` so `.svelte` and `.svelte.ts` files compile with `generate: "client"` during tests.
+- `--preload extkitjs/svelte-test` registers `sveltePlugin()` via `Bun.plugin()` so `.svelte` and `.svelte.ts` files compile with `generate: "client"` during tests.

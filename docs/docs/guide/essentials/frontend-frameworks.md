@@ -1,13 +1,13 @@
 # Frontend Frameworks
 
-`bunext` works with vanilla TypeScript out of the box and provides first-class integrations for React, Vue, Svelte, Solid, Tailwind CSS, and UnoCSS.
+`extkit` works with vanilla TypeScript out of the box and provides first-class integrations for React, Vue, Svelte, Solid, Tailwind CSS, and UnoCSS.
 
 ## React 19 + React Compiler
 
 Enable Bun's native React Compiler in `bunext.config.ts`:
 
 ```ts
-import { defineConfig } from "bunext";
+import { defineConfig } from "extkitjs";
 
 export default defineConfig({
   reactCompiler: true,
@@ -17,22 +17,22 @@ export default defineConfig({
 Or scaffold a React project directly:
 
 ```bash
-bunx bunext init my-react-ext --template react-ts
+bunx extkitjs init my-react-ext --template react-ts
 ```
 
-## Built-in `bunext/frameworks` Plugins
+## Built-in `extkitjs/frameworks` Plugins
 
-Import framework adapters from `bunext/frameworks`:
+Import framework adapters from `extkitjs/frameworks`:
 
 ```ts
-import { defineConfig } from "bunext";
+import { defineConfig } from "extkitjs";
 import {
   vuePlugin,
   sveltePlugin,
   tailwindPlugin,
   solidPlugin,
   unocssPlugin,
-} from "bunext/frameworks";
+} from "extkitjs/frameworks";
 
 export default defineConfig({
   plugins: [

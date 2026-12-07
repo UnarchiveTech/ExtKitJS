@@ -1,108 +1,236 @@
 # API Reference
 
-Complete reference for `bunext` v1.0.0 CLI commands ([`src/cli.ts`](../../src/cli.ts)) and TypeScript package exports (`bunext`, `bunext/client`, `bunext/react`, `bunext/frameworks`).
+Complete reference for the `extkit` CLI ([`src/cli.ts`](../../src/cli.ts)) and the TypeScript exports of the `extkitjs` package: `extkitjs`, `extkitjs/client`, `extkitjs/react`, `extkitjs/storage`, `extkitjs/testing`, `extkitjs/frameworks`, and `extkitjs/svelte-test`.
 
 ## CLI Commands
 
+Every command accepts `--browser, -b <chrome\|firefox\|firefox-android\|safari\|edge\|opera>` and `--mv <2\|3>`; `--json` switches machine-readable output where a command supports it. `--debug` and `--mode` are read by `build` only.
+
+### Scaffold, build & ship
+
 | Command | Flags | Description |
 | :--- | :--- | :--- |
-| `bunext init [dir]` | `--template, -t <vanilla-ts\|react-ts\|vue-ts\|svelte-ts\|solid-ts\|webmcp>` | Scaffold a new `bunext` extension project |
-| `bunext dev [dir]` | `--browser, -b`, `--mv <2\|3>`, `--port, -p`, `--open, -o` | Start watch build + WebSocket reload/CSS hot-swap server |
-| `bunext build [dir]` | `--browser, -b`, `--mv <2\|3>`, `--all`, `--matrix`, `--analyze` | Build production extension bundle(s) + `manifest.json` |
-| `bunext pack [dir]` | `--browser, -b`, `--mv <2\|3>`, `--zip <path>` | Build and archive into `.zip` or `.xpi` (blocks `key.pem`/`.env*`) |
-| `bunext publish` | `--target <chrome\|firefox\|edge>`, `--zip <path>`, `--channel`, `--poll`, `--dry-run` | Upload packaged archive using env credentials |
-| `bunext test [args...]` | Any `bun test` flags | Run `bun test` with `BUNEXT_ROOT_DIR` configured |
-| `bunext audit [dir]` | `--browser, -b`, `--mv <2\|3>`, `--prev <manifest>`, `--strict`, `--baseline` | Audit permissions, locale parity, manifest schema, and CSP blockers |
-| `bunext prepare [dir]` | `--browser, -b`, `--mv <2\|3>` | Generate `.bunext/types/imports.d.ts` (including `I18nMessageKey`) |
-| `bunext mcp [dir]` | `--browser, -b`, `--mv <2\|3>`, `--serve` | Inspect WebMCP tools or run MCP stdio server (`--serve`) |
-| `bunext check [dir]` | — | Scan an existing WXT repo (including monorepos) for migration blockers |
-| `bunext migrate [dir]` | `--from <wxt\|plasmo\|extension>`, `--dry-run` | Auto-detect or migrate a WXT, Plasmo, or Extension.js project |
-| `bunext version` | `--version`, `-v` | Print current `bunext` version |
+| `extkit init [dir]` | `--template, -t <vanilla-ts\|react-ts\|vue-ts\|svelte-ts\|solid-ts\|webmcp\|workflow>`, `--native-host`, `--target huawei-desktop`, `--force, -f`, `--json` | Scaffold a project; opens an interactive wizard on a TTY when no `--template` is given |
+| `extkit dev [dir]` | `--browser`, `--mv`, `--port, -p`, `--open, -o [popup\|options\|sidepanel\|newtab\|devtools\|sandbox]`, `--device [id]`, `--save`, `--drop-console`, `--vendor-version`, `--copy-ignore`, `--compile-ignore` | Watch build + WebSocket reload/CSS hot-swap server, optional browser launch |
+| `extkit build [dir]` | `--browser`, `--mv`, `--all`, `--matrix`, `--analyze`, `--targets <chrome-mv3,...>`, `--target <plasmo-spec>`, `--filter-entrypoint`, `--affected`, `--changed <files>`, `--drop-console`, `--vendor-version`, `--copy-ignore`, `--compile-ignore`, `--mode`, `--save`, `--debug` | Build production bundle(s) and `manifest.json` |
+| `extkit pack [dir]` | `--browser`, `--mv`, `--from-build <dir>`, `--zip <path>`, `--prev <manifest>`, `--filename <tpl>`, `--allow-escalation`, `--vendor-version`, `--copy-ignore`, `--compile-ignore` | Archive a build into `.zip` / `.xpi` after an audit gate |
+| `extkit publish` | `--target <chrome\|firefox\|edge>`, `--zip <path>`, `--channel <listed\|unlisted\|beta>`, `--against-store <chrome\|firefox>`, `--prev <manifest>`, `--allow-escalation`, `--poll`, `--dry-run` | Upload to a store using env credentials (builds and packs when `--zip` is omitted) |
+| `extkit start [dir]` | `--browser`, `--mv` | Production build, then launch the target browser with the extension loaded |
+| `extkit preview [dir]` | `--browser`, `--port`, `--json` | Build, then serve the output over `http://127.0.0.1:<port>/` |
+| `extkit install [dir]` | `--browser`, `--device <id>`, `--from-build <dir>`, `--dry-run`, `--json` | Install the build on a connected device (Android/iOS/HarmonyOS) |
+| `extkit safari [dir]` | `--app-name`, `--bundle-id`, `--team`, `--macos-only`, `--force`, `--dry-run`, `--json` | Convert Safari assets into an Xcode project via `xcrun` |
+
+### Test, audit & diagnostics
+
+| Command | Flags | Description |
+| :--- | :--- | :--- |
+| `extkit test [dir]` | `--browser, -b`, any `bun test` flag | Run `bun test` with `BUNEXT_ROOT_DIR` set; scaffolds a starter E2E test when none exist |
+| `extkit audit [dir]` | `--browser`, `--mv`, `--prev <manifest>`, `--strict`, `--baseline <file>`, `--fix`, `--reviewer-notes`, `--json` | Permission, locale-parity, manifest-schema and CSP checks |
+| `extkit doctor [dir]` | `--browser`, `--mv`, `--json` | Environment and generated-artifact health checks |
+| `extkit env [dir]` | `--browser`, `--mv` | Print resolved config, output dir and discovered entrypoints as JSON |
+| `extkit clean [dir]` | `--profile`, `--all` | Remove `outDir` (and dev browser profiles with `--profile`/`--all`) |
+| `extkit prepare [dir]` | `--browser`, `--mv` | Generate `.bunext/types/imports.d.ts`, including `I18nMessageKey` |
+| `extkit listing [dir]` | `--browser`, `--mv`, `--write` | Render (or write) localized store listing metadata |
+| `extkit mcp [dir]` | `--serve` | Inspect WebMCP tools, or run the MCP stdio server |
+| `extkit check [dir]` | `--json` | Scan a WXT project for migration blockers |
+| `extkit inspect <entrypoint> [dir]` | `--browser`, `--mv` | Print resolved manifest contribution and metadata for one entrypoint |
+| `extkit smoke [dir]` | `--browser`, `--json` | Run the built output through a browser fixture (allowed/excluded URL matching plus a background-reply assertion) |
+| `extkit verify-determinism [dir]` | `--browser`, `--mv`, `--json` | Rebuild twice and compare output hashes byte for byte |
+| `extkit capabilities [target]` | `--tier <1\|2\|3\|4>`, `--json` | Print CLI/Bun versions, the adapter matrix, control-bridge actions and feature flags |
+
+### Migration, parity & rehearsal
+
+| Command | Flags | Description |
+| :--- | :--- | :--- |
+| `extkit migrate [dir]` | `--from <wxt\|plasmo\|extension\|crxjs\|vite-web-extension\|bedframe>`, `--write`, `--dry-run`, `--verify`, `--mv2-to-mv3`, `--json` | Detect and rewrite a project onto `extkit` (dry-run by default) |
+| `extkit parity <expectedOutDir> [actualOutDir]` | `--browser`, `--mv`, `--json` | Compare two build outputs file by file |
+| `extkit rehearse <wxtOutDir> <extkitOutDir>` | `--browser` | Full migration rehearsal with pass/fail report |
+| `extkit upgrade-rehearse <prevOutDir> <nextOutDir>` | `--browser` | Rehearse an upgrade between two builds |
+| `extkit bundle [dir]` | `--browser`, `--zip`, `--prev`, `--vendor-version`, `--copy-ignore`, `--compile-ignore` | Copy the archive into `dist/submission-bundle/` with its SHA-256 and metadata |
+| `extkit compat [target]` / `extkit compatibility` | `--tier`, `--check`, `--probe`, `--json` | Capability matrix, adapter compatibility check, or diagnostic probe scaffold |
+| `extkit devices` | `--platform <android\|ios\|harmonyos\|all>`, `--json` | Discover connected devices through adb / hdc / simctl |
+
+### Runtime control (control bridge)
+
+These commands talk to a running `extkit dev` session over its control bridge.
+
+| Command | Arguments / flags | Description |
+| :--- | :--- | :--- |
+| `extkit reload` | `--json` | Reload the extension in the connected browser |
+| `extkit navigate <url>` | `--json` | Navigate the active tab |
+| `extkit open <url>` | `--json` | Open a URL in a new tab |
+| `extkit eval <expression>` | `--json` | Evaluate JavaScript in the runtime |
+| `extkit act` | `--json` | Trigger the extension action popup in the connected runtime; takes no arguments |
+| `extkit logs` | `--level`, `--limit`, `--format <json\|ndjson>`, `--json` | Read the session log ring buffer |
+| `extkit storage <get\|set\|remove> [key] [value]` | `--json` | Read or mutate extension storage |
+| `extkit telemetry [status\|enable\|disable\|clear]` | `--json` | Inspect or toggle local telemetry |
+| `extkit version` | `--version, -v` | Print the CLI version |
+| `extkit help` | `--help, -h` | Print the full usage block |
+
+The bridge also exposes `status`, `ping` and `logs:clear` (listed by `extkit capabilities`); they have no CLI verb. Every control command fails with a clear error when no `extkit dev` session is running.
 
 ---
 
-## `bunext` (Main Exports)
+## `extkitjs` (Main Exports)
 
-Imported from `"bunext"` ([`src/index.ts`](../../src/index.ts)):
+Imported from `"extkitjs"` ([`src/index.ts`](../../src/index.ts)):
 
-### Configuration & Build Pipeline
+### Configuration & build
 - `defineConfig(config: BunextConfig): BunextConfig`
 - `defineBunextModule(mod: BunextModule): BunextModule`
-- `loadConfig(rootDir?: string, overrides?: LoadConfigOverrides): Promise<ResolvedBunextConfig>`
-- `buildExtension(rootDir?: string, options?: BuildOptions): Promise<BuildResult>`
-- `startDevServer(rootDir?: string, options?: DevOptions): Promise<DevServerHandle>`
-- `classifyDevChange(changedFile?: string): DevModeChange`
-- `discoverEntrypoints(entrypointsDir: string): Promise<DiscoveredEntrypoint[]>`
-- `prepareProject(rootDir?: string, options?: LoadConfigOverrides)`
-- `zipDirectory(sourceDir: string, outPath: string): Promise<string>`
+- `loadConfig(rootDir?, overrides?)`, `saveProjectDefaults(rootDir, defaults)`
+- `createExtkitLogger(config)`
+- `buildExtension(rootDir?, options?)`, `buildTargets(rootDir?, options?)` (targets via `options.targets`)
+- `startDevServer(rootDir?, options?)`, `classifyDevChange(changedFile?)`
+- `discoverEntrypoints(entrypointsDir)`, `prepareProject(rootDir?, overrides?)`
+- `findAffectedExtensions(rootDir, changedFiles)`, `findCaseMismatchImports(rootDir)`
+- `deduplicateSharedCssChunks`, `scopePluginToPasses`
+
+### Manifest, packaging & publishing
+- `ContentSecurityPolicy`, `explainManifestPermissions(manifest, ctx)`, `resolveVendorManifestKeys(manifest, browser)`
+- `zipDirectory(sourceDir, outPath)`, `readZipEntry(archivePath, entry)`, `getPackFileExtension(browser)`, `formatPackFilename(template, meta)`
+- `createSubmissionBundle(options)`, `generateUpdateManifest(options)`
 - `publishExtension(options)`
+- `generateStoreListing(rootDir?, options?)`
 - `convertSafariExtension(options)`
-- `ContentSecurityPolicy`
 
-### Auditing, Migration & Testing
-- `auditExtension(rootDir?: string, options?: AuditOptions): Promise<AuditReport>`
-- `checkWxtProject(rootDir?: string)`
-- `detectSourceFramework(rootDir?: string): FrameworkDetectionResult`
-- `isPlasmoProject(rootDir: string): boolean`
-- `discoverPlasmoEntrypoints(rootDir: string): Promise<DiscoveredEntrypoint[]>`
-- `migratePlasmoProject(rootDir?: string, options?: { dryRun?: boolean })`
-- `isExtensionJsProject(rootDir: string): boolean`
-- `migrateExtensionJsProject(rootDir?: string, options?: { dryRun?: boolean })`
-- `inspectAgentTools(srcDir: string)`
-- `handleMcpRequest`, `startMcpServer`
-- `findBrowserExecutable(browser: BrowserTarget)`
-- `launchExtensionBrowser(rootDir: string, outDir: string, browser?: BrowserTarget, devReloadPort?: number)`
-- `runExtension(rootDir?: string, options?: { browser?: BrowserTarget; manifestVersion?: 2 | 3 })`
+### Auditing, diagnostics & release safety
+- `auditExtension(rootDir?, options?)`, `generateReviewerNotes(report)`
+- `runDoctor(rootDir?, options?)`
+- `compareBuildOutputs(expectedDir, actualDir)`, `inspectEntrypoint(rootDir, query, options?)`
+- `verifyDeterministicBuild(rootDir?, options?)`
+- `rehearseMigration(expectedDir, actualDir, options?)`, `rehearseUpgrade(prevDir, nextDir, options?)`
+- `verifyMigration(rootDir, options?)`, `runSmokeCheck(builtDir, options?)`, `createFailureReport(input)`
+- `runBrowserFixture(spec)`, `launchTestExtension(options?)`
+
+### Migration
+- `checkWxtProject(rootDir?)`, `migrateWxtProject(rootDir?, options?)`
+- `isPlasmoProject`, `discoverPlasmoEntrypoints`, `migratePlasmoProject`, `parsePlasmoTargetSpec`, `readPlasmoTargets`
+- `detectPlasmoParcelrcWarning`, `detectPlasmoFeatureWarnings`
+- `detectSourceFramework`, `resolveExtensionPackageRoot`
+- `isExtensionJsProject`, `migrateExtensionJsProject`, `detectExtensionJsRspackWarning`
+- `isCrxjsProject`, `migrateCrxjsProject`, `isViteWebExtProject`, `migrateViteWebExtProject`
+- `isBedframeProject`, `migrateBedframeProject`, `upgradeManifestMv2ToMv3`
+
+### Control bridge & telemetry
+- `startControlBridge(options)`, `connectControlBridge(options)`, `readControlSession(rootDir)`, `sendControlCommand(rootDir, action, payload)`, `getControlSessionPath(rootDir)`
+- `LogRingBuffer`
+- `isTelemetryEnabled`, `setTelemetryEnabled(enabled, rootDir?)`, `recordTelemetryEvent(event, data?, rootDir?)`, `getTelemetryStatus(rootDir?)`, `clearTelemetry(rootDir?)`
+
+### Browser, devices & adapters
+- `findBrowserExecutable(browser)`, `launchExtensionBrowser(rootDir, outDir, browser?, devReloadPort?, options?)`, `runExtension(rootDir?, options?)`
 - `WebDriverBiDiClient`
-- `createExtensionTestContext(rootDir?: string, options?: BuildOptions): Promise<ExtensionTestContext>`
-- `createFakeStorage(): FakeStorageArea`
-- `createFakeBrowserApi(extensionId?: string): FakeBrowserApi`
+- `discoverDevices`, `installOnDevice`, `parseAdbDevicesOutput`, `parseHdcTargetsOutput`, `parseSimctlDevicesOutput`, `formatDevicesReport`, `formatDeviceInstallResult`, `scaffoldDiagnosticProbeExtension`
+- `defineBrowserAdapter`, `BrowserAdapterRegistry`, `BUILTIN_BROWSER_ADAPTERS`, `defaultAdapterRegistry`, `getCompatibilityMatrix`, `formatCompatMatrix`, `checkAdapterCompatibility`, `formatCompatCheckReport`
 
-### BunPlugins & Vite Compatibility
-- `createAutoImportsPlugin()`
-- `createJsoncPlugin()`
-- `createQueryImportsPlugin(workerEntries?: Map<string, string>, rootDir?: string)`
-- `fromVitePlugin(vitePlugin)`
-- `fromUnplugin(unpluginFactory, options?)`
-- `createRpcPlugin(context: "background" | "client")`
-- `vuePlugin`, `sveltePlugin`, `tailwindPlugin`, `solidPlugin`, `unocssPlugin`
+### Runtime helpers
+All `extkitjs/client` helpers (entrypoint/UI, RPC, storage, i18n, WebMCP) are re-exported from `extkitjs` for convenience; see the `extkitjs/client` section below for the full list.
 
-### Key Types (`bunext`)
-- `BrowserTarget = "chrome" | "firefox" | "firefox-android" | "safari"`
-- `ManifestVersion = 2 | 3`
-- `BuildMode = "development" | "production"`
-- `BundlerBackend = "bun" | "vite"`
-- `EntrypointKind = "background" | "content" | "popup" | "options" | "sidepanel" | "newtab" | "devtools" | "sandbox" | "offscreen" | "dnr" | "unlisted"`
-- `BunextConfig`, `ResolvedBunextConfig`, `BunextHooks`, `BunextModule`, `PerformanceBudgetsConfig`, `ManifestEnv`, `DiscoveredEntrypoint`, `BuildResult`, `BuildSessionCache`, `DevServerHandle`, `DevModeChange`, `RpcPortChannel`
+### Plugins & bundler compatibility
+- `createAutoImportsPlugin()`, `createJsoncPlugin()`, `createQueryImportsPlugin(...)`
+- `fromVitePlugin`, `fromRollupPlugin`, `fromRolldownPlugin`, `fromEsbuildPlugin`, `fromUnplugin`
+- `createRpcPlugin(context)`
+- `vuePlugin`, `sveltePlugin`, `tailwindPlugin`, `solidPlugin`, `unocssPlugin`, `packedLocalesPlugin`
+
+### WebMCP, RPC, storage & i18n
+- `defineAgentTool`, `getAgentTools`, `executeAgentTool`, `unregisterAgentTool`, `provideAgentContext`, `clearAgentContext`, `inspectAgentTools`
+- `registerRpcService`, `createRpcClient`, `registerMainWorldRpcRelay`, `createMainWorldRpcClient`, `registerRpcPort`, `createRpcPortClient`
+- `storage`, `i18n`, `browser`
+- `collectUsedI18nKeys`, `pruneUnusedLocaleKeys`
+- `handleMcpRequest`, `startMcpServer`
+
+### Testing
+- `createExtensionTestContext(rootDir?, options?)`
+- `createFakeStorage()`, `createFakeBrowserApi(extensionId?)`, `simulateServiceWorkerRestart(fakeBrowser)`
+- `splitShadowRootCss(css)`
+- `initProject(dir, template, options?)`
 
 ---
 
-## `bunext/client` Exports
+## `extkitjs/client` Exports
 
-Browser-safe runtime helpers exported from `"bunext/client"` (and re-exported via `#imports`):
+Browser-safe runtime helpers exported from `"extkitjs/client"` and re-exported through `#imports` ([`src/client.ts`](../../src/client.ts)):
 
-- **Entrypoints & UI**: `defineBackground`, `defineContentScript`, `defineUnlistedScript`, `injectScript`, `createContentScriptContext`, `createShadowRootUi`, `registerRuntimeContentScript`, `splitShadowRootCss`
-- **Net & App Config**: `defineNetRules`, `defineAppConfig`, `useAppConfig`
-- **Offscreen, UserScripts & SidePanel**: `ensureOffscreenDocument`, `registerUserScript`, `executeUserScript`, `openSidePanel`
+- **Entrypoints & UI**: `defineBackground`, `defineContentScript`, `defineUnlistedScript`, `injectScript`, `createContentScriptContext`, `createShadowRootUi`, `createIntegratedUi`, `createIframeUi`, `MatchPattern`, `defineWxtPlugin`, `getEntrypoint`, `registerRuntimeContentScript`, `splitShadowRootCss`
+- **Net & app config**: `defineNetRules`, `defineAppConfig`, `useAppConfig`
+- **Offscreen, user scripts & side panel**: `ensureOffscreenDocument`, `registerUserScript`, `executeUserScript`, `openSidePanel`, `keepAlive`
 - **W3C WebMCP**: `defineAgentTool`, `getAgentTools`, `executeAgentTool`, `unregisterAgentTool`, `provideAgentContext`, `clearAgentContext`
 - **RPC**: `registerRpcService`, `createRpcClient`, `registerMainWorldRpcRelay`, `createMainWorldRpcClient`, `registerRpcPort`, `createRpcPortClient`
+- **Dev control bridge**: `connectControlBridge` — answers `act` and `storage` command frames from a running `extkit dev` session (or your own bridge)
 - **Platform APIs**: `storage`, `browser`, `i18n`
-- **Types**: `BackgroundDefinition`, `ContentScriptContext`, `ContentScriptDefinition`, `UnlistedScriptDefinition`, `InjectScriptOptions`, `ShadowRootUiOptions`, `ShadowRootUi`, `RuntimeContentScriptOptions`, `DeclarativeNetRule`, `OffscreenDocumentOptions`, `UserScriptOptions`, `ExecuteUserScriptOptions`, `OpenSidePanelOptions`, `AgentToolAnnotations`, `AgentToolDefinition`, `ModelContextClient`, `WebModelContext`
+- **Plasmo runtime shims**: `Storage`, `SecureStorage`, `PlasmoPersistentStorage` (alias `PersistStorage`), `sendToBackground`, `sendToContentScript`, `sendToActiveContentScript`, `relay`, `relayMessage`, `sendToBackgroundViaRelay`, `sendViaRelay`, `getPort`, `removePort`, `listenPort`, `listenMessage`, `mountPlasmoCsui`, `startElementSelector`, `requestHostPermissions`, `hasHostPermissions`, `cacheBustUrl`
+
+### Types
+`BackgroundDefinition`, `ContentScriptContext`, `ContentScriptDefinition`, `UnlistedScriptDefinition`, `ShadowRootUi*` / `IntegratedUi*` / `IframeUi*` options and handles, `RuntimeContentScriptOptions`, `DeclarativeNetRule`, `OffscreenDocumentOptions`, `UserScriptOptions`, `ExecuteUserScriptOptions`, `OpenSidePanelOptions`, `AgentToolAnnotations`, `AgentToolDefinition`, `ModelContextClient`, `WebModelContext`, `RpcPortChannel`, and the `Plasmo*` message/CSUI/anchor types.
 
 ---
 
-## `bunext/react` Exports
+## `extkitjs/react` Exports
 
-- `useStorage<T>(itemOrKey: StorageItem<T> | string, initialValue?: T): [T | undefined, (value: T | ((prev: T | undefined) => T)) => Promise<void>, () => Promise<void>]`
+React hooks from `"extkitjs/react"` ([`src/react.ts`](../../src/react.ts)):
+
+- `useStorage<T>(itemOrKey, initialValue?): [T | undefined, setValue, removeValue]` — accepts a `StorageItem<T>` or a Plasmo-style key (`"theme"`, `"sync:count"`); returns a tuple, not Plasmo's object
+- `useMessage<TReq, TRes>(handler)` — `@plasmohq/messaging/hook` parity, returns `{ data }`
+- `usePort<TReq, TRes>(name)` — long-lived background port, returns `{ data, send, listen }`
+- `useMessageRelay(req)` / `useRelay(req, onMessage?)` — `relayMessage` and raw `window.postMessage` bridges
+- `useHashedState<T>(key, initialValue)` — `window.location.hash`-synced state (also the default export)
+- `useSelector()` — interactive DOM element picker, returns `{ element, isSelecting, start, stop }`
+- `usePersistent<T>(key, initialValue?)` — alias of `useStorage` for `@plasmohq/persistent`
+- `usePermissionRequest(origins)` — returns `{ granted, request }`
 
 ---
 
-## `bunext/frameworks` Exports
+## `extkitjs/storage` Exports
 
-Framework `BunPlugin` adapters exported from `"bunext/frameworks"`:
+- `storage` ([`src/storage.ts`](../../src/storage.ts)):
+  - `defineItem<T>(fullKey, { fallback, version?, migrations?, onMigrationComplete? })` → `{ key, getValue, setValue, removeValue, watch }`
+  - `defineSecureItem<T>(fullKey, { password, salt?, ... })` — AES-GCM via WebCrypto/PBKDF2
+  - `subscribe(item, onValue)` — framework-agnostic hydration + change subscription
+- **Types**: `StorageAreaName`, `StorageItem<T>`, `StorageItemOptions<T>`, `SecureStorageItemOptions<T>`
 
-- `vuePlugin(rootDir?: string): BunPlugin`
-- `sveltePlugin(rootDir?: string): BunPlugin`
-- `tailwindPlugin(rootDir?: string): BunPlugin`
-- `solidPlugin(rootDir?: string): BunPlugin`
-- `unocssPlugin(rootDir?: string): BunPlugin`
+Keys use the `area:key` form (`local:`, `sync:`, `session:`, `managed:`); a bare key defaults to `local`.
+
+---
+
+## `extkitjs/testing` Exports
+
+- `createExtensionTestContext(rootDir?, options?)` → `{ build, manifest, storage, readOutput, getPopupHtml }`
+- `createFakeBrowserApi(extensionId?)`, `createFakeStorage()`, `simulateServiceWorkerRestart(fakeBrowser)`
+- `fakeBrowser` — shared fake API singleton with `.reset()`
+- **Types**: `ExtensionTestContext`, `FakeBrowserApi`, `FakeBrowserApiOptions`, `FakeStorageArea`, `InstalledDetails`
+
+`launchTestExtension()` (real browser E2E) is exported from the main `"extkitjs"` entry.
+
+---
+
+## `extkitjs/frameworks` Exports
+
+Framework `BunPlugin` adapters from `"extkitjs/frameworks"` ([`src/frameworks.ts`](../../src/frameworks.ts)):
+
+- `vuePlugin(rootDir?)`, `sveltePlugin(rootDir?)`, `tailwindPlugin(rootDir?)`, `solidPlugin(rootDir?)`, `unocssPlugin(rootDir?)`, `packedLocalesPlugin(rootDir?)`
+
+## `extkitjs/svelte-test`
+
+- `registerSvelteTestPlugin(rootDir?)` — registers `sveltePlugin()` with `Bun.plugin()` so `.svelte` files compile client-side in tests:
+
+```bash
+bun test --conditions=browser --preload extkitjs/svelte-test
+```
+
+---
+
+## Key Types (`extkitjs`)
+
+- `BrowserTarget = "chrome" | "firefox" | "firefox-android" | "safari" | "edge" | "opera"`
+- `ManifestVersion = 2 | 3`
+- `BundlerBackend = "bun" | "vite"`
+- `EntrypointKind = "background" | "content" | "popup" | "options" | "sidepanel" | "newtab" | "devtools" | "sandbox" | "offscreen" | "dnr" | "unlisted" | ...`
+- `BunextConfig`, `ResolvedBunextConfig`, `BunextHooks`, `BunextModule`, `BunextPlugin`, `PerformanceBudgetsConfig`, `ManifestEnv`, `WebExtConfig`, `DevServerConfig`, `SafariConfig`, `FoldersConfig`, `LogLevel`, `LogFormat`
+- `DiscoveredEntrypoint`, `BuildResult`, `RpcPortChannel`
+- `ControlAction`, `ControlBridgeHandle`, `ControlBridgeOptions`, `ControlLogEntry`, `ControlLogQuery`, `ControlSessionInfo`, `ControlBridgeClientHandle`, `ControlBridgeClientOptions`
+- `SafariConvertOptions`, `SafariConvertResult`, `SafariConvertStage`
+- `DoctorCheck`, `DoctorReport`, `BuildParityReport`, `DeterministicBuildReport`, `EntrypointInspectResult`
+- `ConnectedDevice`, `DeviceDiscoveryReport`, `DeviceInstallResult`, `DevicePlatform`, `DiagnosticProbeResult`
+- `BrowserAdapter`, `AdapterCapabilities`, `AdapterCompatFinding`, `CompatibilityMatrixReport`, `SupportTier`
+
+> `bunext.config.ts` / `.bunextrc.json` and the generated `.bunext/` directory keep their historical names; the CLI accepts `extkit`, `extkitjs` and `bunext` as binary names.

@@ -146,7 +146,8 @@ export function sveltePlugin(rootDir = process.cwd()): BunPlugin {
           throw new Error("sveltePlugin requires `svelte` to be installed.");
         }
         const rawSource = await Bun.file(args.path).text();
-        const cacheKey = `${Bun.hash(args.path).toString(36)}-${Bun.hash(rawSource).toString(36)}`;
+        const cacheRevision = `svelte-plugin-v2:${compiler.VERSION ?? "unknown"}:${Bun.version}`;
+        const cacheKey = `${Bun.hash(args.path).toString(36)}-${Bun.hash(rawSource).toString(36)}-${Bun.hash(cacheRevision).toString(36)}`;
         const cacheFile = join(cacheDir, `${cacheKey}.json`);
         if (existsSync(cacheFile)) {
           try {

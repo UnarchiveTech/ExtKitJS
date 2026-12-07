@@ -1,6 +1,6 @@
 # Assets & URLs
 
-Understanding how `bunext` resolves static files vs. imported assets prevents 404 errors in extension pages and content scripts.
+Understanding how `extkit` resolves static files vs. imported assets prevents 404 errors in extension pages and content scripts.
 
 ## Three Import Forms
 

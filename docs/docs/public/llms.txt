@@ -1,5 +1,7 @@
-# bext — Bun-Native Web Extension Framework (v1.0.0)
+# ExtKitJS — Bun-Native Web Extension Framework (v1.0.0)
 
+> Website: https://extkitjs.dev
+> Docs: https://docs.extkitjs.dev
 > Fast, batteries-included browser extension framework powered by Bun 1.4+ and oxc-parser.
 > Targets Chrome (MV3/MV2), Firefox (MV3/MV2, .xpi), and Safari WebExtensions.
 
@@ -8,12 +10,14 @@
 - Home: /
 - Introduction: /guide/introduction
 - Installation & CLI Setup: /guide/installation
-- Benchmarks (WXT vs bext): /guide/benchmarks
+- Benchmarks (WXT vs extkit): /guide/benchmarks
 - Entrypoints & Manifest: /guide/essentials/entrypoints
 - Target Browsers & Manifest Versions: /guide/essentials/target-browsers
 - Configuration & Hooks: /guide/essentials/configuration
 - Frontend Frameworks (React, Vue, Svelte, Solid, Tailwind, UnoCSS): /guide/essentials/frontend-frameworks
 - Dev, Test, Audit & Pack: /guide/essentials/dev-and-testing
+- Audit & Doctor Finding Codes: /guide/essentials/finding-codes
+- Environment & Store Credentials: /guide/essentials/environment-and-credentials
 - Migrating from WXT: /guide/migration-from-wxt
 - Storage (`storage.defineItem`): /storage
 - Internationalization (`i18n.t`): /i18n
@@ -21,16 +25,16 @@
 - Typed RPC & Declarative Net Request (`*.rpc.ts`, `*.dnr.ts`): /rpc-and-dnr
 - WebAssembly (`.wasm`): /wasm
 - Examples & Recipes: /examples
-- API Reference (`bext`, `bext/client`, `bext/frameworks`): /api/
+- API Reference (`extkitjs`, `extkitjs/client`, `extkitjs/frameworks`): /api/
 
 ## CLI Quick Reference
 
-- `bext init [dir] --template <vanilla-ts|react-ts|webmcp>`
-- `bext dev [dir] --browser <chrome|firefox> --mv <2|3> --open`
-- `bext build [dir] --browser <chrome|firefox|safari> --mv <2|3>`
-- `bext pack [dir] --browser <chrome|firefox|safari> --mv <2|3>`
-- `bext test [dir]`
-- `bext audit [dir] --prev <old-manifest.json>`
-- `bext prepare [dir]`
-- `bext mcp [dir]`
-- `bext check [wxt-dir]`
+- `extkit init [dir] --template <vanilla-ts|react-ts|webmcp>`
+- `extkit dev [dir] --browser <chrome|firefox> --mv <2|3> --open`
+- `extkit build [dir] --browser <chrome|firefox|safari> --mv <2|3>`
+- `extkit pack [dir] --browser <chrome|firefox|safari> --mv <2|3>`
+- `extkit test [dir]`
+- `extkit audit [dir] --prev <old-manifest.json>`
+- `extkit prepare [dir]`
+- `extkit mcp [dir]`
+- `extkit check [wxt-dir]`

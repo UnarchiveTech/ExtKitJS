@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { packedLocalesPlugin } from "./frameworks";
 import { prepareProject } from "./prepare";
-import type { BunextConfig } from "./types";
+import type { BunextConfig, BunextPlugin } from "./types";
 
 const WXT_CONFIG_FILES = [
   "wxt.config.ts",
@@ -11,6 +12,12 @@ const WXT_CONFIG_FILES = [
   "wxt.config.js",
   "wxt.config.mjs",
 ] as const;
+
+/**
+ * `Bun.Glob` does not expand a globstar inside a brace alternative, so each
+ * locale layout is scanned with its own pattern.
+ */
+const LOCALIZED_FILE_GLOBS = ["**/locales/*.json", "**/_locales/*/messages.json"] as const;
 
 export interface WxtMigrationAction {
   kind: "create" | "transform";
@@ -35,15 +42,86 @@ export function isWxtProjectDir(rootDir: string): boolean {
   );
 }
 
+function detectWxtFallbackPlugins(rootDir: string, wxtConfigText: string): BunextPlugin[] {
+  const plugins: BunextPlugin[] = [];
+  let shouldPackLocales =
+    /packedLocalesPlugin|pack[-_]?locales|compress[-_]?locales|locale[-_]?compress/i.test(
+      wxtConfigText,
+    );
+
+  if (!shouldPackLocales) {
+    const localizedFiles = LOCALIZED_FILE_GLOBS.flatMap((pattern) => [
+      ...new Bun.Glob(pattern).scanSync({ cwd: rootDir, onlyFiles: true }),
+    ]);
+    for (const rel of localizedFiles) {
+      const norm = rel.replaceAll("\\", "/");
+      if (
+        norm.includes("node_modules") ||
+        norm.endsWith("/en.json") ||
+        norm === "en.json" ||
+        norm.includes("/_locales/en/")
+      ) {
+        continue;
+      }
+      try {
+        if (statSync(join(rootDir, rel)).size >= 1024) {
+          shouldPackLocales = true;
+          break;
+        }
+      } catch {}
+    }
+  }
+
+  if (shouldPackLocales) {
+    plugins.push(packedLocalesPlugin({ rootDir }));
+  }
+
+  if (wxtConfigText.includes("sharedUiI18nPlugin")) {
+    const bgPath = resolve(rootDir, "src/utils/i18n/i18n-background.ts");
+    const uiPath = resolve(rootDir, "src/utils/i18n/i18n-utils.ts");
+    if (existsSync(bgPath) && existsSync(uiPath)) {
+      const bgNoExt = bgPath.replace(/\.ts$/, "").replaceAll("\\", "/");
+      plugins.push({
+        name: "bunext-shared-ui-i18n",
+        passes: ["html"],
+        setup(builder) {
+          builder.onResolve({ filter: /i18n-background(?:\.[jt]s)?$/ }, (args) => {
+            const raw = args.path.startsWith("@/")
+              ? join(rootDir, "src", args.path.slice(2))
+              : args.importer
+                ? resolve(dirname(args.importer), args.path)
+                : "";
+            const norm = raw.replace(/\.[jt]s$/, "").replaceAll("\\", "/");
+            if (norm === bgNoExt) {
+              return { path: uiPath };
+            }
+            return undefined;
+          });
+        },
+      });
+    }
+  }
+
+  return plugins;
+}
+
 /**
  * Best-effort reader for `wxt.config.{ts,mts,js,mjs}` when `bunext.config.*` is not yet present.
- * Extracts `manifest`, `srcDir`, and `alias` so unmigrated WXT projects keep manifest parity.
+ * Extracts `manifest`, `srcDir`, `alias`, and locale/i18n plugins so unmigrated WXT projects keep parity.
  */
 export async function readWxtConfigFallback(rootDir: string): Promise<BunextConfig | undefined> {
   for (const file of WXT_CONFIG_FILES) {
     const fullPath = join(rootDir, file);
     if (!existsSync(fullPath)) continue;
     const prevCwd = process.cwd();
+    const wxtConfigText = (() => {
+      try {
+        return readFileSync(fullPath, "utf8");
+      } catch {
+        return "";
+      }
+    })();
+    const autoPlugins = detectWxtFallbackPlugins(rootDir, wxtConfigText);
     try {
       process.chdir(rootDir);
       const mod = await import(`${pathToFileURL(fullPath).href}?t=${Date.now()}`);
@@ -52,19 +130,26 @@ export async function readWxtConfigFallback(rootDir: string): Promise<BunextConf
 
       const out: BunextConfig = {};
       if (typeof raw.srcDir === "string") out.srcDir = raw.srcDir;
+      if (typeof raw.publicDir === "string") out.publicDir = raw.publicDir;
+      if (typeof raw.entrypointsDir === "string") out.entrypointsDir = raw.entrypointsDir;
+      if (Array.isArray(raw.filterEntrypoints)) out.filterEntrypoints = raw.filterEntrypoints;
+      if (typeof raw.outDirTemplate === "string") out.outDirTemplate = raw.outDirTemplate;
+      if (raw.webExt && typeof raw.webExt === "object") out.webExt = raw.webExt;
+      if (raw.dev && typeof raw.dev === "object") out.dev = raw.dev;
       if (raw.alias && typeof raw.alias === "object") out.alias = raw.alias;
       if (raw.manifest && (typeof raw.manifest === "object" || typeof raw.manifest === "function")) {
         out.manifest = raw.manifest;
       }
+      if (autoPlugins.length > 0) out.plugins = autoPlugins;
       return out;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`[bunext] Warning: failed to evaluate ${file} (${msg}); falling back to static extraction.`);
+      console.warn(`[extkit] Warning: failed to evaluate ${file} (${msg}); falling back to static extraction.`);
       try {
-        const src = readFileSync(fullPath, "utf8");
-        const srcDirMatch = src.match(/\bsrcDir\s*:\s*["']([^"']+)["']/);
+        const srcDirMatch = wxtConfigText.match(/\bsrcDir\s*:\s*["']([^"']+)["']/);
         const out: BunextConfig = {};
         if (srcDirMatch?.[1]) out.srcDir = srcDirMatch[1];
+        if (autoPlugins.length > 0) out.plugins = autoPlugins;
         return Object.keys(out).length > 0 ? out : undefined;
       } catch {
         return undefined;
@@ -144,7 +229,9 @@ export async function migrateWxtProject(
       const p = join(absRoot, cfgName);
       if (existsSync(p)) {
         const txt = await readFile(p, "utf8").catch(() => "");
-        if (txt.includes("packedLocalesPlugin")) shouldPackLocales = true;
+        if (/packedLocalesPlugin|pack[-_]?locales|compress[-_]?locales|locale[-_]?compress/i.test(txt)) {
+          shouldPackLocales = true;
+        }
         if (/\bvite\s*:\s*\(/.test(txt)) {
           const hints: string[] = [];
           if (/tailwind/i.test(txt)) hints.push("tailwindcss -> tailwindPlugin() (auto-detected)");
@@ -161,24 +248,49 @@ export async function migrateWxtProject(
       }
     }
     if (!shouldPackLocales) {
-      const locGlob = new Bun.Glob("**/locales/*.json");
-      for await (const rel of locGlob.scan({ cwd: absRoot, onlyFiles: true })) {
-        if (rel.includes("node_modules") || rel.endsWith("/en.json") || rel === "en.json") continue;
+      const localizedFiles: string[] = [];
+      for (const pattern of LOCALIZED_FILE_GLOBS) {
+        for await (const rel of new Bun.Glob(pattern).scan({ cwd: absRoot, onlyFiles: true })) {
+          localizedFiles.push(rel);
+        }
+      }
+      for (const rel of localizedFiles) {
+        const norm = rel.replaceAll("\\", "/");
+        if (
+          norm.includes("node_modules") ||
+          norm.endsWith("/en.json") ||
+          norm === "en.json" ||
+          norm.includes("/_locales/en/")
+        ) {
+          continue;
+        }
         if (Bun.file(join(absRoot, rel)).size >= 1024) {
           shouldPackLocales = true;
           break;
         }
       }
     }
-    const hasLocalBunext = existsSync(join(absRoot, "node_modules", "bunext"));
-    const header = hasLocalBunext
-      ? `import { defineConfig${shouldPackLocales ? ", packedLocalesPlugin" : ""} } from "bunext";\n\n`
+    let rootPkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> } = {};
+    const pkgFile = join(absRoot, "package.json");
+    if (existsSync(pkgFile)) {
+      try {
+        rootPkg = JSON.parse(await readFile(pkgFile, "utf8")) as typeof rootPkg;
+      } catch {}
+    }
+    const localPkgName = (["extkitjs", "extkit", "bunext"] as const).find(
+      (name) =>
+        existsSync(join(absRoot, "node_modules", name)) ||
+        Boolean(rootPkg.dependencies?.[name] || rootPkg.devDependencies?.[name]),
+    );
+    const hasLocalFramework = Boolean(localPkgName);
+    const header = hasLocalFramework
+      ? `import { defineConfig${shouldPackLocales ? ", packedLocalesPlugin" : ""} } from "${localPkgName}";\n\n`
       : `const defineConfig = <T,>(c: T): T => c;\n\n`;
     const extraPluginEntry =
-      shouldPackLocales && hasLocalBunext ? `plugins: [packedLocalesPlugin()],\n  ` : "";
+      shouldPackLocales && hasLocalFramework ? `plugins: [packedLocalesPlugin()],\n  ` : "";
     const body = dynamicManifestCode
       ? `{\n  ${extraPluginEntry}${Object.entries(serialized).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v, null, 2)},`).join("\n  ")}${Object.keys(serialized).length ? "\n  " : ""}manifest: ${dynamicManifestCode},\n}`
-      : shouldPackLocales && hasLocalBunext
+      : shouldPackLocales && hasLocalFramework
         ? `{\n  ${extraPluginEntry}${Object.entries(serialized).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v, null, 2)}`).join(",\n  ")}\n}`
         : JSON.stringify(serialized, null, 2);
     const configCode = `${header}export default defineConfig(${body});\n`;
@@ -261,8 +373,8 @@ export async function migrateWxtProject(
         for (const [k, v] of Object.entries(pkgJson.scripts)) {
           if (typeof v !== "string") continue;
           const next = v
-            .replace(/\bwxt\s+zip\b/g, "bunext pack")
-            .replace(/\bwxt\b/g, "bunext")
+            .replace(/\bwxt\s+zip\b/g, "extkit pack")
+            .replace(/\bwxt\b/g, "extkit")
             .replace(/\.output\//g, "dist/");
           if (next !== v) {
             pkgJson.scripts[k] = next;
@@ -274,7 +386,7 @@ export async function migrateWxtProject(
             kind: "transform",
             from: pkgPath,
             to: pkgPath,
-            description: "Update package.json scripts from wxt/.output to bunext/dist",
+            description: "Update package.json scripts from wxt/.output to extkit/dist",
           });
           if (!dryRun) {
             await writeFile(pkgPath, JSON.stringify(pkgJson, null, 2) + "\n", "utf8");

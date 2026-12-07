@@ -55,6 +55,6 @@ export default defineNetRules([
 ]);
 ```
 
-During `bunext build`, `bunext` compiles `entrypoints/ads.dnr.ts` to `rules/ads.json` and automatically registers `declarative_net_request.rule_resources` in `manifest.json` (injecting `"declarativeNetRequest"` permission unless `"declarativeNetRequestWithHostAccess"` is already declared).
+During `extkit build`, `extkit` compiles `entrypoints/ads.dnr.ts` to `rules/ads.json` and automatically registers `declarative_net_request.rule_resources` in `manifest.json` (injecting `"declarativeNetRequest"` permission unless `"declarativeNetRequestWithHostAccess"` is already declared).
 
 > **MV2 Limit:** `*.dnr.ts` rule compilation and `declarative_net_request` manifest generation are **skipped when `--mv 2`** (`config.manifestVersion === 2`) because `declarativeNetRequest` is an MV3-only API.

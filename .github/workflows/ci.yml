@@ -31,7 +31,7 @@ jobs:
         run: bun run typecheck
 
       - name: Run tests
-        run: bun test test/build.test.ts --timeout 30000
+        run: bun test --timeout 30000
 
       - name: Build dist + declarations
         run: bun run build:cli

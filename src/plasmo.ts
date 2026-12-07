@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import type { BunPlugin } from "bun";
 import { resolveRuntimeModule } from "./runtime-resolve";
-import type { DiscoveredEntrypoint, EntrypointKind } from "./types";
+import type { BrowserTarget, DiscoveredEntrypoint, EntrypointKind, ManifestVersion } from "./types";
 
 export interface PlasmoMigrationAction {
   kind: "create" | "copy" | "transform";
@@ -28,6 +28,42 @@ function readPackageJsonSync(rootDir: string): Record<string, any> | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Returns a diagnostic warning if a Plasmo project contains a `.parcelrc` file
+ * whose custom transformers/optimizers are not executed by Bunext.
+ */
+export function detectPlasmoParcelrcWarning(rootDir: string): string | undefined {
+  const parcelrcPath = join(resolve(rootDir), ".parcelrc");
+  if (!existsSync(parcelrcPath)) return undefined;
+  return (
+    `[extkit/plasmo] Detected ".parcelrc" at ${parcelrcPath}. Custom Parcel transformers/optimizers ` +
+    `are ignored by ExtKit; port custom transforms to bunext.config.ts plugins.`
+  );
+}
+
+/**
+ * Returns diagnostic warnings for niche Plasmo features (`puro`, `next` new-tab)
+ * that require manual migration or explicit plugin configuration.
+ */
+export function detectPlasmoFeatureWarnings(rootDir: string): string[] {
+  const warnings: string[] = [];
+  const parcel = detectPlasmoParcelrcWarning(rootDir);
+  if (parcel) warnings.push(parcel);
+  const pkg = readPackageJsonSync(rootDir);
+  const allDeps = { ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) };
+  if ("puro" in allDeps) {
+    warnings.push(
+      '[extkit/plasmo] Detected "puro" dependency. Remote-code encapsulation is unsupported in MV3 stores and ignored by ExtKit.',
+    );
+  }
+  if ("next" in allDeps && existsSync(join(resolve(rootDir), "next.config.js"))) {
+    warnings.push(
+      '[extkit/plasmo] Detected Next.js setup (`next` + `next.config.js`). Convert `newtab.tsx` to a standard SPA entrypoint for ExtKit.',
+    );
+  }
+  return warnings;
 }
 
 /**
@@ -112,6 +148,55 @@ export function readPlasmoPackageManifest(rootDir: string): Record<string, unkno
   if (!m.version && pkg.version) m.version = pkg.version;
   if (!m.description && pkg.description) m.description = pkg.description;
   return m;
+}
+
+const VALID_BROWSERS = new Set<BrowserTarget>([
+  "chrome",
+  "firefox",
+  "firefox-android",
+  "safari",
+  "edge",
+  "opera",
+]);
+
+/**
+ * Parses a Plasmo target specifier such as `"chrome-mv3"`, `"firefox-mv2"`,
+ * `"firefox-android-mv3"`, or `"edge"` into `{ browser, manifestVersion }`.
+ */
+export function parsePlasmoTargetSpec(
+  target: string,
+): { browser: BrowserTarget; manifestVersion?: ManifestVersion } | undefined {
+  const norm = target.trim().toLowerCase();
+  if (!norm) return undefined;
+  const mvMatch = norm.match(/^(.+)-mv(2|3)$/);
+  if (mvMatch) {
+    const browserRaw = mvMatch[1]! as BrowserTarget;
+    const mv = Number(mvMatch[2]) as ManifestVersion;
+    if (!VALID_BROWSERS.has(browserRaw)) return undefined;
+    return { browser: browserRaw, manifestVersion: mv };
+  }
+  if (VALID_BROWSERS.has(norm as BrowserTarget)) {
+    return { browser: norm as BrowserTarget };
+  }
+  return undefined;
+}
+
+/**
+ * Reads Plasmo's `package.json#targets` (or `package.json#plasmo.targets`), if declared.
+ */
+export function readPlasmoTargets(rootDir: string): string[] | undefined {
+  const pkg = readPackageJsonSync(rootDir);
+  if (!pkg) return undefined;
+  const raw = pkg.targets ?? pkg.plasmo?.targets;
+  if (Array.isArray(raw)) {
+    const list = raw.filter((v): v is string => typeof v === "string" && v.trim().length > 0);
+    return list.length > 0 ? list : undefined;
+  }
+  if (raw && typeof raw === "object") {
+    const list = Object.keys(raw).filter((k) => k.trim().length > 0);
+    return list.length > 0 ? list : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -243,74 +328,119 @@ export async function discoverPlasmoEntrypoints(
   }
   if (!seen.has("background:background") && options.writeAutoBg !== false) {
     const msgHandlers = await findPlasmoMessageHandlers(absRoot);
-    if (msgHandlers.length > 0) {
+    const portHandlers = await findPlasmoPortHandlers(absRoot);
+    if (msgHandlers.length > 0 || portHandlers.length > 0) {
       const autoBgDir = join(absRoot, ".bunext");
       const autoBgPath = join(autoBgDir, "background.ts");
       await mkdir(autoBgDir, { recursive: true });
-      await writeFile(autoBgPath, generatePlasmoMessagesBridgeCode(msgHandlers), "utf8");
+      await writeFile(autoBgPath, generatePlasmoMessagesBridgeCode(msgHandlers, portHandlers), "utf8");
       discovered.push({ kind: "background", name: "background", inputPath: autoBgPath, isHtml: false });
     }
   }
   return discovered;
 }
 
-async function findPlasmoMessageHandlers(
+async function findPlasmoSubdirHandlers(
   rootDir: string,
+  subdir: "messages" | "ports",
 ): Promise<Array<{ name: string; filePath: string }>> {
   const handlers: Array<{ name: string; filePath: string }> = [];
   const seen = new Set<string>();
   const bases = existsSync(join(rootDir, "src")) ? [join(rootDir, "src"), rootDir] : [rootDir];
   for (const base of bases) {
-    const msgDir = join(base, "background", "messages");
-    if (!existsSync(msgDir)) continue;
+    const dir = join(base, "background", subdir);
+    if (!existsSync(dir)) continue;
     const glob = new Bun.Glob("*.{ts,js,mts,mjs}");
-    for await (const rel of glob.scan({ cwd: msgDir, onlyFiles: true })) {
+    for await (const rel of glob.scan({ cwd: dir, onlyFiles: true })) {
       const name = basename(rel).replace(/\.[^.]+$/, "");
       if (seen.has(name)) continue;
       seen.add(name);
-      handlers.push({ name, filePath: join(msgDir, rel) });
+      handlers.push({ name, filePath: join(dir, rel) });
     }
   }
   return handlers;
 }
 
+function findPlasmoMessageHandlers(rootDir: string): Promise<Array<{ name: string; filePath: string }>> {
+  return findPlasmoSubdirHandlers(rootDir, "messages");
+}
+
+function findPlasmoPortHandlers(rootDir: string): Promise<Array<{ name: string; filePath: string }>> {
+  return findPlasmoSubdirHandlers(rootDir, "ports");
+}
+
 function generatePlasmoMessagesBridgeCode(
   handlers: Array<{ name: string; filePath: string }>,
+  portHandlers: Array<{ name: string; filePath: string }> = [],
 ): string {
   const clientEntry = resolveRuntimeModule("client");
-  const imports = handlers
+  const msgImports = handlers
     .map((h, i) => `import * as __msg_${i} from ${JSON.stringify(h.filePath.replaceAll("\\", "/"))};`)
     .join("\n");
-  const entries = handlers
+  const portImports = portHandlers
+    .map((h, i) => `import * as __port_${i} from ${JSON.stringify(h.filePath.replaceAll("\\", "/"))};`)
+    .join("\n");
+  const msgEntries = handlers
     .map(
       (h, i) =>
         `  ${JSON.stringify(h.name)}: ((__msg_${i} as any).default ?? (__msg_${i} as any).handler),`,
     )
     .join("\n");
-  return `${imports}
+  const portEntries = portHandlers
+    .map(
+      (h, i) =>
+        `  ${JSON.stringify(h.name)}: ((__port_${i} as any).default ?? (__port_${i} as any).handler),`,
+    )
+    .join("\n");
+  return `${msgImports}
+${portImports}
 import { browser } from ${JSON.stringify(clientEntry)};
 
 const __plasmoHandlers: Record<string, (req: any, res: any) => any> = {
-${entries}
+${msgEntries}
 };
 
-browser?.runtime?.onMessage?.addListener?.((msg: any, sender: any, sendResponse: (r: any) => void) => {
-  const name = msg?.__plasmoMsg;
-  if (!name || typeof __plasmoHandlers[name] !== "function") return false;
-  let replied = false;
-  const res = {
-    send(data: unknown) {
-      if (!replied) {
-        replied = true;
-        sendResponse(data);
-      }
-    },
-  };
-  Promise.resolve(__plasmoHandlers[name]({ name, body: msg.body, sender }, res)).catch((err) => {
-    if (!replied) sendResponse({ error: err instanceof Error ? err.message : String(err) });
+const __plasmoPortHandlers: Record<string, (req: any, res: any) => any> = {
+${portEntries}
+};
+
+if (Object.keys(__plasmoHandlers).length > 0) {
+  browser?.runtime?.onMessage?.addListener?.((msg: any, sender: any, sendResponse: (r: any) => void) => {
+    const name = msg?.__plasmoMsg;
+    if (!name || typeof __plasmoHandlers[name] !== "function") return false;
+    let replied = false;
+    const res = {
+      send(data: unknown) {
+        if (!replied) {
+          replied = true;
+          sendResponse(data);
+        }
+      },
+    };
+    Promise.resolve(__plasmoHandlers[name]({ name, body: msg.body, sender }, res)).catch((err) => {
+      if (!replied) sendResponse({ error: err instanceof Error ? err.message : String(err) });
+    });
+    return true;
   });
-  return true;
-});
+}
+
+if (Object.keys(__plasmoPortHandlers).length > 0) {
+  browser?.runtime?.onConnect?.addListener?.((port: any) => {
+    const handler = port?.name ? __plasmoPortHandlers[port.name] : undefined;
+    if (typeof handler !== "function") return;
+    const res = {
+      send(data: unknown) {
+        port.postMessage(data);
+      },
+    };
+    port.onMessage?.addListener?.((msg: any) => {
+      const body = msg && typeof msg === "object" && "body" in msg ? msg.body : msg;
+      Promise.resolve(handler({ name: port.name, body, port }, res)).catch((err) => {
+        port.postMessage({ error: err instanceof Error ? err.message : String(err) });
+      });
+    });
+  });
+}
 `;
 }
 
@@ -337,76 +467,15 @@ function wrapPlasmoCsuiSource(
   const worldLine = meta?.world ? `  world: ${JSON.stringify(meta.world)},\n` : "";
 
   return `import * as __PlasmoMod from ${absImport};
-import { defineContentScript, createShadowRootUi } from ${JSON.stringify(clientImport)};
+import { defineContentScript, mountPlasmoCsui } from ${JSON.stringify(clientImport)};
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 
-const __cfg = (__PlasmoMod as any).config ?? {};
-const __Comp = (__PlasmoMod as any).default;
-const __getAnchor = (__PlasmoMod as any).getInlineAnchor ?? (__PlasmoMod as any).getOverlayAnchor;
-const __getAnchorList = (__PlasmoMod as any).getInlineAnchorList ?? (__PlasmoMod as any).getOverlayAnchorList;
-const __getRootContainer = (__PlasmoMod as any).getRootContainer;
-const __getShadowHostId = (__PlasmoMod as any).getShadowHostId;
-const __mountShadowHost = (__PlasmoMod as any).mountShadowHost;
-const __getStyle = (__PlasmoMod as any).getStyle;
-
-async function __mountOneAnchor(anchorInput: any) {
-  const anchorEl = anchorInput?.element ?? anchorInput;
-  if (typeof __getRootContainer === "function") {
-    const customContainer = await __getRootContainer({ anchor: anchorEl ? { element: anchorEl } : undefined });
-    if (customContainer) {
-      const root = createRoot(customContainer);
-      root.render(createElement(__Comp, { anchor: anchorEl ? { element: anchorEl } : undefined }));
-      return;
-    }
-  }
-  const hostId = typeof __getShadowHostId === "function" ? await __getShadowHostId({ anchor: anchorEl ? { element: anchorEl } : undefined }) : "plasmo-csui";
-  if (typeof __mountShadowHost === "function") {
-    const host = document.createElement("div");
-    if (hostId) host.id = String(hostId);
-    const shadow = host.attachShadow({ mode: "open" });
-    if (typeof __getStyle === "function") {
-      const styleEl = __getStyle();
-      if (styleEl?.textContent) {
-        const s = document.createElement("style");
-        s.textContent = styleEl.textContent;
-        shadow.appendChild(s);
-      }
-    }
-    const container = document.createElement("div");
-    shadow.appendChild(container);
-    await __mountShadowHost({ shadowHost: host, anchor: { element: anchorEl } });
-    const root = createRoot(container);
-    root.render(createElement(__Comp, { anchor: anchorEl ? { element: anchorEl } : undefined }));
-    return;
-  }
-  const ui = createShadowRootUi({
-    name: String(hostId || "plasmo-csui"),
-    anchor: anchorEl ? () => anchorEl : (__getAnchor ?? "body"),
-    watch: !anchorEl && Boolean(__getAnchor),
-    css: typeof __getStyle === "function" ? __getStyle()?.textContent : undefined,
-    onMount(container) {
-      if (hostId && container.getRootNode() instanceof ShadowRoot) {
-        ((container.getRootNode() as ShadowRoot).host as HTMLElement).id = String(hostId);
-      }
-      const root = createRoot(container);
-      root.render(createElement(__Comp, { anchor: anchorEl ? { element: anchorEl } : undefined }));
-      return () => root.unmount();
-    },
-  });
-  ui.mount();
-}
-
 export default defineContentScript({
   matches: ${literalMatches},
-${runAtLine}${allFramesLine}${worldLine}  async main() {
-    if (typeof __Comp !== "function") return;
-    if (typeof __getAnchorList === "function") {
-      const list = Array.from((await __getAnchorList()) ?? []);
-      for (const item of list) await __mountOneAnchor(item);
-      return;
-    }
-    await __mountOneAnchor(undefined);
+${runAtLine}${allFramesLine}${worldLine}  async main(ctx) {
+    const cleanup = await mountPlasmoCsui(__PlasmoMod as any, { createElement, createRoot });
+    ctx?.onInvalidated?.(cleanup);
   },
 });
 `;
@@ -431,15 +500,20 @@ export function createPlasmoCompatPlugin(rootDir: string): BunPlugin {
       }));
       builder.onLoad({ filter: /.*/, namespace: "bunext-plasmo-msgs" }, async () => {
         const handlers = await findPlasmoMessageHandlers(rootDir);
+        const portHandlers = await findPlasmoPortHandlers(rootDir);
         return {
-          contents: handlers.length > 0 ? generatePlasmoMessagesBridgeCode(handlers) : "",
+          contents:
+            handlers.length > 0 || portHandlers.length > 0
+              ? generatePlasmoMessagesBridgeCode(handlers, portHandlers)
+              : "",
           loader: "ts",
         };
       });
       builder.onLoad({ filter: /[\\/]background(?:[\\/]index)?\.(ts|js|mts|mjs)$/ }, async (args) => {
         if (args.path.replaceAll("\\", "/").endsWith("/.bunext/background.ts")) return undefined;
         const handlers = await findPlasmoMessageHandlers(rootDir);
-        if (handlers.length === 0) return undefined;
+        const portHandlers = await findPlasmoPortHandlers(rootDir);
+        if (handlers.length === 0 && portHandlers.length === 0) return undefined;
         const src = await Bun.file(args.path).text();
         if (src.includes("virtual:bunext-plasmo-messages")) return undefined;
         return {
@@ -506,16 +580,38 @@ export function createPlasmoCompatPlugin(rootDir: string): BunPlugin {
           loader: "js",
         };
       });
-      builder.onResolve({ filter: /^@plasmohq\/storage\/hook$/ }, () => ({
+      builder.onResolve({ filter: /^@plasmohq\/(?:storage|messaging|use-hashed-state)\/hook$/ }, () => ({
         path: reactEntry,
+      }));
+      builder.onResolve({ filter: /^@plasmohq\/use-hashed-state$/ }, () => ({
+        path: reactEntry,
+      }));
+      builder.onResolve({ filter: /^@plasmohq\/persistent$/ }, () => ({
+        path: "bunext-plasmo-persistent",
+        namespace: "bunext-plasmo",
+      }));
+      builder.onResolve({ filter: /^@plasmohq\/selector$/ }, () => ({
+        path: "bunext-plasmo-selector",
+        namespace: "bunext-plasmo",
+      }));
+      builder.onResolve({ filter: /^@plasmohq\/permission-ui$/ }, () => ({
+        path: "bunext-plasmo-permission-ui",
+        namespace: "bunext-plasmo",
+      }));
+      builder.onResolve({ filter: /^extra\/cache-busting$/ }, () => ({
+        path: "bunext-plasmo-cache-busting",
+        namespace: "bunext-plasmo",
       }));
       builder.onResolve({ filter: /^@plasmohq\/storage$/ }, () => ({
         path: "bunext-plasmo-storage",
         namespace: "bunext-plasmo",
       }));
-      builder.onResolve({ filter: /^@plasmohq\/messaging$/ }, () => ({
-        path: "bunext-plasmo-messaging",
+      builder.onResolve({ filter: /^@plasmohq\/messaging(?:\/port)?$/ }, (args) => ({
+        path: args.path === "@plasmohq/messaging/port" ? "bunext-plasmo-messaging-port" : "bunext-plasmo-messaging",
         namespace: "bunext-plasmo",
+      }));
+      builder.onResolve({ filter: /^plasmo$/ }, () => ({
+        path: clientEntry,
       }));
 
       builder.onLoad({ filter: /^bunext-plasmo-storage$/, namespace: "bunext-plasmo" }, () => ({
@@ -535,7 +631,7 @@ export class Storage {
 export class SecureStorage extends Storage {
   async setPassword(pw) { this.pw = pw; }
   _requirePw() {
-    if (!this.pw) throw new Error("[bunext/plasmo] SecureStorage requires setPassword(password) before get/set.");
+    if (!this.pw) throw new Error("[extkit/plasmo] SecureStorage requires setPassword(password) before get/set.");
     return this.pw;
   }
   async get(key) { return storage.defineSecureItem(\`\${this.area}:\${key}\`, { fallback: undefined, password: this._requirePw() }).getValue(); }
@@ -546,15 +642,55 @@ export class SecureStorage extends Storage {
       }));
 
       builder.onLoad({ filter: /^bunext-plasmo-messaging$/, namespace: "bunext-plasmo" }, () => ({
-        contents: `import { browser } from ${JSON.stringify(clientEntry)};
-export async function sendToBackground(req) {
-  return browser.runtime.sendMessage({ __plasmoMsg: req.name, body: req.body });
-}
-export async function sendToContentScript(req) {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) return undefined;
-  return browser.tabs.sendMessage(tab.id, { __plasmoMsg: req.name, body: req.body });
-}
+        contents: `export {
+  sendToBackground,
+  sendToContentScript,
+  sendToActiveContentScript,
+  relay,
+  relayMessage,
+  sendToBackgroundViaRelay,
+  sendViaRelay,
+  getPort,
+  removePort,
+  listenPort as listen,
+} from ${JSON.stringify(clientEntry)};
+`,
+        loader: "ts",
+      }));
+
+      builder.onLoad({ filter: /^bunext-plasmo-messaging-port$/, namespace: "bunext-plasmo" }, () => ({
+        contents: `export {
+  getPort,
+  removePort,
+  listenPort as listen,
+} from ${JSON.stringify(clientEntry)};
+`,
+        loader: "ts",
+      }));
+
+      builder.onLoad({ filter: /^bunext-plasmo-persistent$/, namespace: "bunext-plasmo" }, () => ({
+        contents: `export { PersistStorage } from ${JSON.stringify(clientEntry)};
+export { usePersistent } from ${JSON.stringify(reactEntry)};
+`,
+        loader: "ts",
+      }));
+
+      builder.onLoad({ filter: /^bunext-plasmo-selector$/, namespace: "bunext-plasmo" }, () => ({
+        contents: `export { startElementSelector } from ${JSON.stringify(clientEntry)};
+export { useSelector } from ${JSON.stringify(reactEntry)};
+`,
+        loader: "ts",
+      }));
+
+      builder.onLoad({ filter: /^bunext-plasmo-permission-ui$/, namespace: "bunext-plasmo" }, () => ({
+        contents: `export { requestHostPermissions, hasHostPermissions } from ${JSON.stringify(clientEntry)};
+export { usePermissionRequest } from ${JSON.stringify(reactEntry)};
+`,
+        loader: "ts",
+      }));
+
+      builder.onLoad({ filter: /^bunext-plasmo-cache-busting$/, namespace: "bunext-plasmo" }, () => ({
+        contents: `export { cacheBustUrl } from ${JSON.stringify(clientEntry)};
 `,
         loader: "ts",
       }));
@@ -572,9 +708,11 @@ export async function sendToContentScript(req) {
 
 function rewritePlasmoImports(code: string): string {
   return code
-    .replace(/from\s+["']@plasmohq\/storage\/hook["']/g, 'from "bunext/react"')
-    .replace(/from\s+["']@plasmohq\/storage["']/g, 'from "bunext/client"')
-    .replace(/from\s+["']@plasmohq\/messaging["']/g, 'from "bunext/client"')
+    .replace(/from\s+["']plasmo["']/g, 'from "bunext/client"')
+    .replace(/from\s+["']@plasmohq\/(?:storage|messaging|use-hashed-state)\/hook["']/g, 'from "bunext/react"')
+    .replace(/from\s+["']@plasmohq\/use-hashed-state["']/g, 'from "bunext/react"')
+    .replace(/from\s+["']@plasmohq\/(?:storage|messaging(?:\/port)?|persistent|selector|permission-ui)["']/g, 'from "bunext/client"')
+    .replace(/from\s+["']extra\/cache-busting["']/g, 'from "bunext/client"')
     .replace(/from\s+(["'])data-text:([^"']+)\1/g, 'from $1$2?raw$1')
     .replace(/from\s+(["'])data-base64:([^"']+)\1/g, 'from $1$2?inline$1');
 }
@@ -596,6 +734,7 @@ export async function migratePlasmoProject(
   if (!isPlasmo) {
     warnings.push('No "plasmo" dependency found in package.json; scanning Plasmo conventions anyway.');
   }
+  warnings.push(...detectPlasmoFeatureWarnings(absRoot));
 
   const manifest = readPlasmoPackageManifest(absRoot);
   const configOut = join(absRoot, "bunext.config.ts");

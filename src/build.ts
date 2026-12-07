@@ -1,13 +1,21 @@
 import { generateKeyPairSync } from "node:crypto";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { copyFile, mkdir, rename, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { copyStaticAssets } from "./assets";
-import { loadConfig, type LoadConfigOverrides } from "./config";
+import { loadConfig, createExtkitLogger, type LoadConfigOverrides } from "./config";
 import { discoverEntrypoints } from "./entrypoints";
 import { generateIcons } from "./icons";
 import { loadAutoFrameworkPlugins, loadBunTailwindPlugin } from "./frameworks";
-import { collectPlasmoEnvDefines, createPlasmoCompatPlugin, isPlasmoProject } from "./plasmo";
+import {
+  collectPlasmoEnvDefines,
+  createPlasmoCompatPlugin,
+  detectPlasmoFeatureWarnings,
+  isPlasmoProject,
+  parsePlasmoTargetSpec,
+} from "./plasmo";
+import { detectExtensionJsRspackWarning } from "./extensionjs-migrate";
 import {
   createAliasPlugin,
   createAutoImportsPlugin,
@@ -16,9 +24,10 @@ import {
   createMainWorldAssetsPlugin,
   createMonorepoPackageFallbackPlugin,
   createPublicPassthroughPlugin,
+  resolveRuntimeModule,
   createQueryImportsPlugin,
 } from "./prepare";
-import { createRpcPlugin } from "./rpc";
+import { createRpcPlugin } from "./rpc-plugin";
 import { buildWithViteFallback } from "./vite-fallback";
 import {
   explainManifestPermissions,
@@ -247,13 +256,23 @@ export interface BuildSessionCache {
   crossBrowserHtml?: { key: string; outDir: string; record: CachedPassRecord };
 }
 
+export function scopePluginToPasses(
+  passes: import("./types").BuildPassKind[],
+  plugin: import("bun").BunPlugin,
+): import("./types").BunextPlugin {
+  return { ...plugin, passes };
+}
+
 function filterPluginsForFormat(
-  plugins: import("bun").BunPlugin[],
+  plugins: import("./types").BunextPlugin[],
   format: "esm" | "iife",
+  pass?: import("./types").BuildPassKind,
 ): import("bun").BunPlugin[] {
-  return format === "iife"
-    ? plugins.filter((p) => p.name !== "bunext-packed-locales")
-    : plugins;
+  return plugins.filter((p) => {
+    if (format === "iife" && p.name === "bunext-packed-locales") return false;
+    if (pass && p.passes && !p.passes.includes(pass)) return false;
+    return true;
+  });
 }
 
 async function detectBrowserEnvBranching(srcDir: string): Promise<boolean> {
@@ -274,6 +293,8 @@ async function detectBrowserEnvBranching(srcDir: string): Promise<boolean> {
 
 export interface BuildOptions extends LoadConfigOverrides {
   devReloadPort?: number;
+  /** `wsUrl` of the active dev control bridge; injects the runtime control client. */
+  devControlUrl?: string;
   plugins?: import("bun").BunPlugin[];
   sessionCache?: BuildSessionCache;
   changedFile?: string;
@@ -316,7 +337,7 @@ function isGlobalInvalidatorFile(changedAbs: string): boolean {
 
 function createDevReloadSnippet(port: number): string {
   return `
-// --- bunext dev reloader ---
+// --- extkit dev reloader ---
 (() => {
   if (typeof chrome === "undefined" || !chrome.runtime?.reload) return;
   let timer;
@@ -396,6 +417,114 @@ function createDevReloadSnippet(port: number): string {
   connect();
 })();
 `;
+}
+
+function createDevControlSnippet(wsUrl: string): string {
+  const endpoint = JSON.stringify(wsUrl);
+  return `
+// --- extkit control client ---
+(() => {
+  const api = globalThis.browser ?? globalThis.chrome;
+  if (!api || typeof WebSocket === "undefined") return;
+  const AREAS = ["local", "sync", "session", "managed"];
+  let socket;
+  let retry = 1000;
+  let stopped = false;
+  const send = (frame) => {
+    try {
+      if (socket && socket.readyState === 1) socket.send(JSON.stringify(frame));
+    } catch {}
+  };
+  const parseKey = (raw) => {
+    const idx = raw.indexOf(":");
+    if (idx > 0) {
+      const area = raw.slice(0, idx);
+      if (AREAS.includes(area)) return { area, key: raw.slice(idx + 1) };
+    }
+    return { area: "local", key: raw };
+  };
+  const storageOp = async (payload) => {
+    const op = String(payload.op || "get");
+    const target = parseKey(String(payload.key || ""));
+    if (!target.key) throw new Error("storage: key is required");
+    const area = api.storage && api.storage[target.area];
+    if (!area) throw new Error("storage." + target.area + " is unavailable in this context");
+    if (op === "get") {
+      const res = await area.get(target.key);
+      return { op, area: target.area, key: target.key, value: res ? (res[target.key] ?? null) : null };
+    }
+    if (op === "set") {
+      const value = payload.value;
+      await area.set({ [target.key]: value });
+      return { op, area: target.area, key: target.key, value };
+    }
+    if (op === "remove") {
+      await area.remove(target.key);
+      return { op, area: target.area, key: target.key, removed: true };
+    }
+    throw new Error('unknown storage op "' + op + '" (expected get, set or remove)');
+  };
+  const actOp = async (payload) => {
+    const actionApi = api.action || api.browserAction;
+    const openPopup = actionApi && actionApi.openPopup;
+    if (typeof openPopup === "function") {
+      try {
+        await openPopup.call(actionApi);
+        return { acted: true, target: "action-popup" };
+      } catch {}
+    }
+    try {
+      if (typeof CustomEvent === "function") {
+        globalThis.dispatchEvent(new CustomEvent("extkit:act", { detail: payload }));
+      }
+    } catch {}
+    return { acted: false, dispatched: true, event: "extkit:act" };
+  };
+  const dispatch = (action, payload) => {
+    if (action === "storage") return storageOp(payload || {});
+    if (action === "act") return actOp(payload || {});
+    return Promise.reject(new Error('No runtime handler for "' + action + '"'));
+  };
+  const connect = () => {
+    if (stopped) return;
+    try {
+      socket = new WebSocket(${endpoint});
+    } catch {
+      setTimeout(connect, retry);
+      return;
+    }
+    socket.onopen = () => {
+      retry = 1000;
+    };
+    socket.onmessage = async (event) => {
+      let msg;
+      try {
+        msg = JSON.parse(String(event.data));
+      } catch {
+        return;
+      }
+      if (!msg || msg.type !== "command" || typeof msg.action !== "string") return;
+      let reply;
+      try {
+        reply = { type: "rpc:result", id: msg.id, ok: true, result: await dispatch(msg.action, msg.payload) };
+      } catch (err) {
+        reply = { type: "rpc:result", id: msg.id, ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+      if (msg.id) send(reply);
+    };
+    socket.onclose = () => {
+      if (stopped) return;
+      setTimeout(connect, retry);
+      retry = Math.min(retry * 2, 10000);
+    };
+  };
+  connect();
+})();
+`;
+}
+
+export function createDevControlSnippetForTest(wsUrl: string): string {
+  return createDevControlSnippet(wsUrl);
 }
 
 const outDirLocks = new Map<string, Promise<void>>();
@@ -570,14 +699,48 @@ export async function buildExtension(
     dropConsole: options.dropConsole,
     copyIgnore: options.copyIgnore,
     compileIgnore: options.compileIgnore,
+    filterEntrypoints: options.filterEntrypoints,
+    debug: options.debug,
   });
   const configMs = Math.round((performance.now() - tConfigStart) * 100) / 100;
   const tDiscoverStart = performance.now();
   const cache = options.sessionCache;
   let entrypoints = cache?.entrypointsByDir?.get(config.entrypointsDir);
   if (!entrypoints) {
-    entrypoints = await discoverEntrypoints(config.entrypointsDir);
+    entrypoints = [...(await discoverEntrypoints(config.entrypointsDir))];
+    const seenKeys = new Set(entrypoints.map((e) => `${e.kind}:${e.name}`));
+    if (config.folders?.scripts) {
+      const scriptsDir = resolve(config.rootDir, config.folders.scripts);
+      if (existsSync(scriptsDir)) {
+        for await (const rel of new Bun.Glob("*.{ts,tsx,js,jsx,mts,mjs}").scan({ cwd: scriptsDir, onlyFiles: true })) {
+          const stem = rel.replace(/\.[^.]+$/, "");
+          if (seenKeys.has(`unlisted:${stem}`)) continue;
+          seenKeys.add(`unlisted:${stem}`);
+          entrypoints.push({ kind: "unlisted", name: stem, inputPath: join(scriptsDir, rel), isHtml: false });
+        }
+      }
+    }
+    if (config.folders?.pages) {
+      const pagesDir = resolve(config.rootDir, config.folders.pages);
+      if (existsSync(pagesDir)) {
+        for await (const rel of new Bun.Glob("*.{html,htm}").scan({ cwd: pagesDir, onlyFiles: true })) {
+          const stem = rel.replace(/\.[^.]+$/, "");
+          if (seenKeys.has(`unlisted:${stem}`)) continue;
+          seenKeys.add(`unlisted:${stem}`);
+          entrypoints.push({ kind: "unlisted", name: stem, inputPath: join(pagesDir, rel), isHtml: true });
+        }
+      }
+    }
     cache?.entrypointsByDir?.set(config.entrypointsDir, entrypoints);
+  }
+  const extkitCtx: import("./types").ExtkitContext = {
+    config,
+    logger: createExtkitLogger(config),
+  };
+  await config.hooks["entrypoints:found"]?.(extkitCtx, entrypoints);
+  if (config.filterEntrypoints && config.filterEntrypoints.length > 0) {
+    const allowed = new Set(config.filterEntrypoints);
+    entrypoints = entrypoints.filter((e) => allowed.has(e.name));
   }
   if (config.compileIgnore.length > 0) {
     const compileGlobs = config.compileIgnore.map((p) => new Bun.Glob(p));
@@ -586,10 +749,11 @@ export async function buildExtension(
       return !compileGlobs.some((g) => g.match(rel));
     });
   }
+  await config.hooks["entrypoints:resolved"]?.(extkitCtx, entrypoints);
   const caseMismatches = await findCaseMismatchImports(entrypoints.map((e) => e.inputPath));
   for (const cm of caseMismatches) {
     console.warn(
-      `[bunext] Case mismatch in ${relative(config.rootDir, cm.file)}: "${cm.specifier}" does not match on-disk "${basename(cm.actualPath)}" (will fail on Linux CI).`,
+      `[extkit] Case mismatch in ${relative(config.rootDir, cm.file)}: "${cm.specifier}" does not match on-disk "${basename(cm.actualPath)}" (will fail on Linux CI).`,
     );
   }
   const discoverMs = Math.round((performance.now() - tDiscoverStart) * 100) / 100;
@@ -598,7 +762,7 @@ export async function buildExtension(
     throw new Error(`No entrypoints found in ${config.entrypointsDir}`);
   }
 
-  await config.hooks["build:before"]?.(config);
+  await config.hooks["build:before"]?.(config, extkitCtx);
 
   const finalOutDir = config.outDir;
   assertSafeOutDir(finalOutDir, config.rootDir, config.srcDir);
@@ -697,7 +861,17 @@ export async function buildExtension(
     autoFrameworks = loadAutoFrameworkPlugins(config.rootDir, existingPluginList);
     cache?.autoFrameworks?.set(config.rootDir, autoFrameworks);
   }
-  const plasmoPlugins = isPlasmoProject(config.rootDir)
+  const isPlasmo = isPlasmoProject(config.rootDir);
+  if (isPlasmo && !config.suppressWarnings) {
+    for (const warn of detectPlasmoFeatureWarnings(config.rootDir)) {
+      console.warn(warn);
+    }
+  }
+  if (!config.suppressWarnings) {
+    const rspackWarn = detectExtensionJsRspackWarning(config.rootDir);
+    if (rspackWarn) console.warn(rspackWarn);
+  }
+  const plasmoPlugins = isPlasmo
     ? [createPlasmoCompatPlugin(config.rootDir)]
     : [];
   const jsxInJsPlugin: import("bun").BunPlugin = {
@@ -715,12 +889,78 @@ export async function buildExtension(
   };
   const workerEntries = new Map<string, string>();
   const scriptEntries = new Map<string, { outName: string; isModule: boolean }>();
+  const wxtModulesCompatPlugin: import("bun").BunPlugin = {
+    name: "bunext-wxt-modules-compat",
+    setup(b) {
+      b.onResolve({ filter: /^@wxt-dev\/(browser|storage|i18n|webextension-polyfill)$/ }, (args) => ({
+        path: args.path,
+        namespace: "bunext-wxt-runtime",
+      }));
+      b.onLoad({ filter: /.*/, namespace: "bunext-wxt-runtime" }, (args) => {
+        const clientEntry = resolveRuntimeModule("client");
+        const storageEntry = resolveRuntimeModule("storage");
+        if (args.path === "@wxt-dev/storage") {
+          return { contents: `export { storage } from ${JSON.stringify(storageEntry)};\n`, loader: "ts" };
+        }
+        if (args.path === "@wxt-dev/i18n") {
+          return { contents: `export { i18n } from ${JSON.stringify(clientEntry)};\n`, loader: "ts" };
+        }
+        return {
+          contents: `import { browser } from ${JSON.stringify(clientEntry)};\nexport { browser };\nexport default browser;\n`,
+          loader: "ts",
+        };
+      });
+      b.onResolve(
+        { filter: /^@wxt-dev\/(module-react|module-vue|module-svelte|module-solid|unocss|auto-icons|analytics)$/ },
+        (args) => ({ path: args.path, namespace: "bunext-wxt-module" }),
+      );
+      b.onLoad({ filter: /.*/, namespace: "bunext-wxt-module" }, (args) => ({
+        contents: `export default { name: ${JSON.stringify(args.path)}, setup() {} };\n`,
+        loader: "ts",
+      }));
+    },
+  };
+  const polyfillPlugins: import("bun").BunPlugin[] = config.polyfill
+    ? [
+        {
+          name: "bunext-global-polyfill",
+          setup(b) {
+            const clientEntry = resolveRuntimeModule("client");
+            b.onResolve({ filter: /^virtual:bunext-polyfill$/ }, () => ({
+              path: "virtual:bunext-polyfill",
+              namespace: "bunext-polyfill",
+            }));
+            b.onLoad({ filter: /.*/, namespace: "bunext-polyfill" }, () => ({
+              contents: `import { browser as __bextBrowser } from ${JSON.stringify(clientEntry)};\nif (typeof (globalThis as any).browser === "undefined") (globalThis as any).browser = __bextBrowser;\n`,
+              loader: "ts",
+            }));
+            b.onLoad({ filter: /\.(ts|tsx|js|jsx|mts|mjs)$/ }, async (args) => {
+              const norm = args.path.replaceAll("\\", "/");
+              const entryDirNorm = config.entrypointsDir.replaceAll("\\", "/");
+              if (!norm.startsWith(entryDirNorm + "/")) return undefined;
+              const src = await Bun.file(args.path).text();
+              if (src.includes("virtual:bunext-polyfill")) return undefined;
+              const loader = args.path.endsWith(".tsx")
+                ? "tsx"
+                : args.path.endsWith(".jsx")
+                  ? "jsx"
+                  : args.path.endsWith(".js") || args.path.endsWith(".mjs")
+                    ? "js"
+                    : "ts";
+              return { contents: `import "virtual:bunext-polyfill";\n${src}`, loader };
+            });
+          },
+        },
+      ]
+    : [];
   const scriptPluginsNoAssets = [
     createAliasPlugin(config.alias),
     createAutoImportsPlugin(),
     createJsoncPlugin(),
     createQueryImportsPlugin(workerEntries, config.rootDir, config.alias, scriptEntries),
     jsxInJsPlugin,
+    wxtModulesCompatPlugin,
+    ...polyfillPlugins,
     ...plasmoPlugins,
     ...config.plugins,
     ...(options.plugins ?? []),
@@ -753,6 +993,12 @@ export async function buildExtension(
     DEV: buildMode === "development",
     PROD: buildMode === "production",
   };
+  const userDefine: Record<string, string> = {};
+  for (const [k, v] of Object.entries(config.define ?? {})) {
+    userDefine[k] = typeof v === "string" && (v === "true" || v === "false" || v === "null" || v.startsWith('"') || v.startsWith("{") || v.startsWith("["))
+      ? v
+      : JSON.stringify(v);
+  }
   const envDefine: Record<string, string> = {
     "import.meta.env.BROWSER": JSON.stringify(envObj.BROWSER),
     "import.meta.env.MANIFEST_VERSION": JSON.stringify(envObj.MANIFEST_VERSION),
@@ -761,6 +1007,7 @@ export async function buildExtension(
     "import.meta.env.PROD": JSON.stringify(envObj.PROD),
     "process.env.NODE_ENV": JSON.stringify(buildMode),
     ...collectPlasmoEnvDefines(config.rootDir),
+    ...userDefine,
   };
 
   // Pass 1A / 1B / 2 / 3: Run independent Bun.build() passes in parallel
@@ -798,7 +1045,7 @@ export async function buildExtension(
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: filterPluginsForFormat(passPlugins, bgFormat),
+      plugins: filterPluginsForFormat(passPlugins, bgFormat, "background"),
       naming: {
         entry: bgEntries.length === 1 ? "background.[ext]" : "[dir]/[name].[ext]",
         asset: "assets/[name]-[hash].[ext]",
@@ -896,23 +1143,27 @@ export async function buildExtension(
       backend: "bun",
       plugins: clientPlugins.map((p) => p.name),
     });
-    const buildHtmlBatch = (entries: typeof htmlEntries) =>
-      Bun.build({
+    const buildHtmlBatch = (entries: typeof htmlEntries) => {
+      const allInBuildRoot = entries.every((e) =>
+        resolve(e.inputPath).startsWith(resolve(buildRootDir)),
+      );
+      return Bun.build({
         entrypoints: entries.map((e) => e.inputPath),
-        root: buildRootDir,
+        root: allInBuildRoot ? buildRootDir : config.rootDir,
         outdir: config.outDir,
         publicPath: "/",
         target: "browser",
         format: "esm",
         splitting: true,
+        ...(options.devReloadPort ? {} : { minChunkSize: 16 * 1024 }),
         minify: config.minify,
         drop: config.dropConsole ? ["console"] : undefined,
         sourcemap: config.sourcemap,
         external: config.external,
         reactCompiler: config.reactCompiler,
-        plugins: [createDepTrackerPlugin(deps), ...clientPlugins],
+        plugins: filterPluginsForFormat([createDepTrackerPlugin(deps), ...clientPlugins], "esm", "html"),
         naming: {
-          entry: "[dir]/[name].[ext]",
+          entry: allInBuildRoot ? "[dir]/[name].[ext]" : "[name].[ext]",
           chunk: options.devReloadPort ? "chunks/[name].[ext]" : "chunks/[name]-[hash].[ext]",
           asset: options.devReloadPort ? "assets/[name].[ext]" : "assets/[name]-[hash].[ext]",
         },
@@ -921,6 +1172,7 @@ export async function buildExtension(
           "import.meta.env.ENTRYPOINT": JSON.stringify(entries[0]?.name ?? "ui"),
         },
       });
+    };
 
     let allOutputs: Bun.BuildArtifact[] = [];
     try {
@@ -1062,9 +1314,13 @@ export async function buildExtension(
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: filterPluginsForFormat([createDepTrackerPlugin(deps), ...contentPassPlugins], isEsmContent ? "esm" : "iife"),
+      plugins: filterPluginsForFormat(
+        [createDepTrackerPlugin(deps), ...contentPassPlugins],
+        isEsmContent ? "esm" : "iife",
+        "content",
+      ),
       naming: {
-        entry: `${entry.name}.[ext]`,
+        entry: config.hashContentScripts ? `${entry.name}-[hash].[ext]` : `${entry.name}.[ext]`,
         asset: `${entry.name}-[name]-[hash].[ext]`,
       },
       define: {
@@ -1148,7 +1404,7 @@ export async function buildExtension(
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: filterPluginsForFormat(clientPlugins, "iife"),
+      plugins: filterPluginsForFormat(clientPlugins, "iife", "unlisted"),
       naming: { entry: `${entry.name}.[ext]` },
       define: {
         ...envDefine,
@@ -1233,12 +1489,13 @@ if (typeof (Mod as any).default === "function") {
       target: "browser",
       format: "esm",
       splitting: true,
+      ...(options.devReloadPort ? {} : { minChunkSize: 16 * 1024 }),
       minify: config.minify,
       drop: config.dropConsole ? ["console"] : undefined,
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: filterPluginsForFormat(clientPlugins, "iife"),
+      plugins: filterPluginsForFormat(clientPlugins, "iife", "html"),
       naming: {
         entry: "[dir]/[name].[ext]",
         chunk: options.devReloadPort ? "chunks/[name].[ext]" : "chunks/[name]-[hash].[ext]",
@@ -1332,7 +1589,7 @@ if (typeof (Mod as any).default === "function") {
       sourcemap: config.sourcemap,
       external: config.external,
       reactCompiler: config.reactCompiler,
-      plugins: filterPluginsForFormat(batchPlugins, "iife"),
+      plugins: filterPluginsForFormat(batchPlugins, "iife", "content"),
       naming: {
         entry: "[name].[ext]",
         asset: "[name]-[hash].[ext]",
@@ -1411,7 +1668,11 @@ if (typeof (Mod as any).default === "function") {
         target: "browser",
         format: "iife",
         splitting: false,
-        plugins: filterPluginsForFormat(basePlugins.filter((p) => p.name !== "bunext-query-imports"), "iife"),
+        plugins: filterPluginsForFormat(
+          basePlugins.filter((p) => p.name !== "bunext-query-imports"),
+          "iife",
+          "worker",
+        ),
         naming: { entry: outName },
       });
       if (!wRes.success) {
@@ -1445,6 +1706,7 @@ if (typeof (Mod as any).default === "function") {
         plugins: filterPluginsForFormat(
           basePlugins.filter((p) => p.name !== "bunext-query-imports"),
           scriptFormat,
+          "script",
         ),
         naming: { entry: meta.outName },
         define: envDefine,
@@ -1479,6 +1741,11 @@ if (typeof (Mod as any).default === "function") {
   if (backgroundFile && options.devReloadPort && !skippedPasses.includes("background")) {
     const existing = await Bun.file(backgroundFile).text();
     await Bun.write(backgroundFile, existing + createDevReloadSnippet(options.devReloadPort));
+  }
+
+  if (backgroundFile && options.devControlUrl && !skippedPasses.includes("background")) {
+    const existing = await Bun.file(backgroundFile).text();
+    await Bun.write(backgroundFile, existing + createDevControlSnippet(options.devControlUrl));
   }
 
   if (options.devReloadPort) {
@@ -1527,6 +1794,7 @@ if (typeof (Mod as any).default === "function") {
       config.i18n?.localesDir,
       config.copyIgnore,
       config.i18n?.pruneUnused ?? false,
+      config.publicDir,
     ),
     generateIcons(config.srcDir, config.outDir),
     readPackageMeta(config.rootDir),
@@ -1535,10 +1803,11 @@ if (typeof (Mod as any).default === "function") {
   for (const copied of staticAssets.copiedFiles) {
     const rel = relative(config.outDir, copied).replaceAll("\\", "/");
     if (prePublicSet.has(rel)) {
-      console.warn(`[bunext] Warning: public/ asset "${rel}" overwrote an emitted build output.`);
+      console.warn(`[extkit] Warning: public/ asset "${rel}" overwrote an emitted build output.`);
     }
   }
   emittedOutputs.push(...staticAssets.copiedFiles);
+  await config.hooks["build:publicAssets"]?.(extkitCtx, staticAssets.copiedFiles);
   if (icons) {
     for (const rel of Object.values(icons)) {
       emittedOutputs.push(join(config.outDir, rel));
@@ -1564,7 +1833,7 @@ if (typeof (Mod as any).default === "function") {
     pkgMeta,
   });
 
-  await config.hooks["build:manifestGenerated"]?.(manifest, config);
+  await config.hooks["build:manifestGenerated"]?.(manifest, config, extkitCtx);
 
   const stagedManifestPath = join(stageDir, "manifest.json");
   await Bun.write(stagedManifestPath, JSON.stringify(manifest, null, 2) + "\n");
@@ -1574,11 +1843,35 @@ if (typeof (Mod as any).default === "function") {
   const stagedOutputs = [...new Set(emittedOutputs)];
   if (config.manifestVersion === 3 && config.minify) {
     const cssFiles = stagedOutputs.filter((p) => p.endsWith(".css"));
+    const lcss = (() => {
+      try {
+        const req = createRequire(join(config.rootDir, "package.json"));
+        return req("lightningcss") as {
+          transform?: (opts: { filename: string; code: Uint8Array; minify?: boolean }) => { code: Uint8Array };
+        };
+      } catch {
+        return undefined;
+      }
+    })();
     await Promise.all(
       cssFiles.map(async (cssPath) => {
         const raw = await Bun.file(cssPath).text();
-        const compacted = compactDirCssSelectors(raw);
-        if (compacted !== raw) await Bun.write(cssPath, compacted);
+        let next = compactDirCssSelectors(raw);
+        if (lcss?.transform) {
+          try {
+            const transformed = Buffer.from(
+              lcss.transform({
+                filename: cssPath,
+                code: Buffer.from(next, "utf8"),
+                minify: true,
+              }).code,
+            ).toString("utf8");
+            if (transformed.length < next.length) {
+              next = transformed;
+            }
+          } catch {}
+        }
+        if (next !== raw) await Bun.write(cssPath, next);
       }),
     );
     const sharedCss = await deduplicateSharedCssChunks(cssFiles, stageDir);
@@ -1614,7 +1907,7 @@ if (typeof (Mod as any).default === "function") {
       }
     }
     if (violations.length > 0) {
-      const msg = `[bunext] Performance budget exceeded:\n  - ${violations.join("\n  - ")}`;
+      const msg = `[extkit] Performance budget exceeded:\n  - ${violations.join("\n  - ")}`;
       if (budgets.onExceed === "error") throw new Error(msg);
       console.warn(msg);
     }
@@ -1664,11 +1957,57 @@ if (typeof (Mod as any).default === "function") {
     },
   };
 
-  await config.hooks["build:done"]?.(buildResult);
+  await config.hooks["build:done"]?.(buildResult, extkitCtx);
 
   return buildResult;
     } finally {
       await rm(stageDir, { recursive: true, force: true }).catch(() => {});
     }
   });
+}
+
+/**
+ * Builds an extension across a multi-target matrix (`targets` such as
+ * `["chrome-mv3", "firefox-mv2", "edge-mv3"]`) from `options.targets` or `config.targets`,
+ * sharing a `BuildSessionCache` across targets.
+ */
+export async function buildTargets(
+  rootDir = process.cwd(),
+  options: BuildOptions & { targets?: string[] } = {},
+): Promise<BuildResult[]> {
+  const cfg = await loadConfig(rootDir, {
+    browser: options.browser,
+    vendorVersion: options.vendorVersion,
+    manifestVersion: options.manifestVersion,
+    mode: options.mode,
+  });
+  const specs = options.targets && options.targets.length > 0 ? options.targets : cfg.targets;
+  const sessionCache: BuildSessionCache = options.sessionCache ?? {
+    entrypointsByDir: new Map(),
+    tailwindPlugins: new Map(),
+    autoFrameworks: new Map(),
+  };
+
+  if (!specs || specs.length === 0) {
+    return [await buildExtension(rootDir, { ...options, sessionCache })];
+  }
+
+  const results: BuildResult[] = [];
+  for (const spec of specs) {
+    const parsed = parsePlasmoTargetSpec(spec);
+    if (!parsed) {
+      throw new Error(
+        `Invalid target "${spec}". Expected e.g. "chrome-mv3", "firefox-mv2", "edge-mv3", "safari-mv3", "opera-mv3".`,
+      );
+    }
+    results.push(
+      await buildExtension(rootDir, {
+        ...options,
+        browser: parsed.browser,
+        manifestVersion: parsed.manifestVersion ?? options.manifestVersion,
+        sessionCache,
+      }),
+    );
+  }
+  return results;
 }

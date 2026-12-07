@@ -39,7 +39,13 @@ function rewriteRelativeRefs(content: string, fromDir: string, toDir: string, is
 }
 import { isPlasmoProject } from "./plasmo";
 
-export type SourceFramework = "wxt" | "plasmo" | "extension" | "crxjs";
+export type SourceFramework =
+  | "wxt"
+  | "plasmo"
+  | "extension"
+  | "crxjs"
+  | "vite-web-extension"
+  | "bedframe";
 
 export interface FrameworkDetectionResult {
   detected: SourceFramework | null;
@@ -83,6 +89,38 @@ export function isCrxjsProject(rootDir: string): boolean {
     }
   }
   return false;
+}
+
+export function isViteWebExtProject(rootDir: string): boolean {
+  const pkg = readPkg(rootDir);
+  if (pkg?.dependencies?.["vite-plugin-web-extension"] || pkg?.devDependencies?.["vite-plugin-web-extension"]) {
+    return true;
+  }
+  for (const vf of ["vite.config.ts", "vite.config.js", "vite.config.mts", "vite.config.mjs"]) {
+    const vp = join(rootDir, vf);
+    if (existsSync(vp) && readFileSync(vp, "utf8").includes("vite-plugin-web-extension")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isBedframeProject(rootDir: string): boolean {
+  const pkg = readPkg(rootDir);
+  if (
+    pkg?.dependencies?.["@bedframe/core"] ||
+    pkg?.devDependencies?.["@bedframe/core"] ||
+    pkg?.dependencies?.["@bedframe/cli"] ||
+    pkg?.devDependencies?.["@bedframe/cli"]
+  ) {
+    return true;
+  }
+  return [
+    "bedframe.config.ts",
+    "bedframe.config.js",
+    join("src", "_config", "bedframe.config.ts"),
+    join("src", "_config", "bedframe.config.js"),
+  ].some((p) => existsSync(join(rootDir, p)));
 }
 
 /**
@@ -129,6 +167,24 @@ export function upgradeManifestMv2ToMv3(raw: Record<string, any>): Record<string
   }
 
   return out;
+}
+
+export function detectExtensionJsRspackWarning(rootDir: string): string | undefined {
+  const absRoot = resolve(rootDir);
+  for (const f of ["extension.config.js", "extension.config.mjs", "extension.config.cjs", "extension.config.ts"]) {
+    const p = join(absRoot, f);
+    if (!existsSync(p)) continue;
+    try {
+      const txt = readFileSync(p, "utf8");
+      if (/\bconfig\s*[:(]|\brspack\b/.test(txt)) {
+        return (
+          `[extkit/extension.js] Detected custom Rspack hook in "${f}". ` +
+          `Rspack-specific plugins/loaders are not executed by Bun.build; port custom transforms to bunext.config.ts plugins or set bundler: "vite".`
+        );
+      }
+    } catch {}
+  }
+  return undefined;
 }
 
 export function isExtensionJsProject(rootDir: string): boolean {
@@ -205,6 +261,8 @@ export function detectSourceFramework(rootDir = process.cwd()): FrameworkDetecti
 
   if (isPlasmoProject(absRoot)) candidates.push("plasmo");
   if (isCrxjsProject(absRoot)) candidates.push("crxjs");
+  else if (isViteWebExtProject(absRoot)) candidates.push("vite-web-extension");
+  else if (isBedframeProject(absRoot)) candidates.push("bedframe");
   else if (isExtensionJsProject(absRoot)) candidates.push("extension");
 
   return {
@@ -247,6 +305,8 @@ export async function migrateExtensionJsProject(
   const isExtensionJs = isExtensionJsProject(absRoot);
   const actions: ExtensionJsMigrationAction[] = [];
   const warnings: string[] = [];
+  const rspackWarn = detectExtensionJsRspackWarning(absRoot);
+  if (rspackWarn) warnings.push(rspackWarn);
 
   const manifestPath = existsSync(join(absRoot, "manifest.json"))
     ? join(absRoot, "manifest.json")
@@ -511,6 +571,51 @@ export const crx = () => ({ name: "crx" });
   }
 }
 
+async function rewriteToolScripts(
+  absRoot: string,
+  dryRun: boolean,
+  tool: "vite" | "bedframe",
+  actions: ExtensionJsMigrationAction[],
+): Promise<void> {
+  const pkgPath = join(absRoot, "package.json");
+  if (!existsSync(pkgPath)) return;
+  try {
+    const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as { scripts?: Record<string, string> };
+    if (!pkg.scripts) return;
+    let changed = false;
+    const nextScripts: Record<string, string> = {};
+    for (const [k, cmd] of Object.entries(pkg.scripts)) {
+      let next = cmd;
+      if (tool === "vite") {
+        if (/\bvite\s+build\b/.test(next)) next = next.replace(/\bvite\s+build\b/g, "extkit build");
+        if (/\bvite\s+dev\b/.test(next)) next = next.replace(/\bvite\s+dev\b/g, "extkit dev");
+        if (/^\s*(?:bunx\s+|npx\s+)?vite(?:\s+--.*)?\s*$/.test(next)) {
+          next = next.replace(/\bvite\b/, "extkit dev");
+        }
+      } else {
+        next = next
+          .replace(/\bbedframe\s+build\b/g, "extkit build")
+          .replace(/\bbedframe\s+dev\b/g, "extkit dev")
+          .replace(/\bbedframe\s+zip\b/g, "extkit pack");
+      }
+      if (next !== cmd) changed = true;
+      nextScripts[k] = next;
+    }
+    if (changed) {
+      actions.push({
+        kind: "transform",
+        from: pkgPath,
+        to: pkgPath,
+        description: `Update package.json scripts from ${tool} to extkit`,
+      });
+      if (!dryRun) {
+        pkg.scripts = nextScripts;
+        await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
+      }
+    }
+  } catch {}
+}
+
 /**
  * Migrates a `@crxjs/vite-plugin` project (`manifest.json` or `manifest.config.ts`)
  * into `entrypoints/` + `bunext.config.ts` and updates `vite` scripts in `package.json`.
@@ -549,42 +654,124 @@ export async function migrateCrxjsProject(
     }
   }
 
-  const pkgPath = join(absRoot, "package.json");
-  if (existsSync(pkgPath)) {
-    try {
-      const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as { scripts?: Record<string, string> };
-      if (pkg.scripts) {
-        let changed = false;
-        const nextScripts: Record<string, string> = {};
-        for (const [k, cmd] of Object.entries(pkg.scripts)) {
-          let next = cmd;
-          if (/\bvite\s+build\b/.test(next)) next = next.replace(/\bvite\s+build\b/g, "bunext build");
-          if (/^\s*(?:bunx\s+|npx\s+)?vite(?:\s+--.*)?\s*$/.test(next)) {
-            next = next.replace(/\bvite\b/, "bunext dev");
-          }
-          if (next !== cmd) changed = true;
-          nextScripts[k] = next;
-        }
-        if (changed) {
-          extraActions.push({
-            kind: "transform",
-            from: pkgPath,
-            to: pkgPath,
-            description: "Update package.json scripts from vite to bunext",
-          });
-          if (!dryRun) {
-            pkg.scripts = nextScripts;
-            await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
-          }
-        }
-      }
-    } catch {}
-  }
+  await rewriteToolScripts(absRoot, dryRun, "vite", extraActions);
 
   const res = await migrateExtensionJsProject(absRoot, {
     ...options,
     manifestOverride,
     baseRootOverride,
+  });
+  return {
+    ...res,
+    actions: [...extraActions, ...res.actions],
+  };
+}
+
+/**
+ * Migrates a `vite-plugin-web-extension` project into `entrypoints/` + `bunext.config.ts`.
+ */
+export async function migrateViteWebExtProject(
+  rootDir = process.cwd(),
+  options: { dryRun?: boolean; mv2ToMv3?: boolean } = {},
+): Promise<ExtensionJsMigrateResult> {
+  const absRoot = resolve(rootDir);
+  const dryRun = options.dryRun ?? false;
+  const extraActions: ExtensionJsMigrationAction[] = [];
+  await rewriteToolScripts(absRoot, dryRun, "vite", extraActions);
+  const res = await migrateExtensionJsProject(absRoot, options);
+  return {
+    ...res,
+    actions: [...extraActions, ...res.actions],
+  };
+}
+
+async function evaluateBedframeConfig(
+  configPath: string,
+): Promise<Record<string, any> | undefined> {
+  const tmpOut = join(dirname(configPath), ".bunext-bedframe-eval");
+  try {
+    const res = await Bun.build({
+      entrypoints: [configPath],
+      outdir: tmpOut,
+      target: "bun",
+      format: "esm",
+      plugins: [
+        {
+          name: "bunext-bedframe-shim",
+          setup(builder) {
+            builder.onResolve({ filter: /^@bedframe\/core$/ }, () => ({
+              path: "@bedframe/core",
+              namespace: "bedframe-shim",
+            }));
+            builder.onLoad({ filter: /.*/, namespace: "bedframe-shim" }, () => ({
+              contents: `export const createBedframe = (cfg) => cfg;
+export const createManifest = (m) => m;
+export const getManifest = (m) => m;
+`,
+              loader: "js",
+            }));
+          },
+        },
+      ],
+    });
+    if (!res.success || !res.outputs[0]) return undefined;
+    const mod = (await import(`${res.outputs[0].path}?t=${Date.now()}`)) as {
+      default?: { browser?: Array<Record<string, any>>; manifest?: Record<string, any> };
+    };
+    const cfg = mod.default;
+    if (!cfg || typeof cfg !== "object") return undefined;
+    if (Array.isArray(cfg.browser) && cfg.browser[0] && typeof cfg.browser[0] === "object") {
+      return cfg.browser[0];
+    }
+    if (cfg.manifest && typeof cfg.manifest === "object") {
+      return cfg.manifest;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  } finally {
+    await rm(tmpOut, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
+ * Migrates a Bedframe (`@bedframe/core` / `bedframe.config.ts`) project into
+ * `entrypoints/` + `bunext.config.ts` and updates `bedframe` scripts in `package.json`.
+ */
+export async function migrateBedframeProject(
+  rootDir = process.cwd(),
+  options: { dryRun?: boolean; mv2ToMv3?: boolean } = {},
+): Promise<ExtensionJsMigrateResult> {
+  const absRoot = resolve(rootDir);
+  const dryRun = options.dryRun ?? false;
+  const extraActions: ExtensionJsMigrationAction[] = [];
+
+  const configCandidates = [
+    join(absRoot, "src", "_config", "bedframe.config.ts"),
+    join(absRoot, "src", "_config", "bedframe.config.js"),
+    join(absRoot, "bedframe.config.ts"),
+    join(absRoot, "bedframe.config.js"),
+  ];
+  const found = configCandidates.find((p) => existsSync(p));
+  let manifestOverride: Record<string, any> | undefined;
+  if (found) {
+    manifestOverride = await evaluateBedframeConfig(found);
+    if (manifestOverride) {
+      extraActions.push({
+        kind: "transform",
+        from: found,
+        to: join(absRoot, "bunext.config.ts"),
+        description: `Evaluate Bedframe manifest from ${relative(absRoot, found).replaceAll("\\", "/")}`,
+      });
+    }
+  }
+
+  await rewriteToolScripts(absRoot, dryRun, "bedframe", extraActions);
+
+  const res = await migrateExtensionJsProject(absRoot, {
+    ...options,
+    manifestOverride,
+    baseRootOverride: absRoot,
   });
   return {
     ...res,

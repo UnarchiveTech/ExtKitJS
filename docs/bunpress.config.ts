@@ -1,35 +1,40 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const bunextPkgPath = join(import.meta.dir, "..", "package.json");
+const pkgPath = join(import.meta.dir, "..", "package.json");
 const docsPkgPath = join(import.meta.dir, "package.json");
-const pkgVersion: string = existsSync(bunextPkgPath)
-  ? JSON.parse(readFileSync(bunextPkgPath, "utf8")).version
+const pkgVersion: string = existsSync(pkgPath)
+  ? JSON.parse(readFileSync(pkgPath, "utf8")).version
   : JSON.parse(readFileSync(docsPkgPath, "utf8")).version;
 
-const bunextPkg = { version: pkgVersion };
+const pkg = { version: pkgVersion };
 
 export default {
-  name: "bunext",
-  title: `bunext v${bunextPkg.version} — Bun-Native Web Extension Framework`,
+  name: "ExtKitJS",
+  title: `ExtKitJS v${pkg.version} — Bun-Native Web Extension Framework`,
   description:
     "Fast, batteries-included browser extension framework powered by Bun 1.4+ and oxc-parser.",
   theme: "vitepress",
   darkMode: "auto",
   search: {
     enabled: true,
-    placeholder: "Search bunext docs...",
+    placeholder: "Search ExtKitJS docs...",
   },
   sitemap: {
     enabled: true,
-    baseUrl: "https://bunext.dev",
+    baseUrl: "https://docs.extkitjs.dev",
   },
   robots: {
     enabled: true,
   },
   head: [
+    ["meta", { name: "color-scheme", content: "light dark" }],
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/hero-logo.svg" }],
+    ["link", { rel: "stylesheet", href: "/theme.css" }],
+    ["script", { type: "module", src: "/landing.js" }],
     ["meta", { property: "og:type", content: "website" }],
-    ["meta", { property: "og:title", content: `bunext v${bunextPkg.version} — Bun-Native Web Extension Framework` }],
+    ["meta", { property: "og:url", content: "https://docs.extkitjs.dev" }],
+    ["meta", { property: "og:title", content: `ExtKitJS v${pkg.version} — Bun-Native Web Extension Framework` }],
     [
       "meta",
       {
@@ -38,24 +43,24 @@ export default {
           "Build, test, audit, and ship Chrome, Firefox, and Safari extensions 22.3x faster with Bun 1.4+ and oxc-parser.",
       },
     ],
-    ["meta", { property: "og:image", content: "/social-preview.svg" }],
+    ["meta", { property: "og:image", content: "https://docs.extkitjs.dev/social-preview.svg" }],
     ["meta", { name: "twitter:card", content: "summary_large_image" }],
   ],
   themeConfig: {
-    siteTitle: `bunext v${bunextPkg.version}`,
+    siteTitle: `extkit v${pkg.version}`,
     nav: [
       {
         text: "Guide",
         items: [
-          { text: "Introduction", link: "/guide/introduction", description: "Why bunext & architecture" },
+          { text: "Introduction", link: "/guide/introduction", description: "Why extkit & architecture" },
           { text: "Installation", link: "/guide/installation", description: "Quick start with Bun 1.4+" },
           { text: "Entrypoints & UI", link: "/guide/essentials/entrypoints", description: "File-based manifest & Shadow DOM" },
           { text: "Assets & URLs", link: "/guide/essentials/assets-and-urls", description: "Imports, ?url/?inline & WAR" },
           { text: "Manifest & Permissions", link: "/guide/essentials/manifest-and-permissions", description: "Generated keys & MV2/MV3 matrix" },
           { text: "Compatibility Matrix", link: "/guide/compatibility-matrix", description: "WXT, Plasmo & Extension.js parity" },
           { text: "Target Browsers", link: "/guide/essentials/target-browsers", description: "Chrome, Firefox, Safari, MV2/MV3" },
-          { text: "Migrating from WXT", link: "/guide/migration-from-wxt", description: "bunext check & Vite escape hatch" },
-          { text: "Benchmarks", link: "/guide/benchmarks", description: "24.8x faster builds vs WXT" },
+          { text: "Migrating from WXT", link: "/guide/migration-from-wxt", description: "extkit check & Vite escape hatch" },
+          { text: "Benchmarks", link: "/guide/benchmarks", description: "22.3x faster builds vs WXT" },
         ],
       },
       {
@@ -93,6 +98,14 @@ export default {
             { text: "Configuration & Hooks", link: "/guide/essentials/configuration" },
             { text: "Frontend Frameworks", link: "/guide/essentials/frontend-frameworks" },
             { text: "Dev, Test, Audit & Pack", link: "/guide/essentials/dev-and-testing" },
+            { text: "Control Bridge & Live Commands", link: "/guide/essentials/control-bridge" },
+          ],
+        },
+        {
+          text: "Reference",
+          items: [
+            { text: "Audit & Doctor Codes", link: "/guide/essentials/finding-codes" },
+            { text: "Environment & Credentials", link: "/guide/essentials/environment-and-credentials" },
           ],
         },
         {
@@ -109,9 +122,9 @@ export default {
           items: [
             { text: "Overview & Exports", link: "/api/" },
             { text: "CLI Commands", link: "/api/#cli-commands" },
-            { text: "bunext (Main)", link: "/api/#bunext-main-exports" },
-            { text: "bunext/client", link: "/api/#bunextclient-exports" },
-            { text: "bunext/frameworks", link: "/api/#bunextframeworks-exports" },
+            { text: "extkit (Main)", link: "/api/#extkitjs-main-exports" },
+            { text: "extkitjs/client", link: "/api/#extkitjs-client-exports" },
+            { text: "extkitjs/frameworks", link: "/api/#extkitjs-frameworks-exports" },
           ],
         },
       ],

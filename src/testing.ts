@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { buildExtension, type BuildOptions } from "./build";
-import { createFakeStorage, type FakeStorageArea } from "./fake-browser";
+import { createFakeBrowserApi, createFakeStorage, type FakeBrowserApi, type FakeStorageArea } from "./fake-browser";
 import type { BuildResult } from "./types";
 
 export {
@@ -12,6 +12,21 @@ export {
   type FakeStorageArea,
   type InstalledDetails,
 } from "./fake-browser";
+
+/**
+ * Ready-to-use `fakeBrowser` singleton (WXT `wxt/testing` parity) with `.reset()`.
+ */
+export const fakeBrowser: FakeBrowserApi & { reset: () => void } = Object.assign(
+  createFakeBrowserApi(),
+  {
+    reset() {
+      const fresh = createFakeBrowserApi();
+      for (const key of Object.keys(fresh) as Array<keyof FakeBrowserApi>) {
+        (fakeBrowser as any)[key] = fresh[key];
+      }
+    },
+  },
+);
 
 export interface ExtensionTestContext {
   build: BuildResult;

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { WebDriverBiDiClient } from "./bidi";
-import type { BrowserTarget } from "./types";
+import type { BrowserTarget, WebExtConfig } from "./types";
 
 const CHROME_CANDIDATES: Record<string, string[]> = {
   win32: [
@@ -135,12 +135,13 @@ export async function launchExtensionBrowser(
   outDir: string,
   browser: BrowserTarget = "chrome",
   devReloadPort?: number,
-  options?: { profileDir?: string },
+  options?: { profileDir?: string; webExt?: WebExtConfig; companionExtensions?: string[] },
 ): Promise<{ pid: number; kill: () => void; extensionId?: string; debugPort?: number; profileDir?: string } | undefined> {
+  if (options?.webExt?.disabled) return undefined;
   if (browser === "firefox-android") {
     const adb = Bun.which("adb");
     if (!adb) {
-      console.warn("[bunext dev] `adb` not found in PATH; connect Android device with USB debugging enabled.");
+      console.warn("[extkit dev] `adb` not found in PATH; connect Android device with USB debugging enabled.");
       return undefined;
     }
     const devicesProc = Bun.spawn([adb, "devices"], { stdout: "pipe", stderr: "ignore" });
@@ -150,7 +151,7 @@ export async function launchExtensionBrowser(
       .slice(1)
       .some((line) => /\tdevice\b/.test(line));
     if (!hasDevice) {
-      console.warn("[bunext dev] No connected Android device found via `adb devices`.");
+      console.warn("[extkit dev] No connected Android device found via `adb devices`.");
       return undefined;
     }
     if (devReloadPort) {
@@ -164,7 +165,7 @@ export async function launchExtensionBrowser(
       stderr: "ignore",
     }).exited;
     if (pushExit !== 0) {
-      throw new Error(`[bunext] adb push failed with exit code ${pushExit}.`);
+      throw new Error(`[extkit] adb push failed with exit code ${pushExit}.`);
     }
     const launchExit = await Bun.spawn(
       [
@@ -181,7 +182,7 @@ export async function launchExtensionBrowser(
       { stdout: "ignore", stderr: "ignore" },
     ).exited;
     if (launchExit !== 0) {
-      throw new Error(`[bunext] adb am start failed with exit code ${launchExit}.`);
+      throw new Error(`[extkit] adb am start failed with exit code ${launchExit}.`);
     }
     return {
       pid: 0,
@@ -189,16 +190,33 @@ export async function launchExtensionBrowser(
     };
   }
 
-  const exe = findBrowserExecutable(browser);
+  const webExt = options?.webExt;
+  const exe = webExt?.binaries?.[browser] ?? findBrowserExecutable(browser);
   if (!exe) return undefined;
 
-  const profileDir = options?.profileDir ?? join(rootDir, ".bunext", `profile-${browser}`);
+  const explicitProfile =
+    browser === "firefox" ? webExt?.firefoxProfile : webExt?.chromiumProfile;
+  const profileDir =
+    options?.profileDir ??
+    explicitProfile ??
+    join(rootDir, ".bunext", `profile-${browser}`);
   await mkdir(profileDir, { recursive: true });
+  if (browser === "firefox" && webExt?.firefoxPrefs && Object.keys(webExt.firefoxPrefs).length > 0) {
+    const prefsText = Object.entries(webExt.firefoxPrefs)
+      .map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`)
+      .join("\n");
+    await Bun.write(join(profileDir, "user.js"), prefsText + "\n");
+  }
   const activePortFile = join(profileDir, "DevToolsActivePort");
   if (browser !== "firefox" && existsSync(activePortFile)) {
     await Bun.file(activePortFile).delete().catch(() => {});
   }
   let debugPort = browser === "firefox" ? await findFreePort() : 0;
+
+  const companionDirs = (options?.companionExtensions ?? [])
+    .map((p) => (p.startsWith("/") || /^[A-Za-z]:/.test(p) ? p : join(rootDir, p)))
+    .filter((p) => existsSync(p));
+  const loadExtValue = [outDir, ...companionDirs].join(",");
 
   const args =
     browser === "firefox"
@@ -209,15 +227,19 @@ export async function launchExtensionBrowser(
           "-new-instance",
           "--remote-debugging-port",
           String(debugPort),
-          "about:debugging#/runtime/this-firefox",
+          ...(webExt?.openConsole || webExt?.openDevtools ? ["-jsconsole"] : []),
+          ...(webExt?.startUrls?.length ? webExt.startUrls : ["about:debugging#/runtime/this-firefox"]),
         ]
       : [
           `--user-data-dir=${profileDir}`,
           "--remote-debugging-port=0",
           "--enable-unsafe-extension-debugging",
-          `--load-extension=${outDir}`,
+          `--load-extension=${loadExtValue}`,
           "--no-first-run",
           "--no-default-browser-check",
+          ...(webExt?.openDevtools ? ["--auto-open-devtools-for-tabs"] : []),
+          ...(webExt?.chromiumArgs ?? []),
+          ...(webExt?.startUrls ?? []),
         ];
 
   const proc = Bun.spawn([exe, ...args], { stdout: "ignore", stderr: "ignore" });
@@ -247,7 +269,7 @@ export async function launchExtensionBrowser(
       extensionId = res.id;
       if (!res.loaded && !exe.toLowerCase().includes("chromium") && !exe.toLowerCase().includes("testing")) {
         console.warn(
-          "[bunext dev] Note: Branded Chrome/Edge 137+ ignores --load-extension; if CDP loadUnpacked didn't attach, load dist/ via chrome://extensions.",
+          "[extkit dev] Note: Branded Chrome/Edge 137+ ignores --load-extension; if CDP loadUnpacked didn't attach, load dist/ via chrome://extensions.",
         );
       }
     }
@@ -265,7 +287,7 @@ export async function launchExtensionBrowser(
 }
 
 /**
- * Builds an extension and launches a browser instance with it loaded (for E2E scripts / `bunext run`).
+ * Builds an extension and launches a browser instance with it loaded (for E2E scripts / `extkit start`).
  */
 export async function runExtension(
   rootDir = process.cwd(),

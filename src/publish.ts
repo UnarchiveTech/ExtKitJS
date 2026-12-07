@@ -441,7 +441,7 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
                 "X-ClientID": e.clientId,
                 "Content-Type": "application/json",
               },
-              body: JSON.stringify({ notes: "Submitted via bunext" }),
+              body: JSON.stringify({ notes: "Submitted via extkit" }),
             },
           );
           if (!submitRes.ok) {

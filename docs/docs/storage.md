@@ -1,10 +1,10 @@
 # Storage
 
-`bunext` provides a typed `storage` helper wrapping `browser.storage` / `chrome.storage` with an automatic in-memory fallback for `bun test` environments, plus schema versioning/migrations and optional AES-GCM obfuscation.
+`extkit` provides a typed `storage` helper wrapping `browser.storage` / `chrome.storage` with an automatic in-memory fallback for `bun test` environments, plus schema versioning/migrations and optional AES-GCM obfuscation.
 
 ## Differences from WXT Storage
 
-`bunext`'s `storage` mirrors WXT's `defineItem` ergonomics for common cases, with a few differences:
+`extkit`'s `storage` mirrors WXT's `defineItem` ergonomics for common cases, with a few differences:
 - **No `init`, `debug`, or `getMeta()` API:** Options are `{ fallback, version?, migrations?, onMigrationComplete? }`.
 - **`fallback` is required (not `null` by default):** Always pass an explicit `fallback` value.
 - **`defineSecureItem` is obfuscation, not secrecy:** The encryption `password` lives inside your compiled client bundle, so any user/attacker inspecting the extension bundle can extract it. Never rely on `defineSecureItem` for true secret storage.
@@ -52,10 +52,10 @@ await themeItem.removeValue();
 unwatch();
 ```
 
-## React Hook (`bunext/react`)
+## React Hook (`extkitjs/react`)
 
 ```ts
-import { useStorage } from "bunext/react";
+import { useStorage } from "extkitjs/react";
 
 const [theme, setTheme, removeTheme] = useStorage(themeItem, "light");
 // Also accepts Plasmo-style string keys: useStorage("local:theme", "light")

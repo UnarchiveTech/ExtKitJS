@@ -1,10 +1,10 @@
 # Manifest & Permissions
 
-`bunext` derives structural manifest fields from your `entrypoints/` and `public/` layout while leaving store-sensitive capabilities explicit.
+`extkit` derives structural manifest fields from your `entrypoints/` and `public/` layout while leaving store-sensitive capabilities explicit.
 
 ## Generated vs. User-Declared Manifest Keys
 
-| Category | Keys `bunext` Generates Automatically | Keys You Must Declare in `bunext.config.ts` |
+| Category | Keys `extkit` Generates Automatically | Keys You Must Declare in `bunext.config.ts` |
 | :--- | :--- | :--- |
 | **Core Metadata** | `manifest_version`, fallback `name` / `version` / `description` from `package.json`, `default_locale` (when `_locales/` exists) | Store `name`, `short_name`, `author`, `homepage_url`, custom `version` |
 | **Entrypoints & UI** | `background`, `action` (`browser_action` in MV2), `options_ui`, `side_panel` (`sidebar_action` in Firefox), `chrome_url_overrides.newtab`, `devtools_page`, `sandbox.pages`, `content_scripts` | Custom `action.default_title`, `commands`, `omnibox`, `chrome_settings_overrides` |
@@ -12,12 +12,12 @@
 
 ## Permissions: Auto-Injected vs. Explicit
 
-| Auto-Injected by `bunext` | Must Be Declared Manually in `manifest.permissions` |
+| Auto-Injected by `extkit` | Must Be Declared Manually in `manifest.permissions` |
 | :--- | :--- |
 | `declarativeNetRequest` (when `*.dnr.ts` is present, unless `declarativeNetRequestWithHostAccess` is already declared) | `storage`, `scripting`, `userScripts`, `sidePanel`, `tabs`, `activeTab`, `cookies`, `alarms`, `contextMenus`, `notifications`, `webRequest`, and all `host_permissions` |
 | `offscreen` (when `entrypoints/offscreen.html` is present) | — |
 
-*(Use `bunext audit` to detect missing or escalated permissions before store submission.)*
+*(Use `extkit audit` to detect missing or escalated permissions before store submission.)*
 
 ## MV2 vs. MV3 Manifest Key Matrix
 

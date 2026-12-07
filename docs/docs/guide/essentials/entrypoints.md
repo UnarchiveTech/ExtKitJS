@@ -1,6 +1,6 @@
 # Entrypoints & Manifest
 
-`bunext` discovers extension entrypoints automatically under `entrypoints/` (or `src/entrypoints/` when `srcDir: "src"`). You never hand-write a `manifest.json` — `bunext` generates it from the files it finds and the options you declare inside them.
+`extkit` discovers extension entrypoints automatically under `entrypoints/` (or `src/entrypoints/` when `srcDir: "src"`). You never hand-write a `manifest.json` — `extkit` generates it from the files it finds and the options you declare inside them.
 
 ## Folder Structure
 
@@ -35,7 +35,7 @@ When using a directory, you can place related files next to `index` — they wil
 ```
 
 :::warning
-Do **not** put files related to an entrypoint directly inside `entrypoints/`. `bunext` treats every file there as an entrypoint and will try to build it, usually producing an error. Use a directory instead.
+Do **not** put files related to an entrypoint directly inside `entrypoints/`. `extkit` treats every file there as an entrypoint and will try to build it, usually producing an error. Use a directory instead.
 :::
 
 Entrypoints must be **zero or one level deep** — `entrypoints/a/b/index.ts` is not discovered. Use a dotted name instead (`a.b.content.ts`).
@@ -51,7 +51,7 @@ Throughout these docs, listed entrypoints are referred to by name. Unlisted file
 
 ## Defining Manifest Options
 
-Most listed entrypoints accept options. With `bunext` you declare them **inside the entrypoint file itself** rather than in a separate manifest — `bunext` reads them at build time with `oxc-parser` (no code is executed in Node/Bun).
+Most listed entrypoints accept options. With `extkit` you declare them **inside the entrypoint file itself** rather than in a separate manifest — `extkit` reads them at build time with `oxc-parser` (no code is executed in Node/Bun).
 
 For JS/TS entrypoints, pass an options object to the `define*` helper:
 
@@ -92,7 +92,7 @@ export default defineBackground(() => {
 });
 ```
 
-On Chrome MV3 the background becomes a service worker (`type: "module"`); on Firefox / MV2 it is emitted as a classic script (`background.scripts`). Keep runtime code inside the `main`/callback — `bunext` imports this file during the build.
+On Chrome MV3 the background becomes a service worker (`type: "module"`); on Firefox / MV2 it is emitted as a classic script (`background.scripts`). Keep runtime code inside the `main`/callback — `extkit` imports this file during the build.
 
 ### Content Scripts
 
@@ -240,7 +240,7 @@ export default defineNetRules([
 ]);
 ```
 
-Compiled to JSON and wired into `declarative_net_request.rule_resources`. `bunext` auto-adds the `declarativeNetRequest` permission when a `*.dnr.ts` exists.
+Compiled to JSON and wired into `declarative_net_request.rule_resources`. `extkit` auto-adds the `declarativeNetRequest` permission when a `*.dnr.ts` exists.
 
 ### Unlisted Entrypoints
 
@@ -274,7 +274,7 @@ export default defineContentScript({
   cssInjectionMode: "ui",
   async main() {
     const ui = await createShadowRootUi({
-      name: "bunext-widget",
+      name: "extkit-widget",
       position: "inline",
       onMount(container) {
         const el = document.createElement("div");

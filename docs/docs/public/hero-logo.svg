@@ -1,11 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
   <defs>
-    <linearGradient id="bext-grad" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FBF0DF" />
-      <stop offset="50%" stop-color="#F472B6" />
-      <stop offset="100%" stop-color="#6366F1" />
+    <linearGradient id="extkit-blue" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <linearGradient id="extkit-zinc" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B" />
+      <stop offset="100%" stop-color="#09090B" />
     </linearGradient>
   </defs>
-  <rect x="20" y="20" width="216" height="216" rx="48" fill="#0F172A" stroke="url(#bext-grad)" stroke-width="10" />
-  <path d="M144 48L84 136h44l-16 72 60-88h-44l16-72z" fill="url(#bext-grad)" />
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#extkit-zinc)" stroke="#27272A" stroke-width="10" />
+  <!-- Left modular "E" kit blocks -->
+  <rect x="54" y="64" width="66" height="26" rx="8" fill="#FAFAFA" />
+  <rect x="54" y="115" width="52" height="26" rx="8" fill="#FAFAFA" />
+  <rect x="54" y="166" width="66" height="26" rx="8" fill="#FAFAFA" />
+  <rect x="54" y="64" width="26" height="128" rx="8" fill="#FAFAFA" />
+  <!-- Right interlocking "K" / CLI ">" chevron + module block -->
+  <path d="M138 68L192 114C198 119 198 128 192 133L138 179C131 185 120 180 120 171V153L156 123.5L120 94V76C120 67 131 62 138 68Z" fill="url(#extkit-blue)" />
+  <rect x="148" y="166" width="52" height="26" rx="8" fill="url(#extkit-blue)" />
 </svg>

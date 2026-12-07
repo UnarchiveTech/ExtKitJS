@@ -33,11 +33,11 @@ export default defineContentScript({
   cssInjectionMode: "ui",
   async main() {
     const ui = await createShadowRootUi({
-      name: "bunext-repo-badge",
+      name: "extkit-repo-badge",
       position: "inline",
       onMount(container) {
         const badge = document.createElement("span");
-        badge.textContent = "Enhanced by bunext";
+        badge.textContent = "Enhanced by extkit";
         container.append(badge);
         return badge;
       },
@@ -82,7 +82,7 @@ export default defineNetRules([
 
 ```ts
 import { expect, test } from "bun:test";
-import { createExtensionTestContext } from "bunext";
+import { createExtensionTestContext } from "extkitjs";
 
 test("produces valid MV3 manifest", async () => {
   const ctx = await createExtensionTestContext(process.cwd(), {

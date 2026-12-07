@@ -1,11 +1,11 @@
 # Configuration & Hooks
 
-`bunext` supports zero-config projects as well as `bunext.config.ts`, `bunext.config.js`, `bunext.config.jsonc` (`Bun.JSONC.parse`), and `bunext.config.toml` (`Bun.TOML.parse`).
+`extkit` supports zero-config projects as well as `bunext.config.ts`, `bunext.config.js`, `bunext.config.jsonc` (`Bun.JSONC.parse`), and `bunext.config.toml` (`Bun.TOML.parse`).
 
 ## `bunext.config.ts` Reference
 
 ```ts
-import { defineConfig } from "bunext";
+import { defineConfig } from "extkitjs";
 
 export default defineConfig({
   srcDir: "src",
@@ -58,7 +58,7 @@ console.log(config.apiBaseUrl);
 
 ## Asset Import Queries
 
-`bunext` includes built-in `createQueryImportsPlugin()` and `createJsoncPlugin()` loaders:
+`extkit` includes built-in `createQueryImportsPlugin()` and `createJsoncPlugin()` loaders:
 
 - `import cssText from "./panel.css?inline"` — imports processed text inline.
 - `import rawShader from "./shader.glsl?raw"` — imports raw file contents as a string.

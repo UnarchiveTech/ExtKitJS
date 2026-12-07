@@ -314,7 +314,7 @@ export function createShadowRootUi(
       attachToAnchor(target);
     } else if (!options.watch) {
       console.warn(
-        `[bunext/createShadowRootUi] Anchor "${typeof options.anchor === "string" ? options.anchor : "body"}" not found; "${options.name}" was not mounted.`,
+        `[extkit/createShadowRootUi] Anchor "${typeof options.anchor === "string" ? options.anchor : "body"}" not found; "${options.name}" was not mounted.`,
       );
       return;
     }
@@ -545,3 +545,226 @@ export function keepAlive(options: KeepAliveOptions = {}): () => void {
     globalThis.clearInterval(timer);
   };
 }
+
+export interface IntegratedUiOptions<T = unknown> {
+  position?: "inline" | "overlay" | "modal";
+  anchor?: string | Element | (() => Element | null | undefined);
+  append?: "last" | "first" | "replace" | "before" | "after";
+  tag?: string;
+  onMount: (container: HTMLElement, wrapper: HTMLElement) => T;
+  onRemove?: (mounted: T | undefined) => void;
+}
+
+export interface IntegratedUi<T = unknown> {
+  wrapper: HTMLElement;
+  mounted: T | undefined;
+  mount: () => void;
+  remove: () => void;
+}
+
+function resolveAnchorElement(anchor?: IntegratedUiOptions["anchor"]): Element | null {
+  if (typeof anchor === "function") return anchor() ?? null;
+  if (typeof anchor === "string") return globalThis.document?.querySelector(anchor) ?? null;
+  if (anchor && typeof anchor === "object") return anchor;
+  return globalThis.document?.body ?? globalThis.document?.documentElement ?? null;
+}
+
+function attachUiWrapper(
+  wrapper: HTMLElement,
+  anchorEl: Element,
+  append: IntegratedUiOptions["append"] = "last",
+): void {
+  if (append === "first") anchorEl.prepend(wrapper);
+  else if (append === "before") anchorEl.before(wrapper);
+  else if (append === "after") anchorEl.after(wrapper);
+  else if (append === "replace") anchorEl.replaceChildren(wrapper);
+  else anchorEl.append(wrapper);
+}
+
+/**
+ * Mounts an integrated (non-shadow) content-script UI container directly into the host page DOM.
+ */
+export function createIntegratedUi<T = unknown>(
+  ctx: ContentScriptContext,
+  options: IntegratedUiOptions<T>,
+): IntegratedUi<T> {
+  const doc = globalThis.document;
+  if (!doc) throw new Error("[extkit] createIntegratedUi requires a DOM document.");
+
+  const wrapper = doc.createElement(options.tag ?? "div");
+  if (options.position === "overlay") {
+    wrapper.style.position = "fixed";
+    wrapper.style.top = "0";
+    wrapper.style.left = "0";
+    wrapper.style.zIndex = "2147483647";
+  } else if (options.position === "modal") {
+    wrapper.style.position = "fixed";
+    wrapper.style.inset = "0";
+    wrapper.style.zIndex = "2147483647";
+  }
+
+  let mounted: T | undefined;
+  let isMounted = false;
+
+  const remove = () => {
+    if (!isMounted) return;
+    isMounted = false;
+    try {
+      options.onRemove?.(mounted);
+    } finally {
+      wrapper.remove();
+      mounted = undefined;
+    }
+  };
+
+  const mount = () => {
+    if (isMounted || ctx.isInvalid) return;
+    const anchorEl = resolveAnchorElement(options.anchor);
+    if (!anchorEl) return;
+    attachUiWrapper(wrapper, anchorEl, options.append);
+    isMounted = true;
+    mounted = options.onMount(wrapper, wrapper);
+  };
+
+  ctx.onInvalidated(remove);
+  return { wrapper, get mounted() { return mounted; }, mount, remove };
+}
+
+export interface IframeUiOptions {
+  page: string;
+  position?: "inline" | "overlay" | "modal";
+  anchor?: string | Element | (() => Element | null | undefined);
+  append?: "last" | "first" | "replace" | "before" | "after";
+  onMount?: (wrapper: HTMLElement, iframe: HTMLIFrameElement) => void;
+  onRemove?: () => void;
+}
+
+export interface IframeUi {
+  wrapper: HTMLElement;
+  iframe: HTMLIFrameElement;
+  mount: () => void;
+  remove: () => void;
+}
+
+/**
+ * Mounts an isolated extension page (`chrome.runtime.getURL(page)`) inside an `<iframe>`.
+ */
+export function createIframeUi(
+  ctx: ContentScriptContext,
+  options: IframeUiOptions,
+): IframeUi {
+  const doc = globalThis.document;
+  if (!doc) throw new Error("[extkit] createIframeUi requires a DOM document.");
+
+  const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+  const src = api?.runtime?.getURL ? api.runtime.getURL(options.page) : options.page;
+  const wrapper = doc.createElement("div");
+  const iframe = doc.createElement("iframe");
+  iframe.src = src;
+  iframe.style.border = "none";
+  if (options.position === "overlay" || options.position === "modal") {
+    wrapper.style.position = "fixed";
+    wrapper.style.zIndex = "2147483647";
+    if (options.position === "modal") wrapper.style.inset = "0";
+  }
+  wrapper.appendChild(iframe);
+
+  let isMounted = false;
+  const remove = () => {
+    if (!isMounted) return;
+    isMounted = false;
+    try {
+      options.onRemove?.();
+    } finally {
+      wrapper.remove();
+    }
+  };
+  const mount = () => {
+    if (isMounted || ctx.isInvalid) return;
+    const anchorEl = resolveAnchorElement(options.anchor);
+    if (!anchorEl) return;
+    attachUiWrapper(wrapper, anchorEl, options.append);
+    isMounted = true;
+    options.onMount?.(wrapper, iframe);
+  };
+
+  ctx.onInvalidated(remove);
+  return { wrapper, iframe, mount, remove };
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * WXT-compatible browser extension URL `MatchPattern` matcher.
+ */
+export class MatchPattern {
+  readonly raw: string;
+  private readonly isAll: boolean;
+  private readonly schemeRe?: RegExp;
+  private readonly hostPattern?: string;
+  private readonly pathRe?: RegExp;
+
+  constructor(pattern: string) {
+    this.raw = pattern;
+    if (pattern === "<all_urls>") {
+      this.isAll = true;
+      return;
+    }
+    this.isAll = false;
+    const match = /^(\*|https?|ftp|file):\/\/([^/]*)(\/.*)$/.exec(pattern);
+    if (!match) {
+      throw new Error(`Invalid MatchPattern: "${pattern}"`);
+    }
+    const [, scheme, host, pathPart] = match;
+    this.schemeRe = scheme === "*" ? /^(https?)$/ : new RegExp(`^${escapeRegExp(scheme!)}$`);
+    this.hostPattern = host!;
+    this.pathRe = new RegExp(`^${escapeRegExp(pathPart!).replace(/\\\*/g, ".*")}$`);
+  }
+
+  includes(url: string | URL): boolean {
+    let parsed: URL;
+    try {
+      parsed = typeof url === "string" ? new URL(url) : url;
+    } catch {
+      return false;
+    }
+    const scheme = parsed.protocol.replace(/:$/, "");
+    if (this.isAll) {
+      return scheme === "http" || scheme === "https" || scheme === "ftp" || scheme === "file";
+    }
+    if (!this.schemeRe?.test(scheme)) return false;
+
+    const host = parsed.hostname;
+    if (this.hostPattern === "*") {
+      // matches any host
+    } else if (this.hostPattern?.startsWith("*.")) {
+      const base = this.hostPattern.slice(2);
+      if (host !== base && !host.endsWith(`.${base}`)) return false;
+    } else if (host !== this.hostPattern) {
+      return false;
+    }
+
+    const fullPath = `${parsed.pathname}${parsed.search}`;
+    return Boolean(this.pathRe?.test(fullPath));
+  }
+
+  toString(): string {
+    return this.raw;
+  }
+}
+
+export function defineWxtPlugin<T extends () => void | Promise<void>>(setup: T): T {
+  return setup;
+}
+
+export function getEntrypoint(): string | undefined {
+  const fromEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.ENTRYPOINT;
+  if (fromEnv) return fromEnv;
+  const pathname = (globalThis as any).location?.pathname as string | undefined;
+  if (!pathname) return undefined;
+  return pathname.split("/").pop()?.replace(/\.html$/, "") || undefined;
+}
+

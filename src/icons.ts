@@ -63,8 +63,8 @@ export async function generateIcons(
       );
       console.warn(
         hasSvg
-          ? "[bunext] Found icon.svg, but Bun.Image only rasterizes PNG/JPG/WebP/GIF/AVIF/TIFF/BMP/HEIC; export a PNG/WebP source icon or pre-generate public/icons/{16,32,48,128}.png."
-          : "[bunext] No extension icon found (checked assets/icon.png, public/icon.png, icon.png, public/icons/*).",
+          ? "[extkit] Found icon.svg, but Bun.Image only rasterizes PNG/JPG/WebP/GIF/AVIF/TIFF/BMP/HEIC; export a PNG/WebP source icon or pre-generate public/icons/{16,32,48,128}.png."
+          : "[extkit] No extension icon found (checked assets/icon.png, public/icon.png, icon.png, public/icons/*).",
       );
     }
     return undefined;
@@ -72,7 +72,7 @@ export async function generateIcons(
 
   const ImageCtor = (Bun as unknown as { Image?: BunImageCtor }).Image;
   if (!ImageCtor) {
-    console.warn("[bunext] Bun.Image is unavailable in this runtime; skipping automatic icon generation.");
+    console.warn("[extkit] Bun.Image is unavailable in this runtime; skipping automatic icon generation.");
     return undefined;
   }
 

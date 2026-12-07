@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { isPlasmoProject, readPlasmoPackageManifest } from "./plasmo";
+import { isPlasmoProject, readPlasmoPackageManifest, readPlasmoTargets } from "./plasmo";
 import { resolveRuntimeModule } from "./runtime-resolve";
 import { readWxtConfigFallback } from "./wxt-migrate";
 import type {
@@ -37,6 +37,8 @@ export interface LoadConfigOverrides {
   dropConsole?: boolean;
   copyIgnore?: string[];
   compileIgnore?: string[];
+  filterEntrypoints?: string[];
+  debug?: boolean;
 }
 
 export async function saveProjectDefaults(
@@ -105,7 +107,7 @@ export async function loadConfig(
       try {
         mod = req(fullPath);
       } catch (err) {
-        if (/Cannot find (?:module|package) ['"]bunext/.test(String(err))) {
+        if (/Cannot find (?:module|package) ['"](?:bunext|extkitjs)/.test(String(err))) {
           const built = await Bun.build({
             entrypoints: [fullPath],
             target: "bun",
@@ -114,8 +116,10 @@ export async function loadConfig(
               {
                 name: "bunext-config-self",
                 setup(b) {
-                  b.onResolve({ filter: /^bunext(\/.*)?$/ }, (a) => {
-                    const sub = a.path === "bunext" ? "index" : a.path.slice("bunext/".length);
+                  b.onResolve({ filter: /^(?:bunext|extkitjs)(\/.*)?$/ }, (a) => {
+                    const specifier = a.path.startsWith("extkitjs") ? "extkitjs" : "bunext";
+                    const sub =
+                      a.path === specifier ? "index" : a.path.slice(specifier.length + 1);
                     return { path: resolveRuntimeModule(sub === "test" ? "testing" : sub) };
                   });
                 },
@@ -184,9 +188,26 @@ export async function loadConfig(
       ? "src"
       : ".";
   const srcDir = resolve(absRoot, userConfig.srcDir ?? defaultSrcDir);
+  const entrypointsDir = resolve(
+    absRoot,
+    userConfig.entrypointsDir ?? join(srcDir, "entrypoints"),
+  );
+  const defaultPublicDir = existsSync(join(srcDir, "public"))
+    ? join(srcDir, "public")
+    : join(absRoot, "public");
+  const publicDir = resolve(
+    absRoot,
+    userConfig.publicDir ?? userConfig.folders?.public ?? defaultPublicDir,
+  );
+  const renderedOutTemplate = userConfig.outDirTemplate
+    ? userConfig.outDirTemplate
+        .replaceAll("{{browser}}", browser)
+        .replaceAll("{{manifestVersion}}", String(manifestVersion))
+        .replaceAll("{{mode}}", mode)
+    : join(`${browser}-mv${manifestVersion}`);
   const outDir = resolve(
     absRoot,
-    userConfig.outDir ?? join("dist", `${browser}-mv${manifestVersion}`),
+    userConfig.outDir ?? join("dist", renderedOutTemplate),
   );
   const userManifest =
     typeof effectiveConfig.manifest === "function"
@@ -230,12 +251,24 @@ export async function loadConfig(
     : undefined;
   const pruneUnusedLocales = userConfig.i18n?.pruneUnused ?? false;
 
+  const resolvedTargets =
+    effectiveConfig.targets && effectiveConfig.targets.length > 0
+      ? effectiveConfig.targets
+      : isPlasmoProject(absRoot)
+        ? readPlasmoTargets(absRoot)
+        : undefined;
+
   const resolved: ResolvedBunextConfig = {
     rootDir: absRoot,
     srcDir,
-    entrypointsDir: join(srcDir, "entrypoints"),
+    publicDir,
+    entrypointsDir,
+    ...(overrides.filterEntrypoints ?? userConfig.filterEntrypoints
+      ? { filterEntrypoints: overrides.filterEntrypoints ?? userConfig.filterEntrypoints }
+      : {}),
     outDir,
     browser,
+    ...(resolvedTargets && resolvedTargets.length > 0 ? { targets: resolvedTargets } : {}),
     ...(vendorVersion ? { vendorVersion } : {}),
     manifestVersion,
     copyIgnore: overrides.copyIgnore ?? effectiveConfig.copyIgnore ?? [],
@@ -254,11 +287,72 @@ export async function loadConfig(
       ? { i18n: { ...(resolvedLocalesDir ? { localesDir: resolvedLocalesDir } : {}), ...(pruneUnusedLocales ? { pruneUnused: true } : {}) } }
       : {}),
     ...(userConfig.performance ? { performance: userConfig.performance } : {}),
+    ...(userConfig.webExt ? { webExt: userConfig.webExt } : {}),
+    ...(userConfig.dev ? { dev: userConfig.dev } : {}),
+    ...(userConfig.imports ? { imports: userConfig.imports } : {}),
+    ...(userConfig.suppressWarnings ? { suppressWarnings: userConfig.suppressWarnings } : {}),
+    ...(userConfig.define ? { define: userConfig.define } : {}),
+    ...(userConfig.polyfill !== undefined ? { polyfill: userConfig.polyfill } : {}),
+    ...(userConfig.folders ? { folders: userConfig.folders } : {}),
+    ...(userConfig.hashContentScripts ? { hashContentScripts: userConfig.hashContentScripts } : {}),
+    ...(userConfig.logLevel ? { logLevel: userConfig.logLevel } : {}),
+    ...(userConfig.logFormat ? { logFormat: userConfig.logFormat } : {}),
+    ...(userConfig.safari ? { safari: userConfig.safari } : {}),
+    ...(userConfig.companionExtensions ? { companionExtensions: userConfig.companionExtensions } : {}),
+    ...(userConfig.logger ? { logger: userConfig.logger } : {}),
+    ...(overrides.debug ?? userConfig.debug ? { debug: true } : {}),
     manifest: resolvedManifest,
   };
 
   for (const mod of userConfig.modules ?? []) {
     await mod.setup(resolved);
   }
+  const logger = createExtkitLogger(resolved);
+  await resolved.hooks["config:resolved"]?.({ config: resolved, logger });
   return resolved;
+}
+
+const LOG_LEVEL_RANK: Record<string, number> = {
+  silent: 0,
+  error: 1,
+  warn: 2,
+  info: 3,
+  debug: 4,
+};
+
+export function createExtkitLogger(config: Pick<
+  ResolvedBunextConfig,
+  "suppressWarnings" | "debug" | "logLevel" | "logFormat" | "logger"
+>) {
+  const suppressWarnings = config.suppressWarnings ?? false;
+  const debugEnabled = Boolean(config.debug || process.env.DEBUG || process.env.EXTKIT_DEBUG);
+  const level = config.logLevel ?? (debugEnabled ? "debug" : "info");
+  const rank = LOG_LEVEL_RANK[level] ?? 3;
+  const fmt = config.logFormat ?? "pretty";
+
+  const emit = (lvl: "error" | "warn" | "info" | "debug", args: unknown[]) => {
+    if (rank < LOG_LEVEL_RANK[lvl]!) return;
+    if (lvl === "warn" && suppressWarnings) return;
+    if (fmt === "json" || fmt === "ndjson") {
+      const line = JSON.stringify({
+        ts: new Date().toISOString(),
+        level: lvl,
+        message: args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" "),
+      });
+      if (lvl === "error") console.error(line);
+      else console.log(line);
+      return;
+    }
+    if (lvl === "error") console.error("[extkit]", ...args);
+    else if (lvl === "warn") console.warn("[extkit]", ...args);
+    else if (lvl === "debug") console.debug("[extkit]", ...args);
+    else console.log("[extkit]", ...args);
+  };
+
+  return {
+    info: config.logger?.info ?? ((...args: unknown[]) => emit("info", args)),
+    warn: config.logger?.warn ?? ((...args: unknown[]) => emit("warn", args)),
+    error: config.logger?.error ?? ((...args: unknown[]) => emit("error", args)),
+    debug: config.logger?.debug ?? ((...args: unknown[]) => emit("debug", args)),
+  };
 }

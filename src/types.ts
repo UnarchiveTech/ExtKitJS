@@ -2,6 +2,8 @@ export type BrowserTarget = "chrome" | "firefox" | "firefox-android" | "safari" 
 export type ManifestVersion = 2 | 3;
 export type BuildMode = "development" | "production";
 export type BundlerBackend = "bun" | "vite";
+export type BuildPassKind = "background" | "html" | "content" | "unlisted" | "worker" | "script";
+export type BunextPlugin = import("bun").BunPlugin & { passes?: BuildPassKind[] };
 
 export interface ManifestEnv {
   browser: BrowserTarget;
@@ -15,13 +17,84 @@ export interface BunextModule {
   setup: (config: ResolvedBunextConfig) => void | Promise<void>;
 }
 
+export interface WebExtConfig {
+  disabled?: boolean;
+  binaries?: Partial<Record<BrowserTarget, string>>;
+  chromiumProfile?: string;
+  firefoxProfile?: string;
+  chromiumArgs?: string[];
+  firefoxPrefs?: Record<string, string | number | boolean>;
+  startUrls?: string[];
+  keepProfileChanges?: boolean;
+  openConsole?: boolean;
+  openDevtools?: boolean;
+}
+
+export interface DevServerConfig {
+  host?: string;
+  port?: number;
+  https?: boolean | { cert: string; key: string };
+  origin?: string;
+}
+
+export type LogLevel = "silent" | "error" | "warn" | "info" | "debug";
+export type LogFormat = "pretty" | "json" | "ndjson";
+
+export interface FoldersConfig {
+  scripts?: string;
+  pages?: string;
+  public?: string;
+}
+
+export interface SafariConfig {
+  binary?: string;
+  appName?: string;
+  bundleId?: string;
+  developmentTeam?: string;
+  appIcon?: string;
+  macOsOnly?: boolean;
+  forceRegenerate?: boolean;
+}
+
+export interface ExtkitLogger {
+  info: (...args: unknown[]) => void;
+  warn: (...args: unknown[]) => void;
+  error: (...args: unknown[]) => void;
+  debug: (...args: unknown[]) => void;
+}
+
+export interface ExtkitContext {
+  config: ResolvedBunextConfig;
+  logger: ExtkitLogger;
+  reloadExtension?: () => Promise<void> | void;
+  reloadPage?: (path?: string) => Promise<void> | void;
+  reloadContentScript?: (payload?: unknown) => Promise<void> | void;
+  restart?: () => Promise<void> | void;
+  server?: { port: number; host: string; origin: string; stop: () => void };
+}
+
 export interface BunextHooks {
-  "build:before"?: (config: ResolvedBunextConfig) => void | Promise<void>;
+  "config:resolved"?: (extkit: ExtkitContext) => void | Promise<void>;
+  "entrypoints:found"?: (
+    extkit: ExtkitContext,
+    entrypoints: DiscoveredEntrypoint[],
+  ) => void | Promise<void>;
+  "entrypoints:resolved"?: (
+    extkit: ExtkitContext,
+    entrypoints: DiscoveredEntrypoint[],
+  ) => void | Promise<void>;
+  "prepare:types"?: (extkit: ExtkitContext) => void | Promise<void>;
+  "build:before"?: (config: ResolvedBunextConfig, extkit?: ExtkitContext) => void | Promise<void>;
   "build:manifestGenerated"?: (
     manifest: Record<string, unknown>,
     config: ResolvedBunextConfig,
+    extkit?: ExtkitContext,
   ) => void | Promise<void>;
-  "build:done"?: (result: BuildResult) => void | Promise<void>;
+  "build:publicAssets"?: (extkit: ExtkitContext, files: string[]) => void | Promise<void>;
+  "build:done"?: (result: BuildResult, extkit?: ExtkitContext) => void | Promise<void>;
+  "server:created"?: (extkit: ExtkitContext) => void | Promise<void>;
+  "server:started"?: (extkit: ExtkitContext) => void | Promise<void>;
+  "server:closed"?: (extkit: ExtkitContext) => void | Promise<void>;
 }
 
 export interface PerformanceBudgetsConfig {
@@ -38,10 +111,20 @@ export interface PerformanceBudgetsConfig {
 export interface BunextConfig {
   /** Source directory containing `entrypoints/` (default: ".") */
   srcDir?: string;
+  /** Public assets directory (default: "public" or "<srcDir>/public") */
+  publicDir?: string;
+  /** Entrypoints directory override (default: "<srcDir>/entrypoints") */
+  entrypointsDir?: string;
+  /** Filter entrypoints by name/stem during discovery */
+  filterEntrypoints?: string[];
+  /** Output directory template, e.g. "{{browser}}-mv{{manifestVersion}}" */
+  outDirTemplate?: string;
   /** Output directory (default: "dist/<browser>-mv<mv>") */
   outDir?: string;
   /** Target browser (default: "chrome") */
   browser?: BrowserTarget;
+  /** Multi-target build matrix (e.g. `["chrome-mv3", "firefox-mv2", "edge-mv3"]`) */
+  targets?: string[];
   /** Target browser version (e.g. "120" or "128") */
   vendorVersion?: string;
   /** Manifest version (default: 3) */
@@ -65,7 +148,7 @@ export interface BunextConfig {
   /** External module specifiers to exclude from bundling */
   external?: string[];
   /** Additional BunPlugin / unplugin/bun plugins passed to `Bun.build()` */
-  plugins?: import("bun").BunPlugin[];
+  plugins?: BunextPlugin[];
   /** Composable Bunext modules (`defineBunextModule`) */
   modules?: BunextModule[];
   /** Lifecycle hooks (`build:before`, `build:manifestGenerated`, `build:done`) */
@@ -76,6 +159,34 @@ export interface BunextConfig {
   i18n?: { localesDir?: string; pruneUnused?: boolean };
   /** Performance byte budgets for production builds (skipped in dev mode) */
   performance?: { budgets?: PerformanceBudgetsConfig };
+  /** Runner options (`webExt` parity with WXT) */
+  webExt?: WebExtConfig;
+  /** Dev server configuration (`host`, `port`, `https`, `origin`) */
+  dev?: { server?: DevServerConfig };
+  /** Auto-import directories (`imports.dirs`) */
+  imports?: { dirs?: string[] };
+  /** Suppress non-fatal framework warnings */
+  suppressWarnings?: boolean;
+  /** Compile-time global constant replacements (`define`) */
+  define?: Record<string, unknown>;
+  /** Inject Promise-based `globalThis.browser` polyfill into entrypoints */
+  polyfill?: boolean;
+  /** Declarative folder remapping (`scripts`, `pages`, `public`) */
+  folders?: FoldersConfig;
+  /** Emit content-hashed filenames for content scripts */
+  hashContentScripts?: boolean;
+  /** Structured logging level */
+  logLevel?: LogLevel;
+  /** Structured logging output format */
+  logFormat?: LogFormat;
+  /** Safari converter/app wrapper configuration */
+  safari?: SafariConfig;
+  /** Additional unpacked extension paths to auto-load in dev profiles */
+  companionExtensions?: string[];
+  /** Custom logger overrides */
+  logger?: Partial<ExtkitLogger>;
+  /** Enable verbose debug logging */
+  debug?: boolean;
   /** Partial manifest.json overrides (object or dynamic `(env) => manifest` function) */
   manifest?: Record<string, unknown> | ((env: ManifestEnv) => Record<string, unknown>);
 }
@@ -83,9 +194,12 @@ export interface BunextConfig {
 export interface ResolvedBunextConfig {
   rootDir: string;
   srcDir: string;
+  publicDir: string;
   entrypointsDir: string;
+  filterEntrypoints?: string[];
   outDir: string;
   browser: BrowserTarget;
+  targets?: string[];
   vendorVersion?: string;
   manifestVersion: ManifestVersion;
   copyIgnore: string[];
@@ -97,11 +211,25 @@ export interface ResolvedBunextConfig {
   dropConsole: boolean;
   sourcemap: "linked" | "inline" | "none";
   external: string[];
-  plugins: import("bun").BunPlugin[];
+  plugins: BunextPlugin[];
   hooks: BunextHooks;
   alias: Record<string, string>;
   i18n?: { localesDir?: string; pruneUnused?: boolean };
   performance?: { budgets?: PerformanceBudgetsConfig };
+  webExt?: WebExtConfig;
+  dev?: { server?: DevServerConfig };
+  imports?: { dirs?: string[] };
+  suppressWarnings?: boolean;
+  define?: Record<string, unknown>;
+  polyfill?: boolean;
+  folders?: FoldersConfig;
+  hashContentScripts?: boolean;
+  logLevel?: LogLevel;
+  logFormat?: LogFormat;
+  safari?: SafariConfig;
+  companionExtensions?: string[];
+  logger?: Partial<ExtkitLogger>;
+  debug?: boolean;
   manifest: Record<string, unknown>;
 }
 

@@ -69,13 +69,15 @@ export async function copyStaticAssets(
   customLocalesDir?: string,
   copyIgnore: string[] = [],
   pruneUnusedLocales = false,
+  customPublicDir?: string,
 ): Promise<StaticAssetsResult> {
   const copiedFiles: string[] = [];
   let defaultLocale: string | undefined;
   const ignoreGlobs = copyIgnore.map((p) => new Bun.Glob(p));
   const usedI18nKeys = pruneUnusedLocales ? await collectUsedI18nKeys(srcDir) : undefined;
 
-  const publicCandidates = rootDir === srcDir ? [join(srcDir, "public")] : [join(rootDir, "public"), join(srcDir, "public")];
+  const baseCandidates = rootDir === srcDir ? [join(srcDir, "public")] : [join(rootDir, "public"), join(srcDir, "public")];
+  const publicCandidates = [...new Set([...(customPublicDir ? [customPublicDir] : []), ...baseCandidates])];
   for (const publicDir of publicCandidates) {
     if (!existsSync(publicDir)) continue;
     const glob = new Bun.Glob("**/*");

@@ -1,8 +1,28 @@
 {
-  "name": "bunext",
-  "version": "1.0.0",
-  "description": "Bun-native Web Extension framework",
+  "name": "extkitjs",
+  "version": "1.0.0-canary.1",
+  "description": "Bun-native cross-browser extension development framework",
+  "homepage": "https://extkitjs.dev",
   "license": "MIT",
+  "author": "UnarchiveTech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/unarchivetech/extkitjs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/unarchivetech/extkitjs/issues"
+  },
+  "keywords": [
+    "browser-extension",
+    "webextension",
+    "chrome-extension",
+    "firefox-addon",
+    "safari-web-extension",
+    "manifest-v3",
+    "bun",
+    "extkit",
+    "extkitjs"
+  ],
   "files": [
     "dist",
     "src",
@@ -48,19 +68,24 @@
     }
   },
   "bin": {
+    "extkit": "./dist/cli.js",
+    "extkitjs": "./dist/cli.js",
     "bunext": "./dist/cli.js"
   },
   "scripts": {
     "dev": "bun run src/cli.ts",
     "build:cli": "bun build src/cli.ts src/index.ts src/client.ts src/frameworks.ts src/react.ts src/storage.ts src/testing.ts src/svelte-test.ts --outdir dist --target bun --splitting --sourcemap=linked --external oxc-parser --external react && tsc --noEmit false --rootDir src --declaration --emitDeclarationOnly --outDir dist",
+    "build:aot": "bun build src/cli.ts --compile --aot --aot-allow-code-from-disk --external oxc-parser --external react --outfile dist/extkit",
     "build": "bun run build:cli",
     "prepublishOnly": "bun run typecheck && bun run build:cli",
     "test": "bun test",
     "bench": "bun run bench/build.bench.ts",
     "bench:all": "bun run bench/compare-all.bench.ts",
     "bench:crxjs": "bun run bench/crxjs-vs-bunext.bench.ts",
+    "bench:frameworks": "bun run bench/frameworks-vs-extkit.bench.ts",
     "bench:plasmo": "bun run bench/plasmo-vs-bunext.bench.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --project ./tsconfig.json",
+    "typecheck:tsc": "tsc --noEmit"
   },
   "engines": {
     "bun": ">=1.4.0"

@@ -65,7 +65,7 @@ export async function runDoctor(
     name: "browser-chrome",
     status: chromeExe ? "pass" : "warn",
     message: chromeExe ? `Chromium/Chrome found at ${chromeExe}` : "No Chrome/Edge/Brave executable found",
-    ...(!chromeExe ? { fix: "Install Chrome/Chromium for `bunext dev --open` and `bunext test --browser chrome`." } : {}),
+    ...(!chromeExe ? { fix: "Install Chrome/Chromium for `extkit dev --open` and `extkit test --browser chrome`." } : {}),
   });
 
   const firefoxExe = findBrowserExecutable("firefox");
@@ -73,7 +73,7 @@ export async function runDoctor(
     name: "browser-firefox",
     status: firefoxExe ? "pass" : "warn",
     message: firefoxExe ? `Firefox found at ${firefoxExe}` : "No Firefox executable found",
-    ...(!firefoxExe ? { fix: "Install Firefox for `bunext test --browser firefox`." } : {}),
+    ...(!firefoxExe ? { fix: "Install Firefox for `extkit test --browser firefox`." } : {}),
   });
 
   const adb = Bun.which("adb");
@@ -91,7 +91,7 @@ export async function runDoctor(
       message: existsSync(cfg.entrypointsDir)
         ? `Config loaded (${cfg.browser} MV${cfg.manifestVersion}, entrypoints=${cfg.entrypointsDir})`
         : `Config loaded, but entrypoints directory not found at ${cfg.entrypointsDir}`,
-      ...(!existsSync(cfg.entrypointsDir) ? { fix: "Run `bunext init` or check `srcDir`." } : {}),
+      ...(!existsSync(cfg.entrypointsDir) ? { fix: "Run `extkit init` or check `srcDir`." } : {}),
     });
 
     const hasPreparedTypes = existsSync(join(cfg.rootDir, ".bunext", "types", "imports.d.ts"));
@@ -101,7 +101,7 @@ export async function runDoctor(
       message: hasPreparedTypes
         ? ".bunext/types/imports.d.ts present"
         : ".bunext/types/imports.d.ts not generated yet",
-      ...(!hasPreparedTypes ? { fix: "Run `bunext prepare`." } : {}),
+      ...(!hasPreparedTypes ? { fix: "Run `extkit prepare`." } : {}),
     });
   } catch (err) {
     checks.push({

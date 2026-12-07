@@ -67,11 +67,11 @@ function createSharedContext(tag: string) {
       return parseSync(id, code).program;
     },
     warn(msg: string) {
-      console.warn(`[bunext/${tag}] ${msg}`);
+      console.warn(`[extkit/${tag}] ${msg}`);
     },
     addWatchFile(_id: string) {},
     error(msg: string): never {
-      throw new Error(`[bunext/${tag}] ${msg}`);
+      throw new Error(`[extkit/${tag}] ${msg}`);
     },
   };
 }
@@ -89,7 +89,7 @@ export function fromVitePlugin(input: ViteLikePlugin | ViteLikePlugin[]): BunPlu
     for (const hook of UNSUPPORTED_VITE_HOOKS) {
       if (p[hook]) {
         console.warn(
-          `[bunext/fromVitePlugin] "${p.name ?? "anonymous"}" defines unsupported Vite hook \`${hook}\`; it will be skipped.`,
+          `[extkit/fromVitePlugin] "${p.name ?? "anonymous"}" defines unsupported Vite hook \`${hook}\`; it will be skipped.`,
         );
       }
     }
@@ -303,7 +303,7 @@ export function fromUnplugin<T = undefined>(
     for (const fw of UNSUPPORTED_UNPLUGIN_FRAMEWORKS) {
       if (p[fw]) {
         console.warn(
-          `[bunext/fromUnplugin] "${p.name ?? "anonymous"}" defines \`${fw}\`-specific hooks; they will be skipped in Bun.build().`,
+          `[extkit/fromUnplugin] "${p.name ?? "anonymous"}" defines \`${fw}\`-specific hooks; they will be skipped in Bun.build().`,
         );
       }
     }
@@ -520,7 +520,7 @@ export function fromEsbuildPlugin(plugin: EsbuildLikePlugin): BunPlugin {
           void callback();
         },
         onEnd() {
-          console.warn(`[bunext] esbuild plugin "${plugin.name}" uses onEnd() which is ignored in Bun.build().`);
+          console.warn(`[extkit] esbuild plugin "${plugin.name}" uses onEnd() which is ignored in Bun.build().`);
         },
       });
     },

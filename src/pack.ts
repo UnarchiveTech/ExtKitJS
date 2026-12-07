@@ -373,8 +373,8 @@ ${sourceArchivePath ? `- **Source archive:** \`${basename(sourceArchivePath)}\`\
 
 \`\`\`bash
 bun install --frozen-lockfile
-bunx bunext build --browser ${options.browser ?? "chrome"}
-bunx bunext pack --from-build dist/${options.browser ?? "chrome"}-mv3
+bunx extkitjs build --browser ${options.browser ?? "chrome"}
+bunx extkitjs pack --from-build dist/${options.browser ?? "chrome"}-mv3
 \`\`\`
 `,
   );

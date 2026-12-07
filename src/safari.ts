@@ -6,6 +6,11 @@ export interface SafariConvertOptions {
   appName: string;
   bundleIdentifier?: string;
   projectLocation?: string;
+  developmentTeam?: string;
+  appIcon?: string;
+  macOsOnly?: boolean;
+  forceRegenerate?: boolean;
+  dryRun?: boolean;
 }
 
 export type SafariConvertStage =
@@ -20,6 +25,9 @@ export interface SafariConvertResult {
   outDir: string;
   manifestPath: string;
   projectLocation?: string;
+  bundleIdentifier?: string;
+  developmentTeam?: string;
+  commandArgs?: string[];
   requiresMacOS: boolean;
   message: string;
 }
@@ -42,7 +50,35 @@ export async function convertSafariExtension(
       manifestPath,
       ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
       requiresMacOS,
-      message: `Safari WebExtension assets missing: expected ${manifestPath}. Run \`bunext build --browser safari\` first.`,
+      message: `Safari WebExtension assets missing: expected ${manifestPath}. Run \`extkit build --browser safari\` first.`,
+    };
+  }
+
+  const args = [
+    "safari-web-extension-converter",
+    options.outDir,
+    "--app-name",
+    options.appName,
+    "--no-open",
+    "--no-prompt",
+    ...(options.bundleIdentifier ? ["--bundle-identifier", options.bundleIdentifier] : []),
+    ...(options.projectLocation ? ["--project-location", options.projectLocation] : []),
+    ...(options.macOsOnly ? ["--macos-only"] : []),
+    ...(options.forceRegenerate ? ["--force"] : []),
+  ];
+
+  if (options.dryRun) {
+    return {
+      ok: true,
+      stage: "xcode-ready",
+      outDir: options.outDir,
+      manifestPath,
+      ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
+      ...(options.bundleIdentifier ? { bundleIdentifier: options.bundleIdentifier } : {}),
+      ...(options.developmentTeam ? { developmentTeam: options.developmentTeam } : {}),
+      commandArgs: args,
+      requiresMacOS,
+      message: `Dry-run: xcrun ${args.join(" ")}`,
     };
   }
 
@@ -58,17 +94,6 @@ export async function convertSafariExtension(
     };
   }
 
-  const args = [
-    "safari-web-extension-converter",
-    options.outDir,
-    "--app-name",
-    options.appName,
-    "--no-open",
-    "--no-prompt",
-    ...(options.bundleIdentifier ? ["--bundle-identifier", options.bundleIdentifier] : []),
-    ...(options.projectLocation ? ["--project-location", options.projectLocation] : []),
-  ];
-
   const proc = Bun.spawn(["xcrun", ...args], { stdout: "pipe", stderr: "pipe" });
   const exitCode = await proc.exited;
   if (exitCode !== 0) {
@@ -79,6 +104,9 @@ export async function convertSafariExtension(
       outDir: options.outDir,
       manifestPath,
       ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
+      ...(options.bundleIdentifier ? { bundleIdentifier: options.bundleIdentifier } : {}),
+      ...(options.developmentTeam ? { developmentTeam: options.developmentTeam } : {}),
+      commandArgs: args,
       requiresMacOS: false,
       message: err || `xcrun exited with code ${exitCode}`,
     };
@@ -90,6 +118,9 @@ export async function convertSafariExtension(
     outDir: options.outDir,
     manifestPath,
     ...(options.projectLocation ? { projectLocation: options.projectLocation } : {}),
+    ...(options.bundleIdentifier ? { bundleIdentifier: options.bundleIdentifier } : {}),
+    ...(options.developmentTeam ? { developmentTeam: options.developmentTeam } : {}),
+    commandArgs: args,
     requiresMacOS: false,
     message: `Safari Xcode project generated from ${options.outDir}${options.projectLocation ? ` at ${options.projectLocation}` : ""}.`,
   };

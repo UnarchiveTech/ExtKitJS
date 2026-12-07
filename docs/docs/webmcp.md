@@ -1,6 +1,6 @@
 # W3C WebMCP (`navigator.modelContext`)
 
-`bunext` has first-class support for the **W3C WebMCP** (`navigator.modelContext`) API, letting your extension expose structured tools and context to browser AI agents.
+`extkit` has first-class support for the **W3C WebMCP** (`navigator.modelContext`) API, letting your extension expose structured tools and context to browser AI agents.
 
 ## Registering an Agent Tool
 
@@ -37,10 +37,10 @@ Use `provideAgentContext()` to attach dynamic page context and `clearAgentContex
 
 ## Inspecting Tools via CLI
 
-List and validate all `defineAgentTool()` registrations across your `entrypoints/` using `bunext mcp`:
+List and validate all `defineAgentTool()` registrations across your `entrypoints/` using `extkit mcp`:
 
 ```bash
-bunx bunext mcp
+bunx extkitjs mcp
 ```
 
-Or programmatically via `inspectAgentTools(srcDir)` from `"bunext"`.
+Or programmatically via `inspectAgentTools(srcDir)` from `"extkitjs"`.

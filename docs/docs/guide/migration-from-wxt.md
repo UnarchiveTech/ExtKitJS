@@ -1,87 +1,117 @@
-# Migrating from WXT, Plasmo & Extension.js
+# Migrate Any Extension in 3 Steps
 
-## 1. Run `bunext check` or `bunext migrate`
+Moving an existing extension from **WXT**, **Plasmo**, **Extension.js**, **CRXJS**, or **Vite Web Extension** takes three commands. ExtKitJS inspects your project, rewrites config and imports safely, and sets up TypeScript types automatically.
 
-Inspect any existing WXT project (including monorepos with `apps/*/entrypoints` or `packages/*/entrypoints`):
+## The 3-Step Migration
 
-```bash
-bunx bunext check ./my-wxt-extension
-```
+### Step 1: Preview what will change (`--dry-run`)
 
-`bunext check` reports concrete blockers (such as `configureServer`, `generateBundle`, or `transformIndexHtml`) and 1-to-1 Bun plugin replacements (`@tailwindcss/vite` → `bun-plugin-tailwind` or auto-detected `@tailwindcss/node`, `@wxt-dev/module-svelte` → `bunext/frameworks#sveltePlugin` (auto-detected when `svelte` is installed), `@wxt-dev/module-vue` → `bunext/frameworks#vuePlugin` (auto-detected), `jsonc-parser` → built-in `Bun.JSONC.parse()`).
-
-To migrate automatically:
+Run this inside your project folder (or pass the folder path). Nothing is modified yet:
 
 ```bash
-bunx bunext migrate ./my-extension --dry-run
-bunx bunext migrate ./my-extension --from wxt
+bunx extkitjs migrate . --dry-run
 ```
 
-## 2. Config Compatibility (`bunext.config.ts`)
+`extkit` auto-detects your current framework and prints every file it plans to create or update, plus any warnings.
 
-* Supports `.ts`, `.js`, `.jsonc` (`Bun.JSONC.parse`), `.toml` (`Bun.TOML.parse`), and zero-config.
-* Supports `manifest: ({ browser, manifestVersion, mode }) => ({ ... })`, `modules` (`defineBunextModule`), and lifecycle `hooks` (`build:before`, `build:manifestGenerated`, `build:done`).
-* Supports `defineAppConfig()` / `useAppConfig()`.
-* Built-in `?inline`, `?raw`, `?url`, `?worker`, and `.jsonc` import loaders.
+### Step 2: Apply the migration (`--write`)
 
-## 3. Known Differences from WXT
+Once the preview looks good, write the changes:
 
-### `createShadowRootUi` Signature
-WXT passes `(ctx, options)` asynchronously and exposes `ui.mounted`; `bunext` takes `(options)` synchronously:
+```bash
+bunx extkitjs migrate . --write
+bun add -D extkitjs
+```
+
+*(If you want to specify the source framework explicitly, pass `--from wxt`, `--from plasmo`, `--from extension`, `--from crxjs`, or `--from vite-web-extension`.)*
+
+### Step 3: Generate types & run your extension
+
+```bash
+bunx extkit prepare
+bunx extkit dev --open
+```
+
+`extkit prepare` generates `.bunext/types/` for `#imports` autocomplete, and `extkit dev --open` builds your extension and opens a browser with it loaded.
+
+---
+
+## Framework-Specific Notes
+
+### Migrating from WXT
+
+Most WXT projects work almost identically in `extkit`:
+
+* **Check before migrating (optional):** Run `bunx extkit check .` to spot any Vite-only plugins and see 1-to-1 Bun equivalents.
+* **`wxt.config.ts` & `entrypoints/`:** Kept compatible (`manifest`, `modules`, `hooks`, `publicDir`, `entrypointsDir`, `filterEntrypoints`, `outDirTemplate`, `webExt`).
+* **Shadow DOM UI (`createShadowRootUi`):** Both WXT's `(ctx, options)` and `extkit`'s `(options)` signatures are supported. For `cssInjectionMode: "ui"`, import CSS with `?inline` and pass it via `css`:
 
 ```ts
-// Before (WXT)
-const ui = await createShadowRootUi(ctx, {
-  name: "my-widget",
-  position: "inline",
-  anchor: "#root",
-  onMount(container) { /* mount */ },
-});
-ui.mount();
+import uiCss from "./style.css?inline";
 
-// After (bunext)
 const ui = createShadowRootUi({
   name: "my-widget",
-  position: "inline",
   anchor: "#root",
-  watch: true,
-  onMount(container) { /* mount */ },
+  css: uiCss,
+  onMount(container) { /* mount UI */ },
 });
 ui.mount();
 ```
 
-### `cssInjectionMode: "ui"`
-In `"ui"` mode, `bunext` emits `content-scripts/<name>.css` and omits it from `manifest.json` `content_scripts[].css`, so your script can pass CSS into `createShadowRootUi`:
+* **Global `browser` in Chrome MV2 (`polyfill`):** If your code calls `globalThis.browser` without importing it, enable `polyfill: true` in `bunext.config.ts`:
 
 ```ts
-// Before (WXT) — auto-imported entrypoint CSS is injected via `css` in `defineContentScript`
-// After (bunext) — import CSS with `?inline` and pass it to `createShadowRootUi`
-import uiCss from "./style.css?inline";
-createShadowRootUi({ name: "my-ui", css: uiCss, onMount(el) { ... } });
+export default defineConfig({
+  polyfill: true,
+});
 ```
 
-### Chrome MV2 `browser.*` Promises
-`bunext`'s `browser` wrapper delegates to `globalThis.browser ?? globalThis.chrome` without bundling `webextension-polyfill`. Unlike WXT, Chrome MV2 callback-only `chrome.*` APIs are not auto-wrapped in Promises.
+### Migrating from Plasmo
 
-## 4. Migrating from Extension.js (Migrate, Then Build)
+`extkit` supports both **zero-move builds** (building your Plasmo folder as-is) and **full migration** (`--from plasmo --write`):
 
-Unlike WXT and Plasmo, **`bunext build` is NOT zero-config for Extension.js projects**: `loadConfig()` only reads `bunext.config.*`, `wxt.config.*`, and Plasmo's `package.json#manifest` (it never reads a root `manifest.json`), and Extension.js's `pages/` / `scripts/` conventions are not auto-discovered.
+* **Content Script UI (CSUI):** `contents/*.tsx` exports like `config`, `getStyle`, `getInlineAnchor`, `getInlineAnchorList`, `getOverlayAnchor`, `getOverlayAnchorList`, `watchOverlayAnchor`, `getShadowHostId`, `mountShadowHost`, and `getRootContainer` are supported automatically.
+* **Storage & Messaging:** `@plasmohq/storage`, `@plasmohq/messaging` (`sendToBackground`, `sendToContentScript`, `relay`, `sendToBackgroundViaRelay`, `useMessage`, `usePort`, `useMessageRelay`), `@plasmohq/persistent`, `@plasmohq/use-hashed-state`, `@plasmohq/selector`, and `@plasmohq/permission-ui` are mapped automatically.
+* **`background/messages/*.ts` & `background/ports/*.ts`:** Auto-discovered and wired into the background worker.
+* **Environment variables & multi-target builds:** `PLASMO_PUBLIC_*` variables are inlined at build time (and typed by `extkit prepare`), and `package.json#targets` (e.g. `["chrome-mv3", "firefox-mv2"]`) works with `extkit build`.
+* **`.parcelrc` note:** If your project has a custom `.parcelrc`, `extkit` warns you to port custom Parcel transforms to `bunext.config.ts` `plugins`.
 
-**Always run `bunext migrate --from extension` first, then `bunext build`:**
+### Migrating from Extension.js
+
+Always run `migrate --from extension --write` first so `extkit` converts your root `manifest.json`, `pages/`, and `scripts/` into `bunext.config.ts` and `entrypoints/`:
 
 ```bash
-bunx bunext migrate ./my-extjs-project --from extension --dry-run
-bunx bunext migrate ./my-extjs-project --from extension
-bunx bunext build ./my-extjs-project
+bunx extkitjs migrate . --from extension --write
+bunx extkit dev --open
 ```
 
-How Extension.js files map into `bunext`:
-- `manifest.json` → `bunext.config.ts` (`chromium:`/`chrome:` prefixed keys unwrapped; entrypoint fields stripped)
-- `background` / `action.default_popup` / `options_ui` / `side_panel` / `content_scripts` → `entrypoints/`
-- `pages/*.html` / `scripts/*.ts` → move manually into `entrypoints/*.html` / `entrypoints/*.unlisted.ts` if not referenced in `manifest.json`
-- `public/` → stays `public/`
+* **Custom folders:** If you prefer keeping custom `scripts/`, `pages/`, or `public/` folders, set `folders` in `bunext.config.ts`:
 
-## 5. Custom Vite Plugins & Escape Hatch
+```ts
+export default defineConfig({
+  folders: { scripts: "scripts", pages: "pages", public: "public" },
+});
+```
 
-* Use `fromVitePlugin()` or `fromUnplugin()` from `"bunext"` inside `Bun.build()`.
-* If a project requires Vite-only hooks (`configureServer`, `generateBundle`, `transformIndexHtml`), set `bundler: "vite"` in `bunext.config.ts` as an opt-in escape hatch.
+* **Live session commands:** `extkit dev` runs a local control bridge so you can run `extkit reload`, `extkit logs`, `extkit eval`, `extkit navigate`, and `extkit storage` just like in Extension.js.
+* **Custom Rspack config:** If `extension.config.*` contains custom Rspack hooks, `extkit` warns you so you can port them to `bunext.config.ts` `plugins` or set `bundler: "vite"`.
+
+### Migrating from CRXJS or Vite Web Extension
+
+```bash
+# CRXJS
+bunx extkitjs migrate . --from crxjs --write
+
+# vite-plugin-web-extension
+bunx extkitjs migrate . --from vite-web-extension --write
+```
+
+If you rely on a Vite-only plugin that doesn't have a Bun plugin equivalent yet, wrap it with `fromVitePlugin()` in `bunext.config.ts` or set `bundler: "vite"`.
+
+---
+
+## Troubleshooting
+
+* **TypeScript complains about `#imports`:** Run `bunx extkit prepare` to regenerate `.bunext/types/imports.d.ts`.
+* **Unclear what's wrong in your setup:** Run `bunx extkit doctor` — it checks your Bun version, browser executables, config, and generated types in one command.
+* **Want to verify your migrated build matches your old output?** Run `bunx extkit parity <oldOutDir> <newOutDir>` to compare manifests and emitted files.

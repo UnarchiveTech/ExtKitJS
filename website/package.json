@@ -1,0 +1,10 @@
+{
+  "name": "extkitjs-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "preview": "bun --hot scripts/build.ts"
+  }
+}

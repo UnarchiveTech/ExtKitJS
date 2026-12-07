@@ -16,6 +16,7 @@ export type InitTemplate =
 export interface InitProjectOptions {
   force?: boolean;
   nativeHost?: boolean;
+  target?: string;
 }
 
 export async function initProject(
@@ -56,12 +57,12 @@ export async function initProject(
         private: true,
         type: "module",
         scripts: {
-          dev: "bunext dev --open",
-          build: "bunext build",
-          pack: "bunext pack",
-          test: "bunext test",
-          ...(template === "workflow" ? { validate: "bunext build && bunext audit" } : {}),
-          postinstall: "bunext prepare",
+          dev: "extkit dev --open",
+          build: "extkit build",
+          pack: "extkit pack",
+          test: "extkit test",
+          ...(template === "workflow" ? { validate: "extkit build && extkit audit" } : {}),
+          postinstall: "extkit prepare",
         },
         ...(Object.keys(extraDeps).length > 0 ? { dependencies: extraDeps } : {}),
         devDependencies: {
@@ -99,7 +100,7 @@ export default defineConfig({
 
   await Bun.write(
     join(rootDir, "locales", "en.json"),
-    JSON.stringify({ appName: name, hello: "Hello from bunext!" }, null, 2) + "\n",
+    JSON.stringify({ appName: name, hello: "Hello from extkit!" }, null, 2) + "\n",
   );
 
   await Bun.write(
@@ -311,6 +312,68 @@ for await (const chunk of Bun.stdin.stream()) {
         2,
       ) + "\n",
     );
+    if (options.target === "huawei-desktop") {
+      const hmosDir = join(hostDir, "harmonyos");
+      await mkdir(hmosDir, { recursive: true });
+      await Bun.write(
+        join(hmosDir, "WebNativeMessagingExtensionAbility.ets"),
+        `import { WebNativeMessagingExtensionAbility, Want } from '@kit.ArkWeb';
+
+export default class ExtKitNativeHostAbility extends WebNativeMessagingExtensionAbility {
+  onConnectNative(want: Want): void {
+    // Handle ohos.arkweb.messageReadPipe / ohos.arkweb.messageWritePipe from want.parameters
+    console.info('[ExtKit HarmonyOS] onConnectNative', JSON.stringify(want.parameters));
+  }
+
+  onDisconnectNative(): void {
+    console.info('[ExtKit HarmonyOS] onDisconnectNative');
+  }
+
+  onDestroy(): void {
+    console.info('[ExtKit HarmonyOS] onDestroy');
+  }
+}
+`,
+      );
+      await Bun.write(
+        join(hmosDir, "module.json5"),
+        JSON.stringify(
+          {
+            module: {
+              extensionAbilities: [
+                {
+                  name: "ExtKitNativeHostAbility",
+                  srcEntry: "./ets/WebNativeMessagingExtensionAbility.ets",
+                  type: "webNativeMessaging",
+                  exported: true,
+                  metadata: [
+                    {
+                      name: "ohos.extension.webNativeMessaging",
+                      resource: "$profile:shared_config",
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+          null,
+          2,
+        ) + "\n",
+      );
+      await Bun.write(
+        join(hmosDir, "shared_config.json"),
+        JSON.stringify(
+          {
+            name: hostName,
+            description: `${name} HarmonyOS WebNativeMessaging host`,
+            dataShareUri: "datashareproxy://com.example.extkit.host/browserNativeMessagingHosts",
+            allowed_origins: ["chrome-extension://REPLACE_WITH_EXTENSION_ID/"],
+          },
+          null,
+          2,
+        ) + "\n",
+      );
+    }
   }
 
   try {

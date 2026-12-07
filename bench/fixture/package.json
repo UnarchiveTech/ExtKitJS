@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "vite": "^8.4.1",
     "wxt": "^0.21.5"
   }
 }
