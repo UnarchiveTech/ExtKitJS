@@ -138,6 +138,98 @@ window.toggleTheme = function toggleTheme() {
   } catch {}
 };
 
+function getPageMarkdownText() {
+  const article = document.querySelector("article.bp-doc");
+  if (!article) return "";
+  const clone = article.cloneNode(true);
+  clone.querySelectorAll(".copy-code-button, .copy-page-dropdown").forEach((el) => el.remove());
+
+  function walkNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent || "";
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+    const tag = node.tagName.toLowerCase();
+    const children = () => Array.from(node.childNodes).map(walkNode).join("");
+    switch (tag) {
+      case "h1": return `# ${node.textContent.trim()}\n\n`;
+      case "h2": return `## ${node.textContent.trim()}\n\n`;
+      case "h3": return `### ${node.textContent.trim()}\n\n`;
+      case "h4": return `#### ${node.textContent.trim()}\n\n`;
+      case "p": return `${children().trim()}\n\n`;
+      case "pre": {
+        const code = node.querySelector("code");
+        const lang = code?.className?.match(/language-(\w+)/)?.[1] || "";
+        return `\`\`\`${lang}\n${(code?.textContent || node.textContent || "").trim()}\n\`\`\`\n\n`;
+      }
+      case "code":
+        return node.parentElement?.tagName.toLowerCase() === "pre" ? "" : `\`${node.textContent}\``;
+      case "strong":
+      case "b": return `**${children()}**`;
+      case "em":
+      case "i": return `*${children()}*`;
+      case "a": return `[${children()}](${node.getAttribute("href") || ""})`;
+      case "ul":
+      case "ol": return `${children()}\n`;
+      case "li": return `- ${children().trim()}\n`;
+      case "blockquote": return `> ${children().trim()}\n\n`;
+      default: return children();
+    }
+  }
+
+  return `# ${document.querySelector("h1")?.textContent?.trim() || document.title}\nSource: ${window.location.href}\n\n${walkNode(clone)}`.trim();
+}
+
+window.toggleCopyPageDropdown = function toggleCopyPageDropdown(event) {
+  event?.preventDefault();
+  event?.stopPropagation();
+  const dropdown = document.getElementById("copy-page-dropdown") || document.querySelector(".copy-page-dropdown");
+  if (dropdown) dropdown.classList.toggle("open");
+};
+
+window.copyPageDirect = async function copyPageDirect(event) {
+  event?.preventDefault();
+  event?.stopPropagation();
+  const btn = event?.currentTarget || document.querySelector(".copy-page-main");
+  const textEl = btn?.querySelector(".button-text");
+  try {
+    await navigator.clipboard.writeText(getPageMarkdownText());
+    if (btn && textEl) {
+      btn.classList.add("copied");
+      textEl.textContent = "Copied!";
+      setTimeout(() => {
+        btn.classList.remove("copied");
+        textEl.textContent = "Copy page";
+      }, 2000);
+    }
+  } catch {}
+};
+
+window.copyPageAsMarkdown = async function copyPageAsMarkdown(event) {
+  event?.preventDefault();
+  event?.stopPropagation();
+  try {
+    await navigator.clipboard.writeText(getPageMarkdownText());
+  } catch {}
+  const dropdown = document.getElementById("copy-page-dropdown") || document.querySelector(".copy-page-dropdown");
+  if (dropdown) dropdown.classList.remove("open");
+};
+
+window.viewAsMarkdown = function viewAsMarkdown(event) {
+  event?.preventDefault();
+  event?.stopPropagation();
+  const md = getPageMarkdownText();
+  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  window.open(URL.createObjectURL(blob), "_blank", "noopener");
+  const dropdown = document.getElementById("copy-page-dropdown") || document.querySelector(".copy-page-dropdown");
+  if (dropdown) dropdown.classList.remove("open");
+};
+
+document.addEventListener("click", (event) => {
+  const dropdown = document.getElementById("copy-page-dropdown") || document.querySelector(".copy-page-dropdown");
+  if (dropdown && !dropdown.contains(event.target)) {
+    dropdown.classList.remove("open");
+  }
+});
+
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initTabs);
 } else {
