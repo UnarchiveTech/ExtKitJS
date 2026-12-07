@@ -15,7 +15,7 @@
 | Auto-Injected by `extkit` | Must Be Declared Manually in `manifest.permissions` |
 | :--- | :--- |
 | `declarativeNetRequest` (when `*.dnr.ts` is present, unless `declarativeNetRequestWithHostAccess` is already declared) | `storage`, `scripting`, `userScripts`, `sidePanel`, `tabs`, `activeTab`, `cookies`, `alarms`, `contextMenus`, `notifications`, `webRequest`, and all `host_permissions` |
-| `offscreen` (when `entrypoints/offscreen.html` is present) | — |
+| `offscreen` (when `entrypoints/offscreen.html` is present) | - |
 
 *(Use `extkit audit` to detect missing or escalated permissions before store submission.)*
 

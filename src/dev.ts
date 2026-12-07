@@ -241,7 +241,7 @@ export async function startDevServer(
           .replaceAll("<", "&lt;")
           .replaceAll(">", "&gt;");
         return new Response(
-          `<!doctype html><html><head><meta charset="utf-8"><title>extkit dev — Build Error</title><style>body{margin:0;padding:24px;background:#0f172a;color:#f8fafc;font-family:ui-monospace,monospace}h1{color:#f87171;font-size:18px;margin:0 0 12px}pre{background:#1e293b;padding:16px;border-radius:8px;overflow:auto;white-space:pre-wrap;border:1px solid #ef4444}</style></head><body><h1>extkit dev build error</h1><pre>${escaped}</pre></body></html>`,
+          `<!doctype html><html><head><meta charset="utf-8"><title>extkit dev - Build Error</title><style>body{margin:0;padding:24px;background:#0f172a;color:#f8fafc;font-family:ui-monospace,monospace}h1{color:#f87171;font-size:18px;margin:0 0 12px}pre{background:#1e293b;padding:16px;border-radius:8px;overflow:auto;white-space:pre-wrap;border:1px solid #ef4444}</style></head><body><h1>extkit dev build error</h1><pre>${escaped}</pre></body></html>`,
           { status: 500, headers: { "content-type": "text/html; charset=utf-8" } },
         );
       }

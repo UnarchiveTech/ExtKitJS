@@ -274,10 +274,10 @@ export async function runExtensionJs(): Promise<FrameworkBench | undefined> {
 const pad = (text: string, width: number) => text.padEnd(width);
 
 const fmtMs = (value: number | undefined) =>
-  value === undefined ? "—" : `${value.toLocaleString("en-US")} ms`;
+  value === undefined ? ", " : `${value.toLocaleString("en-US")} ms`;
 
 const fmtCold = (row: FrameworkBench) =>
-  `${fmtMs(min(row.cold.map((s) => s.wallMs)))}–${fmtMs(max(row.cold.map((s) => s.wallMs)))}`;
+  `${fmtMs(min(row.cold.map((s) => s.wallMs)))}-${fmtMs(max(row.cold.map((s) => s.wallMs)))}`;
 
 export function printTable(rows: FrameworkBench[]): void {
   const header = ["Framework", "Fixture", "Cold build", "Warm build", "Package", "Zip", "Packages"];
@@ -286,8 +286,8 @@ export function printTable(rows: FrameworkBench[]): void {
     row.fixture,
     fmtCold(row),
     fmtMs(row.warm?.wallMs),
-    row.pack ? fmtMs(avg(row.pack.map((s) => s.wallMs))) : "—",
-    row.zipBytes === undefined ? "—" : `${row.zipBytes.toLocaleString("en-US")} B`,
+    row.pack ? fmtMs(avg(row.pack.map((s) => s.wallMs))) : ", ",
+    row.zipBytes === undefined ? ", " : `${row.zipBytes.toLocaleString("en-US")} B`,
     String(row.packages),
   ]);
   const widths = header.map((_, column) =>

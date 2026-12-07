@@ -29,7 +29,7 @@ import {
  * Each framework builds its own fixture with the same measurement rules
  * (`bench/runners.ts`): cold outputs deleted first, `ITERATIONS` cold samples,
  * one warm pass, and package/zip where the tool has a packaging step. `extkit`
- * is measured twice — on the WXT fixture and on the untouched Plasmo fixture —
+ * is measured twice - on the WXT fixture and on the untouched Plasmo fixture , 
  * because those are two different projects, not two settings of one.
  *
  *   bun run build:cli && bun run bench:all

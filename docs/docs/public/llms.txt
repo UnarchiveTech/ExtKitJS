@@ -1,4 +1,4 @@
-# ExtKitJS — Bun-Native Web Extension Framework (v1.0.0)
+# ExtKitJS - Bun-Native Web Extension Framework (v1.0.0)
 
 > Website: https://extkitjs.dev
 > Docs: https://docs.extkitjs.dev

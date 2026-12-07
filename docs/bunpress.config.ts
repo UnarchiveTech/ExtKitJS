@@ -11,7 +11,7 @@ const pkg = { version: pkgVersion };
 
 export default {
   name: "ExtKitJS",
-  title: `ExtKitJS v${pkg.version} — Bun-Native Web Extension Framework`,
+  title: `ExtKitJS v${pkg.version} - Bun-Native Web Extension Framework`,
   description:
     "Fast, batteries-included browser extension framework powered by Bun 1.4+ and oxc-parser.",
   theme: "vitepress",
@@ -34,7 +34,7 @@ export default {
     ["script", { type: "module", src: "/landing.js" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:url", content: "https://docs.extkitjs.dev" }],
-    ["meta", { property: "og:title", content: `ExtKitJS v${pkg.version} — Bun-Native Web Extension Framework` }],
+    ["meta", { property: "og:title", content: `ExtKitJS v${pkg.version} - Bun-Native Web Extension Framework` }],
     [
       "meta",
       {

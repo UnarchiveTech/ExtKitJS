@@ -26,4 +26,4 @@ export default defineContentScript({
 ```
 
 > [!NOTE]
-> `extkit` does not compile Rust or C++ source files itself—compile your crate/module to `.wasm` (e.g., via `wasm-pack` or `cargo build --target wasm32-unknown-unknown`) and import the resulting `.wasm` asset in your entrypoint.
+> `extkit` does not compile Rust or C++ source files itself, compile your crate/module to `.wasm` (e.g., via `wasm-pack` or `cargo build --target wasm32-unknown-unknown`) and import the resulting `.wasm` asset in your entrypoint.

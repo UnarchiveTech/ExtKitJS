@@ -1,6 +1,6 @@
 # Dev, Test, Audit & Pack
 
-`extkit` includes the entire extension lifecycle in a single CLI—no separate watcher, test harness, linter, or zip scripts required.
+`extkit` includes the entire extension lifecycle in a single CLI, no separate watcher, test harness, linter, or zip scripts required.
 
 ## Live Dev Mode (`extkit dev`)
 

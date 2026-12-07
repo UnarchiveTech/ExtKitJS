@@ -5,7 +5,7 @@
 <!-- prettier-ignore -->
 ```text
 📂 {rootDir}/
-   📁 .extkit/          # Generated types (extkit prepare) — do not edit
+   📁 .extkit/          # Generated types (extkit prepare) - do not edit
    📁 assets/           # Images, fonts, and other assets processed by Bun.Image
    📁 entrypoints/      # All extension entrypoints (file-based discovery)
    📁 public/           # Files copied verbatim into outDir (no processing)

@@ -294,7 +294,7 @@ async function computeSizeBuckets(dir: string, files: Set<string>) {
   }
   if (!bgMatch) {
     summary.push(
-      `Background differs (expected=${JSON.stringify(expBg)}, actual=${JSON.stringify(actBg)})${bgNote ? ` — ${bgNote}` : ""}`,
+      `Background differs (expected=${JSON.stringify(expBg)}, actual=${JSON.stringify(actBg)})${bgNote ? ` - ${bgNote}` : ""}`,
     );
   }
   if (scopeDiffs.length > 0) summary.push(`Content script scope diffs: ${scopeDiffs.length}`);

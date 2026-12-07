@@ -60,9 +60,9 @@ console.log(config.apiBaseUrl);
 
 `extkit` includes built-in `createQueryImportsPlugin()` and `createJsoncPlugin()` loaders:
 
-- `import cssText from "./panel.css?inline"` — imports processed text inline.
-- `import rawShader from "./shader.glsl?raw"` — imports raw file contents as a string.
-- `import rules from "./settings.jsonc"` — parses JSONC with comments via `Bun.JSONC.parse()`.
+- `import cssText from "./panel.css?inline"` - imports processed text inline.
+- `import rawShader from "./shader.glsl?raw"` - imports raw file contents as a string.
+- `import rules from "./settings.jsonc"` - parses JSONC with comments via `Bun.JSONC.parse()`.
 
 ## Vite Plugin Compatibility
 

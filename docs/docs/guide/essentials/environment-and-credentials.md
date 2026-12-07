@@ -2,7 +2,7 @@
 
 Everything `extkit publish` reads from the environment, plus `SOURCE_DATE_EPOCH` for reproducible archives.
 
-Credentials are read from `process.env` only — there are no secret flags, and extkit never writes a value back. Export them in your shell or inject them from your CI secret store. `extkit publish` targets Chrome by default; the credential group for the selected `--target` must be complete.
+Credentials are read from `process.env` only - there are no secret flags, and extkit never writes a value back. Export them in your shell or inject them from your CI secret store. `extkit publish` targets Chrome by default; the credential group for the selected `--target` must be complete.
 
 ## Chrome Web Store (`--target chrome`)
 
@@ -105,7 +105,7 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) bunx extkitjs pack --browser chrome
 Details:
 
 - When the variable is unset or not purely digits, extkit uses its fixed default timestamp (1980-01-01), so archives are deterministic either way; setting it records the real source date.
-- The year is clamped to the ZIP range, 1980–2107.
+- The year is clamped to the ZIP range, 1980-2107.
 - DOS timestamps have two-second resolution.
 - It changes archive metadata only, not the built file contents. Use `extkit verify-determinism` to check the build output itself.
 
@@ -113,5 +113,5 @@ Details:
 
 - Treat the refresh token, AMO JWT secret and Edge API key as publishing credentials: store them in a CI secret manager, never in the repository, and rotate them if they leak.
 - extkit never echoes credential values; errors name only the missing variables.
-- Keep `.extkit/` out of version control — it holds session files and saved release manifests, not credentials.
+- Keep `.extkit/` out of version control - it holds session files and saved release manifests, not credentials.
 - `extkit pack` refuses to include `key.pem` or `.env*` files in an archive.

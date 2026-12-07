@@ -8,7 +8,7 @@ Understanding how `extkit` resolves static files vs. imported assets prevents 40
 | :--- | :--- | :--- | :--- |
 | **`import img from "./x.png"`** | Emits asset to `assets/[name]-[hash].png`; resolves to `runtime.getURL(...)` | Copies to `content-scripts/<entry>-<hash>.png`, **rewrites to `browser.runtime.getURL(...)`**, auto-adds to `web_accessible_resources` | Inlined as a `data:<mime>;base64,...` URI (works without `chrome.runtime`) |
 | **`import url from "./x.png?url"`** (or `url:` / `data-url:`) | Resolves via `runtime.getURL(...)` and emits asset | Copies to `content-scripts/<entry>-<hash>.png`, **rewrites to `browser.runtime.getURL(...)`**, auto-adds to `web_accessible_resources` | Inlined as a `data:<mime>;base64,...` URI |
-| **`import data from "./x.png?inline"`** (or `?raw` for text/CSS) | Binary assets inlined as `data:<mime>;base64,...` URI; text/CSS inlined as string (`?raw` / `?inline`) | Same — **inlined directly in bundle**, zero network fetch and zero WAR entry needed | Works in `MAIN` world too (no `runtime.getURL` needed) |
+| **`import data from "./x.png?inline"`** (or `?raw` for text/CSS) | Binary assets inlined as `data:<mime>;base64,...` URI; text/CSS inlined as string (`?raw` / `?inline`) | Same - **inlined directly in bundle**, zero network fetch and zero WAR entry needed | Works in `MAIN` world too (no `runtime.getURL` needed) |
 
 ## `public/` Assets & `web_accessible_resources` (WAR)
 

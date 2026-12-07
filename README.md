@@ -4,11 +4,11 @@
 [![GitLab](https://img.shields.io/badge/GitLab-UnarchiveTech%2FExtKitJS-FC6D26?logo=gitlab)](https://gitlab.com/UnarchiveTech/ExtKitJS)
 [![Codeberg](https://img.shields.io/badge/Codeberg-UnarchiveTech%2FExtKitJS-2185D0?logo=codeberg)](https://codeberg.org/UnarchiveTech/ExtKitJS)
 
-**Bun-native cross-browser extension development framework** — fast, batteries-included, and WXT-compatible (`entrypoints/`), powered by Bun 1.4+ and `oxc-parser`.
+**Bun-native cross-browser extension development framework** - fast, batteries-included, and WXT-compatible (`entrypoints/`), powered by Bun 1.4+ and `oxc-parser`.
 
 ## Why `ExtKit`?
 
-`ExtKitJS` (`extkitjs`, CLI `extkit`, formerly `extkit`) started out of real-world CI/CD pain while maintaining multiple browser extensions—including **Temp Mail**, **Autofill**, **Hideit**, and **WebMCP**. Every small change meant waiting on heavy Node/Vite/Rollup build chains and large dependency trees across CI runs.
+`ExtKitJS` (`extkitjs`, CLI `extkit`) was created at **UnarchiveTech** because building our own extensions (**Temp Mail & Form Autofill**, **HideIt**, and **WebMCP**) was too slow. Every small change meant waiting on heavy Node/Vite/Rollup build chains and large dependency trees across local dev and CI runs, so we built a Bun-native cross-browser extension development framework instead.
 
 Instead of wrapping external bundlers and utility packages, `ExtKit` takes a **Bun-first approach**: maximizing Bun's built-in primitives (`Bun.build()`, `Bun.serve()`, `Bun.Image`, `Bun.JSONC`, native compression, and hashing) to keep cold starts, dev rebuilds, and CI packaging fast with minimal external dependencies.
 
@@ -59,4 +59,4 @@ extkit doctor [dir]
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

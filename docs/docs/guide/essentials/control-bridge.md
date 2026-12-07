@@ -1,6 +1,6 @@
 # Control Bridge & Live Commands
 
-`extkit dev` starts a small control bridge: a loopback HTTP + WebSocket server that lets other processes inspect and drive the running extension — reload it, navigate, evaluate JavaScript, read logs, or send actions to a runtime that connects to it.
+`extkit dev` starts a small control bridge: a loopback HTTP + WebSocket server that lets other processes inspect and drive the running extension - reload it, navigate, evaluate JavaScript, read logs, or send actions to a runtime that connects to it.
 
 The bridge exists only while `extkit dev` runs. It is started after the first build, bound to `127.0.0.1`, and removed on shutdown.
 
@@ -16,8 +16,8 @@ There is no fixed port. On start the bridge binds an ephemeral port and writes a
 | :--- | :--- |
 | `pid` | PID of the `extkit dev` process |
 | `port` | Bridge port (ephemeral) |
-| `httpUrl` | `http://127.0.0.1:<port>/control` — command endpoint |
-| `wsUrl` | `ws://127.0.0.1:<port>/ws?token=<token>` — producer/consumer socket |
+| `httpUrl` | `http://127.0.0.1:<port>/control` - command endpoint |
+| `wsUrl` | `ws://127.0.0.1:<port>/ws?token=<token>` - producer/consumer socket |
 | `token` | Bearer token for both endpoints |
 | `rootDir` | Project root the session belongs to |
 | `browser`, `outDir` | Target browser and active output directory, when known |
@@ -29,7 +29,7 @@ Every `extkit` control command reads this file from the project root, so two pro
 No active control session found at <rootDir>/.extkit/control-session.json. Run `extkit dev` first.
 ```
 
-The file is deleted when the dev server stops cleanly. A crashed dev process can leave a stale file behind — the request then fails to connect; delete the file or restart `extkit dev`.
+The file is deleted when the dev server stops cleanly. A crashed dev process can leave a stale file behind - the request then fails to connect; delete the file or restart `extkit dev`.
 
 ## Security model
 
@@ -42,7 +42,7 @@ What the bridge enforces:
 
 What it does not do:
 
-- It does not validate the `Origin` header, so treat the token — and the session file — as the only access control.
+- It does not validate the `Origin` header, so treat the token - and the session file - as the only access control.
 - It does not set an explicit file mode on `.extkit/control-session.json`; it inherits your umask. Keep `.extkit/` out of version control (as the project-structure guide already recommends).
 - `eval` has no separate allow-flag: anyone who can read the session file can evaluate code in the browsing context.
 
@@ -54,7 +54,7 @@ All seven CLI verbs send one action and print the bridge's JSON response. `--jso
 | :--- | :--- | :--- |
 | `extkit reload` | `reload`, `{}` | Sends `extension-reload` on the dev reload socket and broadcasts the command to bridge clients. Returns `{ reloaded: true }`. |
 | `extkit navigate <url>` | `navigate`, `{ url }` | With a browser attached, navigates the first browsing context through WebDriver BiDi. Without one, broadcasts `{ dispatched: true, url }`. |
-| `extkit open <url>` | `open`, `{ url }` | Same handler as `navigate` — it navigates the first context rather than opening a new tab. |
+| `extkit open <url>` | `open`, `{ url }` | Same handler as `navigate` - it navigates the first context rather than opening a new tab. |
 | `extkit eval <expression>` | `eval`, `{ expression }` | Runs `script.evaluate` with `awaitPromise: true` in the first context and returns the BiDi result; without a browser it broadcasts instead. |
 | `extkit act` | `act`, `{}` | Handled by the runtime client injected into the background: opens the extension action popup, or dispatches an `extkit:act` event when that API is unavailable. Returns the client's result. |
 | `extkit logs` | `logs`, `{ level?, limit? }` | Returns `{ entries }` from the ring buffer (see below). |
@@ -64,12 +64,12 @@ Three actions have no CLI verb and are reachable only over HTTP or through the A
 
 ### Runtime client (`act` & `storage`)
 
-`reload`, `navigate`, `open`, `eval`, `logs` and `logs:clear` are resolved by the dev server. `act` and `storage` are answered by a small control client that the build appends to the background bundle while `extkit dev` runs — the same mechanism as the reloader. It connects to `wsUrl`, reconnects when the service worker restarts, and implements both actions:
+`reload`, `navigate`, `open`, `eval`, `logs` and `logs:clear` are resolved by the dev server. `act` and `storage` are answered by a small control client that the build appends to the background bundle while `extkit dev` runs - the same mechanism as the reloader. It connects to `wsUrl`, reconnects when the service worker restarts, and implements both actions:
 
 - `storage` reads and writes `browser.storage` using the same `area:key` convention as the `storage` helper (`local:`, `sync:`, `session:`, `managed:`; a bare key uses `local`).
 - `act` opens the extension action popup through `action.openPopup()` (`browserAction.openPopup()` on MV2). If the API is missing or rejects, it dispatches an `extkit:act` `CustomEvent` on the worker's global scope and reports `{ acted: false, dispatched: true }`.
 
-The client replies with `{ type: "rpc:result", id, ok, result }`, so `extkit storage get sync:theme` prints the value. When no client is attached — for example a bridge started with `startControlBridge()` and no runtime — the same commands resolve to `{ dispatched: false, reason: "No active browser client connected" }`.
+The client replies with `{ type: "rpc:result", id, ok, result }`, so `extkit storage get sync:theme` prints the value. When no client is attached - for example a bridge started with `startControlBridge()` and no runtime - the same commands resolve to `{ dispatched: false, reason: "No active browser client connected" }`.
 
 ### Calling the bridge from code
 
@@ -86,7 +86,7 @@ const logs = await sendControlCommand(process.cwd(), "logs", { level: "error", l
 
 ### Connecting a runtime
 
-The injected client is enough for `act` and `storage`. To answer commands from your own code — a content script, a test, or a bridge you started yourself — connect the exported client:
+The injected client is enough for `act` and `storage`. To answer commands from your own code - a content script, a test, or a bridge you started yourself - connect the exported client:
 
 ```ts
 import { connectControlBridge, readControlSession } from "extkitjs";
@@ -117,7 +117,7 @@ Each entry:
 
 `logs` accepts `level` (exact match), `context` (exact match), `url` (substring match) and `limit` (last N after filtering). The CLI exposes only `--level` and `--limit`; the other filters are available through `sendControlCommand` or the HTTP endpoint. `logs:clear` empties the buffer.
 
-Entries arrive over the WebSocket — the buffer is fed by `{ type: "log", entry }` frames sent by whatever connects to `wsUrl`, plus anything you push through `ControlBridgeHandle.pushLog`. Nothing is captured from the browser console automatically, so `extkit logs` is empty until a producer connects.
+Entries arrive over the WebSocket - the buffer is fed by `{ type: "log", entry }` frames sent by whatever connects to `wsUrl`, plus anything you push through `ControlBridgeHandle.pushLog`. Nothing is captured from the browser console automatically, so `extkit logs` is empty until a producer connects.
 
 ## WebSocket protocol
 

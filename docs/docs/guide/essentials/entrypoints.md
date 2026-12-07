@@ -1,6 +1,6 @@
 # Entrypoints & Manifest
 
-`extkit` discovers extension entrypoints automatically under `entrypoints/` (or `src/entrypoints/` when `srcDir: "src"`). You never hand-write a `manifest.json` — `extkit` generates it from the files it finds and the options you declare inside them.
+`extkit` discovers extension entrypoints automatically under `entrypoints/` (or `src/entrypoints/` when `srcDir: "src"`). You never hand-write a `manifest.json` - `extkit` generates it from the files it finds and the options you declare inside them.
 
 ## Folder Structure
 
@@ -21,7 +21,7 @@ Inside `entrypoints/`, an entrypoint is either a single file or a directory with
 
 :::
 
-When using a directory, you can place related files next to `index` — they will not be treated as entrypoints themselves:
+When using a directory, you can place related files next to `index` - they will not be treated as entrypoints themselves:
 
 ```text
 📂 entrypoints/
@@ -38,20 +38,20 @@ When using a directory, you can place related files next to `index` — they wil
 Do **not** put files related to an entrypoint directly inside `entrypoints/`. `extkit` treats every file there as an entrypoint and will try to build it, usually producing an error. Use a directory instead.
 :::
 
-Entrypoints must be **zero or one level deep** — `entrypoints/a/b/index.ts` is not discovered. Use a dotted name instead (`a.b.content.ts`).
+Entrypoints must be **zero or one level deep** - `entrypoints/a/b/index.ts` is not discovered. Use a dotted name instead (`a.b.content.ts`).
 
 ## Unlisted Entrypoints
 
 Web extensions have two kinds of entrypoints:
 
-1. **Listed** — referenced in `manifest.json` (popup, background, content scripts, …).
-2. **Unlisted** — shipped as files but not listed in the manifest (welcome pages, injected scripts).
+1. **Listed** - referenced in `manifest.json` (popup, background, content scripts, …).
+2. **Unlisted** - shipped as files but not listed in the manifest (welcome pages, injected scripts).
 
 Throughout these docs, listed entrypoints are referred to by name. Unlisted files are emitted to `outDir` and, for HTML, added to `web_accessible_resources` automatically.
 
 ## Defining Manifest Options
 
-Most listed entrypoints accept options. With `extkit` you declare them **inside the entrypoint file itself** rather than in a separate manifest — `extkit` reads them at build time with `oxc-parser` (no code is executed in Node/Bun).
+Most listed entrypoints accept options. With `extkit` you declare them **inside the entrypoint file itself** rather than in a separate manifest - `extkit` reads them at build time with `oxc-parser` (no code is executed in Node/Bun).
 
 For JS/TS entrypoints, pass an options object to the `define*` helper:
 
@@ -92,7 +92,7 @@ export default defineBackground(() => {
 });
 ```
 
-On Chrome MV3 the background becomes a service worker (`type: "module"`); on Firefox / MV2 it is emitted as a classic script (`background.scripts`). Keep runtime code inside the `main`/callback — `extkit` imports this file during the build.
+On Chrome MV3 the background becomes a service worker (`type: "module"`); on Firefox / MV2 it is emitted as a classic script (`background.scripts`). Keep runtime code inside the `main`/callback - `extkit` imports this file during the build.
 
 ### Content Scripts
 
@@ -122,9 +122,9 @@ export default defineContentScript({
 
 #### Content Script Modes
 
-- **`cssInjectionMode: "ui"` + `createShadowRootUi()`** — keeps CSS out of `manifest.json` and splits `@property`, `@font-face`, and `:root` rules cleanly via `splitShadowRootCss()`.
-- **`format: "esm"`** — emits `content-scripts/chunks/<name>.js` with a lightweight IIFE loader that imports via `chrome.runtime.getURL(...)`, and adds the chunk to `web_accessible_resources`.
-- **`registration: "runtime"`** — excludes the script from static `manifest.content_scripts` so you can register it on demand with `registerRuntimeContentScript()`.
+- **`cssInjectionMode: "ui"` + `createShadowRootUi()`** - keeps CSS out of `manifest.json` and splits `@property`, `@font-face`, and `:root` rules cleanly via `splitShadowRootCss()`.
+- **`format: "esm"`** - emits `content-scripts/chunks/<name>.js` with a lightweight IIFE loader that imports via `chrome.runtime.getURL(...)`, and adds the chunk to `web_accessible_resources`.
+- **`registration: "runtime"`** - excludes the script from static `manifest.content_scripts` so you can register it on demand with `registerRuntimeContentScript()`.
 
 ### Popup
 

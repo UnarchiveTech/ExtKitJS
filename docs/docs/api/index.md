@@ -156,7 +156,7 @@ Browser-safe runtime helpers exported from `"extkitjs/client"` and re-exported t
 - **Offscreen, user scripts & side panel**: `ensureOffscreenDocument`, `registerUserScript`, `executeUserScript`, `openSidePanel`, `keepAlive`
 - **W3C WebMCP**: `defineAgentTool`, `getAgentTools`, `executeAgentTool`, `unregisterAgentTool`, `provideAgentContext`, `clearAgentContext`
 - **RPC**: `registerRpcService`, `createRpcClient`, `registerMainWorldRpcRelay`, `createMainWorldRpcClient`, `registerRpcPort`, `createRpcPortClient`
-- **Dev control bridge**: `connectControlBridge` — answers `act` and `storage` command frames from a running `extkit dev` session (or your own bridge)
+- **Dev control bridge**: `connectControlBridge` - answers `act` and `storage` command frames from a running `extkit dev` session (or your own bridge)
 - **Platform APIs**: `storage`, `browser`, `i18n`
 - **Plasmo runtime shims**: `Storage`, `SecureStorage`, `PlasmoPersistentStorage` (alias `PersistStorage`), `sendToBackground`, `sendToContentScript`, `sendToActiveContentScript`, `relay`, `relayMessage`, `sendToBackgroundViaRelay`, `sendViaRelay`, `getPort`, `removePort`, `listenPort`, `listenMessage`, `mountPlasmoCsui`, `startElementSelector`, `requestHostPermissions`, `hasHostPermissions`, `cacheBustUrl`
 
@@ -169,14 +169,14 @@ Browser-safe runtime helpers exported from `"extkitjs/client"` and re-exported t
 
 React hooks from `"extkitjs/react"` ([`src/react.ts`](../../src/react.ts)):
 
-- `useStorage<T>(itemOrKey, initialValue?): [T | undefined, setValue, removeValue]` — accepts a `StorageItem<T>` or a Plasmo-style key (`"theme"`, `"sync:count"`); returns a tuple, not Plasmo's object
-- `useMessage<TReq, TRes>(handler)` — `@plasmohq/messaging/hook` parity, returns `{ data }`
-- `usePort<TReq, TRes>(name)` — long-lived background port, returns `{ data, send, listen }`
-- `useMessageRelay(req)` / `useRelay(req, onMessage?)` — `relayMessage` and raw `window.postMessage` bridges
-- `useHashedState<T>(key, initialValue)` — `window.location.hash`-synced state (also the default export)
-- `useSelector()` — interactive DOM element picker, returns `{ element, isSelecting, start, stop }`
-- `usePersistent<T>(key, initialValue?)` — alias of `useStorage` for `@plasmohq/persistent`
-- `usePermissionRequest(origins)` — returns `{ granted, request }`
+- `useStorage<T>(itemOrKey, initialValue?): [T | undefined, setValue, removeValue]` - accepts a `StorageItem<T>` or a Plasmo-style key (`"theme"`, `"sync:count"`); returns a tuple, not Plasmo's object
+- `useMessage<TReq, TRes>(handler)` - `@plasmohq/messaging/hook` parity, returns `{ data }`
+- `usePort<TReq, TRes>(name)` - long-lived background port, returns `{ data, send, listen }`
+- `useMessageRelay(req)` / `useRelay(req, onMessage?)` - `relayMessage` and raw `window.postMessage` bridges
+- `useHashedState<T>(key, initialValue)` - `window.location.hash`-synced state (also the default export)
+- `useSelector()` - interactive DOM element picker, returns `{ element, isSelecting, start, stop }`
+- `usePersistent<T>(key, initialValue?)` - alias of `useStorage` for `@plasmohq/persistent`
+- `usePermissionRequest(origins)` - returns `{ granted, request }`
 
 ---
 
@@ -184,8 +184,8 @@ React hooks from `"extkitjs/react"` ([`src/react.ts`](../../src/react.ts)):
 
 - `storage` ([`src/storage.ts`](../../src/storage.ts)):
   - `defineItem<T>(fullKey, { fallback, version?, migrations?, onMigrationComplete? })` → `{ key, getValue, setValue, removeValue, watch }`
-  - `defineSecureItem<T>(fullKey, { password, salt?, ... })` — AES-GCM via WebCrypto/PBKDF2
-  - `subscribe(item, onValue)` — framework-agnostic hydration + change subscription
+  - `defineSecureItem<T>(fullKey, { password, salt?, ... })` - AES-GCM via WebCrypto/PBKDF2
+  - `subscribe(item, onValue)` - framework-agnostic hydration + change subscription
 - **Types**: `StorageAreaName`, `StorageItem<T>`, `StorageItemOptions<T>`, `SecureStorageItemOptions<T>`
 
 Keys use the `area:key` form (`local:`, `sync:`, `session:`, `managed:`); a bare key defaults to `local`.
@@ -196,7 +196,7 @@ Keys use the `area:key` form (`local:`, `sync:`, `session:`, `managed:`); a bare
 
 - `createExtensionTestContext(rootDir?, options?)` → `{ build, manifest, storage, readOutput, getPopupHtml }`
 - `createFakeBrowserApi(extensionId?)`, `createFakeStorage()`, `simulateServiceWorkerRestart(fakeBrowser)`
-- `fakeBrowser` — shared fake API singleton with `.reset()`
+- `fakeBrowser` - shared fake API singleton with `.reset()`
 - **Types**: `ExtensionTestContext`, `FakeBrowserApi`, `FakeBrowserApiOptions`, `FakeStorageArea`, `InstalledDetails`
 
 `launchTestExtension()` (real browser E2E) is exported from the main `"extkitjs"` entry.
@@ -211,7 +211,7 @@ Framework `BunPlugin` adapters from `"extkitjs/frameworks"` ([`src/frameworks.ts
 
 ## `extkitjs/svelte-test`
 
-- `registerSvelteTestPlugin(rootDir?)` — registers `sveltePlugin()` with `Bun.plugin()` so `.svelte` files compile client-side in tests:
+- `registerSvelteTestPlugin(rootDir?)` - registers `sveltePlugin()` with `Bun.plugin()` so `.svelte` files compile client-side in tests:
 
 ```bash
 bun test --conditions=browser --preload extkitjs/svelte-test

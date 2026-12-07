@@ -91,7 +91,7 @@ export function formatHelp(): string {
   const commands = HELP_SECTIONS.flatMap((section) => section.commands);
   const usageWidth = Math.max(...commands.map((cmd) => cmd.usage.length));
   const lines: string[] = [
-    `extkit v${pkg.version} (Bun ${Bun.version}) — Bun-native cross-browser extension development framework`,
+    `extkit v${pkg.version} (Bun ${Bun.version}) - Bun-native cross-browser extension development framework`,
     "",
     "Usage:",
     "  extkit <command> [dir] [options]",

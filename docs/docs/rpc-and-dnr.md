@@ -28,7 +28,7 @@ const count = await apiService.getTabCount();
 ```
 
 ### RPC Limits & Context Rules
-- **Client passes only:** `createRpcPlugin("client")` rewrites `*.rpc.ts` imports into `createRpcClient()` stubs only during UI and content-script passes — background builds keep the real service implementation.
+- **Client passes only:** `createRpcPlugin("client")` rewrites `*.rpc.ts` imports into `createRpcClient()` stubs only during UI and content-script passes - background builds keep the real service implementation.
 - **`world: "MAIN"` content scripts:** Page-context scripts do not have `chrome.runtime`. Use `registerMainWorldRpcRelay()` in an `ISOLATED` content script and `createMainWorldRpcClient()` in your `MAIN` script.
 - **Streaming / Long-lived channels:** Use `registerRpcPort()` + `createRpcPortClient()` for multi-chunk `runtime.Port` streams.
 

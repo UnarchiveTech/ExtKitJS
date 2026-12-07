@@ -113,5 +113,5 @@ If you rely on a Vite-only plugin that doesn't have a Bun plugin equivalent yet,
 ## Troubleshooting
 
 * **TypeScript complains about `#imports`:** Run `bunx extkit prepare` to regenerate `.extkit/types/imports.d.ts`.
-* **Unclear what's wrong in your setup:** Run `bunx extkit doctor` — it checks your Bun version, browser executables, config, and generated types in one command.
+* **Unclear what's wrong in your setup:** Run `bunx extkit doctor` - it checks your Bun version, browser executables, config, and generated types in one command.
 * **Want to verify your migrated build matches your old output?** Run `bunx extkit parity <oldOutDir> <newOutDir>` to compare manifests and emitted files.

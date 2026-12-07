@@ -1,6 +1,6 @@
 ---
 layout: page
-title: extkit — Bun-Native Web Extension Framework
+title: extkit - Bun-Native Web Extension Framework
 ---
 
 <div class="ek-landing">

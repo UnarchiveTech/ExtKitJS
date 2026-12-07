@@ -115,7 +115,7 @@ export async function checkWxtProject(rootDir = process.cwd()): Promise<Migratio
       isWxtProject = true;
       const text = await readFile(full, "utf8");
       if (/\bvite\s*:\s*\(/.test(text)) {
-        warnings.push(`${file} defines custom \`vite()\` hook — review plugins for Bun.build() compatibility.`);
+        warnings.push(`${file} defines custom \`vite()\` hook - review plugins for Bun.build() compatibility.`);
       }
       for (const hook of [
         "configureServer",

@@ -236,7 +236,7 @@ function getStoreLocalizationNote(browser: BrowserTarget, localeCount: number): 
       return `> **Microsoft Edge Partner Center (Step 7):** Add/manage languages in the Store Listings table, enter per-language descriptions, search terms/keywords, YouTube links, and media assets (assets can be duplicated across languages).`;
     case "firefox":
     case "firefox-android":
-      return `> **Firefox AMO (Make it local):** \`_locales/\` (${localeCount} locale(s)) localizes the extension UI/manifest. In AMO Developer Hub you can also localize your add-on name, summary, and description for any language—even beyond \`_locales/\`.`;
+      return `> **Firefox AMO (Make it local):** \`_locales/\` (${localeCount} locale(s)) localizes the extension UI/manifest. In AMO Developer Hub you can also localize your add-on name, summary, and description for any language, even beyond \`_locales/\`.`;
     case "safari":
       return `> **App Store Connect (Localize app information):** Set a Primary Language as fallback and add localizations for app name, subtitle, promotional text, description, and keywords in App Store Connect (or via the App Store Connect API).`;
     default:
@@ -372,7 +372,7 @@ export async function generateStoreListing(
         const shotCell =
           l.screenshots && l.screenshots.length > 0
             ? `${l.screenshots.length} (${l.screenshots.every((s) => s.validSize) ? "OK" : "⚠️ size"})`
-            : "—";
+            : ", ";
         return `| ${tag} | ${nameCell} | ${descCell} | ${detailCell} | ${shotCell} |`;
       })
       .join("\n");
@@ -385,7 +385,7 @@ export async function generateStoreListing(
         if (l.keywords) metaLines.push(`- **Keywords:** ${l.keywords}`);
         if (l.promoText) metaLines.push(`- **Promotional text:** ${l.promoText}`);
         if (l.videoUrl) metaLines.push(`- **Video URL:** ${l.videoUrl}`);
-        const header = `### \`${l.locale}\` — Store Metadata`;
+        const header = `### \`${l.locale}\` - Store Metadata`;
         return [header, metaLines.join("\n"), l.detailedDescription ?? ""].filter(Boolean).join("\n\n");
       })
       .join("\n\n");
@@ -401,7 +401,7 @@ ${getStoreLocalizationNote(cfg.browser, locales.length)}
 ${detailedBlocks ? `\n${detailedBlocks}\n` : ""}`;
   }
 
-  const markdown = `# ${name} (v${version}) — Store Submission Summary
+  const markdown = `# ${name} (v${version}) - Store Submission Summary
 
 - **Target:** ${cfg.browser} (MV${mv})
 - **Audit status:** ${audit.ok ? "PASS" : `FAIL (${audit.findings.filter((f) => f.level === "error").length} errors)`}
