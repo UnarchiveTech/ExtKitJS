@@ -39,11 +39,10 @@ jobs:
           printf '%s\n' "$COMMITS" > summary.txt
 
       - name: Send Discord notification (optional)
-        if: ${{ secrets.DISCORD_WEBHOOK_UNRELEASED_COMMITS != '' }}
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_UNRELEASED_COMMITS }}
         run: |
-          if [ -s summary.txt ]; then
+          if [ -n "$DISCORD_WEBHOOK" ] && [ -s summary.txt ]; then
             PAYLOAD=$(jq -n --arg content "Unreleased commits are ready for release in extkit." '{"content": $content}')
             curl -fsSL -X POST -F "payload_json=${PAYLOAD}" -F "file1=@summary.txt" "$DISCORD_WEBHOOK"
           fi

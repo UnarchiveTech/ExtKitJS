@@ -19,6 +19,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,13 +36,16 @@ jobs:
           registry-url: "https://registry.npmjs.org"
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Verify & build
         run: |
+          bun install --frozen-lockfile
+          bun install --cwd examples/react-mv3
+          bun install --cwd bench/fixture
+
+      - name: Build, typecheck & test
+        run: |
+          bun run build:cli
           bun run typecheck
           bun test --timeout 30000
-          bun run build:cli
 
       - name: Set canary version
         run: |
@@ -59,8 +63,19 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "NPM_TOKEN not set; running dry-run preview. Add NPM_TOKEN or configure npm Trusted Publishing (OIDC) to publish live."
+            echo "NPM_TOKEN not set; running dry-run preview."
             npm publish --access public --tag canary --dry-run
             exit 0
           fi
           npm publish --access public --provenance --tag canary
+
+      - name: Clean up earlier workflow runs
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs?per_page=100" \
+            --jq ".workflow_runs[] | select(.id != ${{ github.run_id }} and .status == \"completed\") | .id" \
+            | while read -r id; do
+                gh api -X DELETE "repos/${{ github.repository }}/actions/runs/${id}" || true
+              done
