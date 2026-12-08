@@ -15,6 +15,18 @@ function toChromeMessages(obj: Record<string, unknown>): Record<string, { messag
       out[key] = { message: val };
     } else if (val && typeof val === "object" && "message" in val) {
       out[key] = val as { message: string; description?: string };
+    } else if (val && typeof val === "object" && ("one" in val || "other" in val || "zero" in val)) {
+      const pluralKeys = ["zero", "one", "two", "few", "many", "other"] as const;
+      const parts: string[] = [];
+      for (const pk of pluralKeys) {
+        const branch = (val as Record<string, unknown>)[pk];
+        if (typeof branch === "string") {
+          parts.push(`${pk === "zero" ? "=0" : pk} {${branch}}`);
+        }
+      }
+      if (parts.length > 0) {
+        out[key] = { message: `{count, plural, ${parts.join(" ")}}` };
+      }
     }
   }
   return out;
@@ -152,12 +164,14 @@ export async function copyStaticAssets(
       }
       if (!defaultLocale || lang === "en") defaultLocale = lang;
     }
-    const glob = new Bun.Glob("*.json");
+    const glob = new Bun.Glob("*.{json,yml,yaml}");
     for await (const rel of glob.scan({ cwd: simpleLocalesDir, onlyFiles: true })) {
-      const lang = basename(rel, ".json");
+      const lang = rel.replace(/\.(json|ya?ml)$/i, "");
       const dest = join(outDir, "_locales", lang, "messages.json");
       if (!existsSync(dest)) {
-        const raw = (await Bun.file(join(simpleLocalesDir, rel)).json()) as Record<string, unknown>;
+        const rawText = await Bun.file(join(simpleLocalesDir, rel)).text();
+        const parsed = rel.endsWith(".json") ? JSON.parse(rawText) : Bun.YAML.parse(rawText);
+        const raw = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
         const filteredRaw = usedI18nKeys ? pruneUnusedLocaleKeys(raw, usedI18nKeys) : raw;
         const converted = toChromeMessages(filteredRaw);
         if (Object.keys(converted).length > 0) {

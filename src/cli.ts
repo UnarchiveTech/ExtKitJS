@@ -21,6 +21,7 @@ import { prepareProject } from "./prepare";
 import {
   fetchStoreManifest,
   getLastPublishedManifestPath,
+  generateStorePublishWorkflow,
   publishExtension,
   saveLastPublishedManifest,
   type PublishTarget,
@@ -804,6 +805,11 @@ test("extension boots and service worker evaluates", async () => {
     process.exit(await proc.exited);
   }
   case "publish": {
+    if (rawArgs.includes("--init-ci")) {
+      const wf = await generateStorePublishWorkflow({ rootDir: targetDir, write: true });
+      console.log(`[extkit publish] Generated store publish GitHub Action -> ${wf.path}`);
+      break;
+    }
     let resolvedZipPath = zipPath;
     if (!resolvedZipPath) {
       // Build + pack automatically when no --zip is supplied, so `extkit publish`

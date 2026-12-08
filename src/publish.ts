@@ -489,3 +489,102 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
     message: `Uploaded ${options.archivePath} to Edge Add-ons (${e.productId}).`,
   };
 }
+
+export interface StorePublishWorkflowOptions {
+  rootDir?: string;
+  targets?: Array<"chrome" | "firefox" | "edge">;
+  write?: boolean;
+}
+
+/**
+ * Generates a BPP-style GitHub Actions workflow (`.github/workflows/store-publish.yml`)
+ * that builds, audits, uploads PR preview bundles, and submits to Chrome Web Store,
+ * Firefox AMO, and Edge Add-ons.
+ */
+export async function generateStorePublishWorkflow(
+  options: StorePublishWorkflowOptions = {},
+): Promise<{ path: string; yaml: string; written: boolean }> {
+  const rootDir = options.rootDir ?? process.cwd();
+  const targets = options.targets?.length ? options.targets : ["chrome", "firefox", "edge"];
+  const outPath = `${rootDir.replaceAll("\\", "/")}/.github/workflows/store-publish.yml`;
+
+  const publishSteps: string[] = [];
+  if (targets.includes("chrome")) {
+    publishSteps.push(`      - name: Publish Chrome Web Store
+        if: github.event_name != 'pull_request' && env.CWS_EXTENSION_ID != ''
+        env:
+          CWS_EXTENSION_ID: \${{ secrets.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: \${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: \${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: \${{ secrets.CWS_REFRESH_TOKEN }}
+        run: bunx extkit publish --target chrome --poll`);
+  }
+  if (targets.includes("firefox")) {
+    publishSteps.push(`      - name: Publish Firefox AMO
+        if: github.event_name != 'pull_request' && env.AMO_ADDON_ID != ''
+        env:
+          AMO_ADDON_ID: \${{ secrets.AMO_ADDON_ID }}
+          AMO_JWT_ISSUER: \${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: \${{ secrets.AMO_JWT_SECRET }}
+        run: bunx extkit publish --target firefox`);
+  }
+  if (targets.includes("edge")) {
+    publishSteps.push(`      - name: Publish Edge Add-ons
+        if: github.event_name != 'pull_request' && env.EDGE_PRODUCT_ID != ''
+        env:
+          EDGE_PRODUCT_ID: \${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: \${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_CLIENT_SECRET: \${{ secrets.EDGE_CLIENT_SECRET }}
+          EDGE_ACCESS_TOKEN_URL: \${{ secrets.EDGE_ACCESS_TOKEN_URL }}
+        run: bunx extkit publish --target edge --poll`);
+  }
+
+  const yaml = `name: Browser Store Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build, pack & audit
+        run: |
+          bunx extkit pack --targets chrome-mv3,firefox-mv3
+          bunx extkit audit
+
+      - name: Upload preview bundles
+        uses: actions/upload-artifact@v6
+        with:
+          name: extension-bundles
+          path: |
+            dist/*.zip
+            dist/*.xpi
+
+${publishSteps.join("\n\n")}
+`;
+
+  if (options.write) {
+    const { mkdir } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    await mkdir(dirname(outPath), { recursive: true });
+    await Bun.write(outPath, yaml);
+  }
+
+  return { path: outPath, yaml, written: Boolean(options.write) };
+}

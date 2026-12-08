@@ -53,6 +53,10 @@
       "types": "./dist/storage.d.ts",
       "default": "./dist/storage.js"
     },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "default": "./dist/analytics.js"
+    },
     "./test": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
@@ -72,7 +76,7 @@
   },
   "scripts": {
     "dev": "bun run src/cli.ts",
-    "build:cli": "bun build src/cli.ts src/index.ts src/client.ts src/frameworks.ts src/react.ts src/storage.ts src/testing.ts src/svelte-test.ts --outdir dist --target bun --splitting --sourcemap=linked --external oxc-parser --external react && tsc --noEmit false --rootDir src --declaration --emitDeclarationOnly --outDir dist",
+    "build:cli": "bun build src/cli.ts src/index.ts src/client.ts src/frameworks.ts src/react.ts src/storage.ts src/analytics.ts src/testing.ts src/svelte-test.ts --outdir dist --target bun --splitting --sourcemap=linked --external oxc-parser --external react && tsc --noEmit false --rootDir src --declaration --emitDeclarationOnly --outDir dist",
     "build:aot": "bun build src/cli.ts --compile --aot --aot-allow-code-from-disk --external oxc-parser --external react --outfile dist/extkit",
     "build": "bun run build:cli",
     "prepublishOnly": "bun run typecheck && bun run build:cli",

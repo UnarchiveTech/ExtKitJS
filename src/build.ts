@@ -889,7 +889,7 @@ export async function buildExtension(
   const wxtModulesCompatPlugin: import("bun").BunPlugin = {
     name: "extkit-wxt-modules-compat",
     setup(b) {
-      b.onResolve({ filter: /^@wxt-dev\/(browser|storage|i18n|webextension-polyfill)$/ }, (args) => ({
+      b.onResolve({ filter: /^@wxt-dev\/(browser|storage|i18n|analytics|webextension-polyfill)$/ }, (args) => ({
         path: args.path,
         namespace: "extkit-wxt-runtime",
       }));
@@ -902,13 +902,17 @@ export async function buildExtension(
         if (args.path === "@wxt-dev/i18n") {
           return { contents: `export { i18n } from ${JSON.stringify(clientEntry)};\n`, loader: "ts" };
         }
+        if (args.path === "@wxt-dev/analytics") {
+          const analyticsEntry = resolveRuntimeModule("analytics");
+          return { contents: `export { analytics, createAnalytics } from ${JSON.stringify(analyticsEntry)};\n`, loader: "ts" };
+        }
         return {
           contents: `import { browser } from ${JSON.stringify(clientEntry)};\nexport { browser };\nexport default browser;\n`,
           loader: "ts",
         };
       });
       b.onResolve(
-        { filter: /^@wxt-dev\/(module-react|module-vue|module-svelte|module-solid|unocss|auto-icons|analytics)$/ },
+        { filter: /^@wxt-dev\/(module-react|module-vue|module-svelte|module-solid|unocss|auto-icons|analytics\/module)$/ },
         (args) => ({ path: args.path, namespace: "extkit-wxt-module" }),
       );
       b.onLoad({ filter: /.*/, namespace: "extkit-wxt-module" }, (args) => ({
@@ -1750,9 +1754,50 @@ if (typeof (Mod as any).default === "function") {
     await Bun.write(
       reloadScriptPath,
       `try {
+  const HMR_KEY = "__extkit_hmr_state:" + location.pathname;
+  const hmrAcceptors = [];
+  const hmrDisposers = [];
+  const hmrData = {};
+  window.__extkitHmr = {
+    data: hmrData,
+    accept(cb) { if (typeof cb === "function") hmrAcceptors.push(cb); },
+    dispose(cb) { if (typeof cb === "function") hmrDisposers.push(cb); },
+  };
+  const saveUiState = () => {
+    try {
+      for (const fn of hmrDisposers) fn(hmrData);
+      const fields = [];
+      document.querySelectorAll("input, textarea, select").forEach((el, idx) => {
+        const key = el.id || el.name || ("idx:" + idx);
+        if (el.type === "checkbox" || el.type === "radio") fields.push([key, "checked", el.checked]);
+        else fields.push([key, "value", el.value]);
+      });
+      sessionStorage.setItem(HMR_KEY, JSON.stringify({ x: window.scrollX, y: window.scrollY, fields, data: hmrData }));
+    } catch {}
+  };
+  const restoreUiState = () => {
+    try {
+      const raw = sessionStorage.getItem(HMR_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(HMR_KEY);
+      const snap = JSON.parse(raw);
+      if (snap?.data) Object.assign(hmrData, snap.data);
+      const all = Array.from(document.querySelectorAll("input, textarea, select"));
+      for (const [key, prop, val] of snap?.fields || []) {
+        const el = key.startsWith("idx:") ? all[Number(key.slice(4))] : (document.getElementById(key) || document.getElementsByName(key)[0]);
+        if (el && prop in el) el[prop] = val;
+      }
+      if (typeof snap?.x === "number" || typeof snap?.y === "number") {
+        window.scrollTo(snap.x || 0, snap.y || 0);
+      }
+    } catch {}
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", restoreUiState);
+  else restoreUiState();
+
   const ws = new WebSocket("ws://127.0.0.1:${options.devReloadPort}/__extkit_reload");
-  ws.onmessage = (e) => {
-    if (e.data === "reload") { location.reload(); return; }
+  ws.onmessage = async (e) => {
+    if (e.data === "reload") { saveUiState(); location.reload(); return; }
     try {
       const msg = JSON.parse(String(e.data));
       if (msg?.type === "css-swap") {
@@ -1762,7 +1807,20 @@ if (typeof (Mod as any).default === "function") {
         }
         return;
       }
-      if (msg?.type === "reload") location.reload();
+      if (msg?.type === "page-hmr" || msg?.type === "reload") {
+        if (hmrAcceptors.length > 0) {
+          for (const fn of hmrDisposers) fn(hmrData);
+          const scripts = Array.from(document.querySelectorAll('script[type="module"][src]')).filter((s) => !s.src.includes("__extkit_reload"));
+          for (const s of scripts) {
+            const base = s.getAttribute("src").split("?")[0];
+            await import(base + "?t=" + Date.now());
+          }
+          for (const fn of hmrAcceptors) await fn(hmrData);
+          return;
+        }
+        saveUiState();
+        location.reload();
+      }
     } catch {}
   };
 } catch {}\n`,

@@ -81,6 +81,7 @@ export default {
           items: [
             { text: "Storage", link: "/storage" },
             { text: "Internationalization (i18n)", link: "/i18n" },
+            { text: "Analytics (#analytics)", link: "/analytics" },
             { text: "W3C WebMCP", link: "/webmcp" },
             { text: "Typed RPC & DNR", link: "/rpc-and-dnr" },
             { text: "WebAssembly (.wasm)", link: "/wasm" },

@@ -12,6 +12,8 @@ export {
   type EntrypointInspectResult,
 } from "./parity";
 export { findBrowserExecutable, launchExtensionBrowser, runExtension } from "./browser";
+export { analytics, createAnalytics, type AnalyticsConfig, type AnalyticsProviderConfig, type AnalyticsClient } from "./analytics";
+export { generateStorePublishWorkflow, type StorePublishWorkflowOptions } from "./publish";
 export { ContentSecurityPolicy, explainManifestPermissions, resolveVendorManifestKeys } from "./manifest";
 export { discoverEntrypoints } from "./entrypoints";
 export {

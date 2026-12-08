@@ -21,16 +21,21 @@ async function collectI18nKeys(
   customLocalesDir?: string,
 ): Promise<string[]> {
   const candidates = [
-    ...(customLocalesDir ? [join(customLocalesDir, "en.json")] : []),
+    ...(customLocalesDir
+      ? [join(customLocalesDir, "en.json"), join(customLocalesDir, "en.yml"), join(customLocalesDir, "en.yaml")]
+      : []),
     join(srcDir, "_locales", "en", "messages.json"),
     join(rootDir, "public", "_locales", "en", "messages.json"),
     join(srcDir, "locales", "en.json"),
+    join(srcDir, "locales", "en.yml"),
+    join(srcDir, "locales", "en.yaml"),
   ];
   for (const path of candidates) {
     if (!existsSync(path)) continue;
     try {
-      const json = (await Bun.file(path).json()) as Record<string, unknown>;
-      return Object.keys(json).sort();
+      const rawText = await Bun.file(path).text();
+      const parsed = path.endsWith(".json") ? JSON.parse(rawText) : Bun.YAML.parse(rawText);
+      return parsed && typeof parsed === "object" ? Object.keys(parsed as Record<string, unknown>).sort() : [];
     } catch {
       return [];
     }
@@ -329,9 +334,15 @@ ${permApiLines}
   export const browser: PermissionScopedBrowser;
 
   export const i18n: {
-    t: (key: I18nMessageKey | (string & {}), substitutions?: string | string[]) => string;
+    t: (key: I18nMessageKey | (string & {}), substitutions?: string | string[] | number | Record<string, string | number>, countOrVars?: number | Record<string, string | number>) => string;
     getUILanguage: () => string;
   };
+
+  export { analytics, createAnalytics } from "extkitjs/analytics";
+}
+
+declare module "#analytics" {
+  export { analytics, createAnalytics } from "extkitjs/analytics";
 }
 ${standaloneDecls}`;
   await Bun.write(
@@ -459,6 +470,7 @@ export function createAutoImportsPlugin(): BunPlugin {
   const clientEntry = resolveRuntimeModule("client");
   const storageEntry = resolveRuntimeModule("storage");
   const reactEntry = resolveRuntimeModule("react");
+  const analyticsEntry = resolveRuntimeModule("analytics");
   return {
     name: "extkit-auto-imports",
     setup(builder) {
@@ -467,7 +479,11 @@ export function createAutoImportsPlugin(): BunPlugin {
         namespace: "extkit-virtual",
       }));
 
-      builder.onResolve({ filter: /^(?:extkit|extkitjs)\/(client|storage|react)$/ }, (args) => {
+      builder.onResolve({ filter: /^#analytics$/ }, () => ({
+        path: analyticsEntry,
+      }));
+
+      builder.onResolve({ filter: /^(?:extkit|extkitjs)\/(client|storage|react|analytics)$/ }, (args) => {
         try {
           if (args.importer) {
             return { path: Bun.resolveSync(args.path, dirname(args.importer)) };
@@ -475,9 +491,15 @@ export function createAutoImportsPlugin(): BunPlugin {
         } catch {
           // Standalone CLI execution without node_modules/extkit: resolve to bundled runtime module
         }
-        const sub = args.path.slice("extkitjs/".length);
+        const sub = args.path.slice(args.path.indexOf("/") + 1);
         const resolved =
-          sub === "storage" ? storageEntry : sub === "react" ? reactEntry : clientEntry;
+          sub === "storage"
+            ? storageEntry
+            : sub === "react"
+              ? reactEntry
+              : sub === "analytics"
+                ? analyticsEntry
+                : clientEntry;
         return { path: resolved };
       });
 
