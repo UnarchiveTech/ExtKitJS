@@ -405,6 +405,16 @@ function toWarMatchPattern(pattern: string): string {
       : {}),
   };
 
+  if ((isFirefox || merged.manifest_version === 2) && Array.isArray(merged.web_accessible_resources)) {
+    merged.web_accessible_resources = (merged.web_accessible_resources as Array<unknown>).map((entry) => {
+      if (entry && typeof entry === "object" && "use_dynamic_url" in entry) {
+        const { use_dynamic_url: _omit, ...rest } = entry as Record<string, unknown>;
+        return rest;
+      }
+      return entry;
+    });
+  }
+
   if (isAndroid) {
     delete merged.sidebar_action;
     delete merged.side_panel;

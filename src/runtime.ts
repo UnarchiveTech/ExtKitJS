@@ -52,6 +52,8 @@ export interface ShadowRootUiOptions {
   position?: "inline" | "overlay";
   /** Watch the DOM via MutationObserver and auto-mount/unmount as the anchor appears or disappears in SPAs. */
   watch?: boolean | Element;
+  /** Convert `rem` units in Shadow DOM CSS to `px` using this base (default `16`); pass `false` to preserve `rem`. */
+  remBasePx?: number | false;
   onMount: (container: HTMLElement, shadow: ShadowRoot, host: HTMLElement) => void | Promise<void>;
   onRemove?: () => void;
 }
@@ -149,6 +151,36 @@ export function createContentScriptContext(): ContentScriptContext {
       return id;
     },
     addEventListener(target, type, listener, opts) {
+      if (type === "wxt:locationchange" && typeof globalThis.window !== "undefined") {
+        const win = globalThis.window as any;
+        if (!win.__extkitLocationWatcherInstalled) {
+          win.__extkitLocationWatcherInstalled = true;
+          let lastHref = globalThis.location?.href ?? "";
+          const emitChange = () => {
+            const nextHref = globalThis.location?.href ?? "";
+            if (!nextHref || nextHref === lastHref) return;
+            const oldUrl = new URL(lastHref);
+            const newUrl = new URL(nextHref);
+            lastHref = nextHref;
+            const ev: any = new CustomEvent("wxt:locationchange", { detail: { newUrl, oldUrl } });
+            ev.newUrl = newUrl;
+            ev.oldUrl = oldUrl;
+            win.dispatchEvent(ev);
+          };
+          for (const method of ["pushState", "replaceState"] as const) {
+            const orig = globalThis.history?.[method];
+            if (typeof orig === "function") {
+              globalThis.history[method] = function (...args: Parameters<typeof orig>) {
+                const res = orig.apply(this, args);
+                emitChange();
+                return res;
+              };
+            }
+          }
+          win.addEventListener("popstate", emitChange);
+          win.addEventListener("hashchange", emitChange);
+        }
+      }
       const userSignal = typeof opts === "object" && opts !== null ? opts.signal : undefined;
       let effectiveSignal = controller.signal;
       if (userSignal) {
@@ -248,7 +280,8 @@ export function createShadowRootUi(
 
   let documentStyle: HTMLStyleElement | undefined;
   if (options.css) {
-    const { documentCss, shadowCss } = splitShadowRootCss(options.css);
+    const remBasePx = options.remBasePx === undefined ? 16 : options.remBasePx;
+    const { documentCss, shadowCss } = splitShadowRootCss(options.css, { remBasePx });
     if (documentCss && typeof document !== "undefined" && document.head) {
       documentStyle = document.createElement("style");
       documentStyle.dataset.extkitShadowHost = options.name;

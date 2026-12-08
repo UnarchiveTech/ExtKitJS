@@ -3,12 +3,26 @@ export interface SplitShadowCssResult {
   shadowCss: string;
 }
 
+export interface SplitShadowCssOptions {
+  /** Convert `rem` units inside Shadow DOM CSS to fixed `px` (e.g. `16`) so host-page root font-size cannot warp extension UI. */
+  remBasePx?: number | false;
+}
+
+export function remToPx(css: string, basePx = 16): string {
+  if (!Number.isFinite(basePx) || basePx <= 0) return css;
+  return css.replace(/(^|[^a-zA-Z0-9_-])(-?\d*\.?\d+)rem\b/g, (_m, prefix: string, num: string) => {
+    const px = Number(num) * basePx;
+    const formatted = Number.isInteger(px) ? String(px) : String(Number(px.toFixed(4)));
+    return `${prefix}${formatted}px`;
+  });
+}
+
 /**
  * Splits CSS into rules that must be placed on the host document (`@property`,
  * `@font-face`, `:root`) vs rules that belong inside the ShadowRoot using a
  * balanced-brace scanner (safe for nested `@media`/`@layer`/`@scope` and strings/comments).
  */
-export function splitShadowRootCss(css: string): SplitShadowCssResult {
+export function splitShadowRootCss(css: string, options: SplitShadowCssOptions = {}): SplitShadowCssResult {
   const documentParts: string[] = [];
   const shadowParts: string[] = [];
 
@@ -103,7 +117,10 @@ export function splitShadowRootCss(css: string): SplitShadowCssResult {
   }
 
   shadowParts.push(css.slice(lastFlush));
-  const shadowCss = shadowParts.join("").replace(/:root\b/g, ":host").trim();
+  let shadowCss = shadowParts.join("").replace(/:root\b/g, ":host").trim();
+  if (typeof options.remBasePx === "number" && options.remBasePx > 0) {
+    shadowCss = remToPx(shadowCss, options.remBasePx);
+  }
 
   return {
     documentCss: documentParts.join("\n"),

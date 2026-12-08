@@ -105,3 +105,26 @@ test("generateStorePublishWorkflow generates BPP-style multi-store GitHub Action
   expect(wf.yaml).toContain("bunx extkit publish --target edge --poll");
   expect(wf.yaml).toContain("actions/upload-artifact@v6");
 });
+
+test("splitShadowRootCss converts rem units to fixed px when remBasePx is set", async () => {
+  const { splitShadowRootCss } = await import("../src/css");
+  const res = splitShadowRootCss(`.btn { padding: 0.5rem 1rem; font-size: 0.875rem; }`, { remBasePx: 16 });
+  expect(res.shadowCss).toContain("padding: 8px 16px;");
+  expect(res.shadowCss).toContain("font-size: 14px;");
+});
+
+test("manifest strips use_dynamic_url from web_accessible_resources on Firefox and MV2", async () => {
+  const root = makeTmp("war-dynamic-url");
+  mkdirSync(join(root, "entrypoints"), { recursive: true });
+  await Bun.write(join(root, "entrypoints", "background.ts"), `export default () => {};\n`);
+  await Bun.write(
+    join(root, "extkit.config.ts"),
+    `export default { manifest: { name: "WAR Test", version: "1.0.0", web_accessible_resources: [{ resources: ["assets/*"], matches: ["<all_urls>"], use_dynamic_url: true }] } };\n`,
+  );
+  const chromeRes = await buildExtension(root, { browser: "chrome", manifestVersion: 3 });
+  const chromeManifest = (await Bun.file(chromeRes.manifestPath).json()) as any;
+  expect(chromeManifest.web_accessible_resources[0].use_dynamic_url).toBe(true);
+  const firefoxRes = await buildExtension(root, { browser: "firefox", manifestVersion: 3 });
+  const firefoxManifest = (await Bun.file(firefoxRes.manifestPath).json()) as any;
+  expect(firefoxManifest.web_accessible_resources[0].use_dynamic_url).toBeUndefined();
+});
