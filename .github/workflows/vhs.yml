@@ -45,7 +45,7 @@ jobs:
 
       - name: Render VHS tapes
         if: steps.tapes.outputs.has_tapes == 'true'
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           path: "tapes/"
 
