@@ -164,8 +164,16 @@ export async function compareBuildOutputs(
     }
   }
 
-  const expCs = Array.isArray(expM.content_scripts) ? (expM.content_scripts as ManifestContentScript[]) : [];
-  const actCs = Array.isArray(actM.content_scripts) ? (actM.content_scripts as ManifestContentScript[]) : [];
+  // Tools list the same scripts in different orders, and the same matches in different orders. Neither changes what
+  // runs, so both sides are put in one order (by matches, then world) before they are compared.
+  const sortedList = (v: unknown): unknown => (Array.isArray(v) ? [...v].map(String).sort() : v);
+  const orderCs = (list: unknown): ManifestContentScript[] => {
+    const scripts = Array.isArray(list) ? (list as ManifestContentScript[]) : [];
+    const key = (s: ManifestContentScript) => JSON.stringify([sortedList(s.matches), s.world ?? null, s.run_at ?? null, sortedList(s.exclude_matches)]);
+    return [...scripts].sort((a, b) => key(a).localeCompare(key(b)));
+  };
+  const expCs = orderCs(expM.content_scripts);
+  const actCs = orderCs(actM.content_scripts);
   const scopeDiffs: ParityDiffItem[] = [];
   const maxCs = Math.max(expCs.length, actCs.length);
   for (let i = 0; i < maxCs; i++) {
@@ -176,7 +184,8 @@ export async function compareBuildOutputs(
       continue;
     }
     for (const field of ["matches", "exclude_matches", "run_at", "world", "all_frames"]) {
-      if (JSON.stringify(e[field] ?? null) !== JSON.stringify(a[field] ?? null)) {
+      const same = (v: unknown) => JSON.stringify(sortedList(v) ?? null);
+      if (same(e[field]) !== same(a[field])) {
         scopeDiffs.push({ index: i, field, expected: e[field], actual: a[field] });
       }
     }
