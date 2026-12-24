@@ -1,6 +1,6 @@
 # create-extkitjs
 
-Start a browser extension with [ExtKitJS](https://unarchivetech.github.io/ExtKitJS/).
+Start a browser extension with [ExtKitJS](https://docs.extkitjs.dev/).
 
 ```bash
 bun create extkitjs my-ext

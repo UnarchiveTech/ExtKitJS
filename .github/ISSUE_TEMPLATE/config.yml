@@ -7,5 +7,5 @@ contact_links:
     url: https://github.com/UnarchiveTech/ExtKitJS/security/advisories/new
     about: Please report it privately. Do not open a public issue.
   - name: Read the docs
-    url: https://unarchivetech.github.io/ExtKitJS/
+    url: https://docs.extkitjs.dev/
     about: Guides, the CLI reference, migration pages and finding codes.

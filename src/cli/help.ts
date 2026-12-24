@@ -190,7 +190,7 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
   },
 };
 
-const DOCS_URL = "https://unarchivetech.github.io/ExtKitJS/";
+const DOCS_URL = "https://docs.extkitjs.dev/";
 
 /** What `extkit`, `extkit help` and `extkit --help` print: how to start, not every command. */
 export function formatShortHelp(): string {

@@ -188,6 +188,7 @@ React hooks from `"extkitjs/react"` ([`src/react.ts`](https://github.com/Unarchi
 
 - `storage` ([`src/storage.ts`](https://github.com/UnarchiveTech/ExtKitJS/blob/main/src/storage.ts)):
   - `defineItem<T>(fullKey, { fallback, version?, migrations?, onMigrationComplete? })` → `{ key, getValue, setValue, removeValue, watch }`
+  - `watch(cb)` calls `cb(newValue, oldValue)` whenever the item changes and returns a function that stops watching. It listens to the browser's `storage.onChanged`, so a write from the popup, the background or a content script reaches the watchers in every one of those contexts, and the one that wrote it. When the item is removed or was never set, the value you get is the `fallback`, not `undefined`. A `defineSecureItem` watcher receives the decrypted value.
   - `defineSecureItem<T>(fullKey, { password, salt?, ... })` - AES-GCM via WebCrypto/PBKDF2
   - `subscribe(item, onValue)` - framework-agnostic hydration + change subscription
 - **Types**: `StorageAreaName`, `StorageItem<T>`, `StorageItemOptions<T>`, `SecureStorageItemOptions<T>`

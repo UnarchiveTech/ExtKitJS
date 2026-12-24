@@ -65,7 +65,9 @@ export default defineConfig({
 });
 ```
 
-`outDirTemplate` accepts the placeholders `{{browser}}`, `{{manifestVersion}}` and `{{mode}}`. It names a folder inside `dist/`; a leading `dist/` or `dist/` is dropped, so `dist/{{browser}}` and `{{browser}}` give the same result. `outDir` takes the same placeholders, so a custom folder still keeps one build per browser: `outDir: ".output/{{browser}}-mv{{manifestVersion}}"`.
+In short: `outDir` is a path from the project root and replaces `dist/<browser>-mv<n>` completely; `outDirTemplate` is only the folder name and always stays inside `dist/`. If you set both, `outDir` wins.
+
+`outDirTemplate` accepts the placeholders `{{browser}}`, `{{manifestVersion}}` and `{{mode}}`. It names a folder inside `dist/`; a leading `dist/` is dropped, so `dist/{{browser}}` and `{{browser}}` give the same result. `outDir` takes the same placeholders, so a custom folder still keeps one build per browser: `outDir: ".output/{{browser}}-mv{{manifestVersion}}"`.
 
 > [!WARNING]
 > **Setting `outDir` removes the per-browser folder.**

@@ -9,7 +9,7 @@
     "url": "https://github.com/UnarchiveTech/ExtKitJS.git",
     "directory": "packages/create-extkitjs"
   },
-  "homepage": "https://unarchivetech.github.io/ExtKitJS/",
+  "homepage": "https://docs.extkitjs.dev/",
   "keywords": ["browser-extension", "chrome-extension", "firefox-addon", "create", "scaffold", "extkitjs"],
   "type": "module",
   "bin": {

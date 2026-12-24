@@ -30,17 +30,19 @@ If an import from `#imports` is "not found", `.extkit/types/imports.d.ts` is mis
 
 ## Type-check in CI
 
-Run `bun add -d typescript`, then add a script:
+Bun has its own type checker. It reports the same errors as `tsc`, uses every CPU core, and needs no `typescript` package. `extkit init` adds the script:
 
 ```json
 {
-  "scripts": { "typecheck": "tsc --noEmit" }
+  "scripts": { "typecheck": "bun check" }
 }
 ```
 
 ```bash
 bun run typecheck
 ```
+
+`bun check` reads the nearest `tsconfig.json`. Pass `-p ./tsconfig.json` to choose one, `-i` to check only what changed since last time, and `--no-script` to run it even when the project has a `check` script. If you prefer `tsc`, run `bun add -d typescript` and use `"typecheck": "tsc --noEmit"`.
 
 ## Types for the `chrome` global
 

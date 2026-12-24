@@ -23,7 +23,7 @@ test("issue templates are valid forms with a required description, and blank iss
   }
   const cfg = yaml(`${dir}/config.yml`);
   expect(cfg.blank_issues_enabled).toBe(false);
-  for (const l of cfg.contact_links) expect(l.url).toMatch(/^https:\/\/(github\.com\/UnarchiveTech\/ExtKitJS|unarchivetech\.github\.io\/ExtKitJS)/);
+  for (const l of cfg.contact_links) expect(l.url).toMatch(/^https:\/\/(github\.com\/UnarchiveTech\/ExtKitJS|docs\.extkitjs\.dev)/);
   // Security reports must go to the private form, never a public issue.
   expect(cfg.contact_links.some((l: any) => l.url.endsWith("/security/advisories/new"))).toBe(true);
 });
@@ -49,8 +49,15 @@ test("the PR checklist commands exist in package.json", () => {
 });
 
 test("README and CONTRIBUTING link the new files, and every relative link resolves", () => {
+  // README is also rendered on npm, where a relative link breaks: it links the repository and the docs site by full URL.
+  const repo = "https://github.com/UnarchiveTech/ExtKitJS/blob/main/";
+  const readme = read("README.md");
+  expect(readme).toContain(`(${repo}CODE_OF_CONDUCT.md)`);
+  expect(readme).toContain(`(${repo}CONTRIBUTING.md#your-first-contribution)`);
+  expect(readme).toContain("(https://docs.extkitjs.dev/guide/showcase)");
+  expect(readme).not.toMatch(/\]\((?!https?:|#|mailto:)/);
+  for (const f of ["CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "docs/docs/guide/showcase.md"]) expect(existsSync(join(root, f)), f).toBe(true);
   for (const [file, links] of [
-    ["README.md", ["CODE_OF_CONDUCT.md", "CONTRIBUTING.md#your-first-contribution", "docs/docs/guide/showcase.md"]],
     ["CONTRIBUTING.md", ["CODE_OF_CONDUCT.md", "docs/docs/guide/showcase.md"]],
   ] as const) {
     const text = read(file);

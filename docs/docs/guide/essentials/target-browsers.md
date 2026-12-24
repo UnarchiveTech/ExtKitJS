@@ -19,6 +19,18 @@ bunx extkitjs build --browser firefox --mv 2
 bunx extkitjs build --browser safari
 ```
 
+For a Firefox build, addons.mozilla.org needs a data collection declaration from every new extension. Without it `extkit audit` reports `FIREFOX_DATA_COLLECTION`. Add it to `extkit.config`; use `required: ["none"]` if you collect no data:
+
+```ts
+export default defineConfig({
+  manifest: {
+    browser_specific_settings: {
+      gecko: { data_collection_permissions: { required: ["none"] } },
+    },
+  },
+});
+```
+
 Outputs are written to `dist/<browser>-mv<mv>` by default (for example, `dist/chrome-mv3`, `dist/firefox-mv3`).
 
 ## Live dev in Edge and Opera

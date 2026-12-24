@@ -1,6 +1,6 @@
 # Migrating to `extkit`
 
-> Full, authoritative guides live in [`docs/docs/guide/migration-from-wxt.md`](docs/docs/guide/migration-from-wxt.md), [`docs/docs/guide/compatibility-matrix.md`](docs/docs/guide/compatibility-matrix.md), and [`docs/docs/guide/essentials/manifest-and-permissions.md`](docs/docs/guide/essentials/manifest-and-permissions.md).
+> Full, authoritative guides live in [`docs/docs/guide/migration-from-wxt.md`](https://docs.extkitjs.dev/guide/migration-from-wxt), [`docs/docs/guide/compatibility-matrix.md`](https://docs.extkitjs.dev/guide/compatibility-matrix), and [`docs/docs/guide/essentials/manifest-and-permissions.md`](https://docs.extkitjs.dev/guide/essentials/manifest-and-permissions).
 
 ## 1. Check Readiness First
 Run the migration blocker scanner on your existing WXT repository:
@@ -19,8 +19,8 @@ bunx extkitjs check-wxt ./my-wxt-extension
 * `defineNetRules` (compile-time DNR JSON rulesets via `entrypoints/*.dnr.ts`)
 * `registerRpcService` / `createRpcClient` (typed cross-context messaging)
 
-## 4. Automated Migration (`WXT`, `Plasmo`, `Extension.js`, `CRXJS`)
-`extkit migrate` defaults to a safe dry-run and auto-detects WXT, Plasmo, Extension.js, or CRXJS (including monorepo sub-packages like `apps/extension/`). Pass `--write` to apply changes and `--verify` to run `prepare`, `build`, and `parity` in one command:
+## 4. Automated Migration
+`extkit migrate` reads from ten tools: WXT, Plasmo, Extension.js, CRXJS, Vite Web Extension, Bedframe, webextension-toolbox, rollup-plugin-chrome-extension, Parcel and chrome-extension-boilerplate-react-vite (the [migration overview](https://docs.extkitjs.dev/guide/migration-overview) lists the `--from` flag of each). It auto-detects the tool, including in monorepo sub-packages like `apps/extension/`. Without `--write` it only shows what it would do, so `--dry-run` is optional. Pass `--write` to apply changes and `--verify` to run `prepare`, `build`, and `parity` in one command:
 
 ```bash
 bunx extkitjs migrate ./my-extension                        # dry-run preview

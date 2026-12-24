@@ -431,7 +431,7 @@ The audit reads the built `manifest.json` when one exists (otherwise the config 
 
 ### `bun-version` - fail
 
-**Cause:** Bun is older than 1.4.0, which extkit requires.
+**Cause:** Bun is older than 1.5.0, which extkit requires.
 
 **Fix:** run `bun upgrade`.
 
