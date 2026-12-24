@@ -179,6 +179,7 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
       ["--from <framework>", "wxt, plasmo, extension.js, crxjs, vite-web-extension, bedframe, webextension-toolbox, rollup-chrome-extension, parcel or chrome-extension-boilerplate (found automatically when omitted)"],
       ["--write", "Apply the changes (without it, migrate only shows what it would do)"],
       ["--keep-output-dir", "Keep building into the old tool's folder (.output, build or dist) instead of ExtKit's dist"],
+      ["--bun-check", "Switch tsc --noEmit scripts to bun check (Bun's own type checker, much faster); --no-bun-check leaves them. Without either, a terminal asks"],
       ["--mv2-to-mv3", "Also convert a Manifest V2 project to V3"],
     ],
     examples: ["extkit migrate --from wxt", "extkit migrate --from plasmo --write"],

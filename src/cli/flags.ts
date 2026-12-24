@@ -91,6 +91,7 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
   let againstStore: "chrome" | "firefox" | undefined;
   let write = false;
   let keepOutputDir = false;
+  let bunCheck: boolean | undefined;
   let headed = false;
   let smokeFlag: boolean | undefined;
   let testsFlag: boolean | undefined;
@@ -265,6 +266,8 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
       smokeFlag = arg === "--smoke";
     } else if (arg === "--tests" || arg === "--no-tests") {
       testsFlag = arg === "--tests";
+    } else if (arg === "--bun-check" || arg === "--no-bun-check") {
+      bunCheck = arg === "--bun-check";
     } else if (arg === "--keep-output-dir") {
       keepOutputDir = true;
     } else if (arg === "--native-host") {
@@ -432,6 +435,7 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
     againstStore,
     write,
     keepOutputDir,
+    bunCheck,
     headed,
     smokeFlag,
     testsFlag,

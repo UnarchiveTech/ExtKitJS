@@ -10,10 +10,11 @@ import { migrateToolboxProject } from "../../migrate/toolbox-migrate";
 import { migrateWxtProject } from "../../migrate/wxt-migrate";
 import { verifyMigration } from "../../quality/rehearsal";
 import { applyOutputDirChoice, askOutputDirChoice, shouldAskOutputDir, sourceOutputDir, type OutputDirChoice } from "../../migrate/migrate-output-dir";
+import { applyBunCheckChoice, askBunCheckChoice, projectTscScripts } from "../../migrate/migrate-typecheck";
 import type { CliContext } from "./context";
 
 export async function runMigrate(ctx: CliContext): Promise<void> {
-  const { targetDir, browser, json, from, write, mv2ToMv3, verify, keepOutputDir } = ctx;
+  const { targetDir, browser, json, from, write, mv2ToMv3, verify, keepOutputDir, bunCheck } = ctx;
   const effectiveTargetDir = resolveExtensionPackageRoot(targetDir);
   let sourceFramework = from;
   if (!sourceFramework) {
@@ -78,11 +79,19 @@ export async function runMigrate(ctx: CliContext): Promise<void> {
                       ? await migrateExtensionJsProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
                       : await migrateWxtProject(effectiveTargetDir, { dryRun: cliDryRun, keepOutputDir: outputChoice === "keep" });
   const outputDir = await applyOutputDirChoice(effectiveTargetDir, sourceFramework, outputChoice, cliDryRun);
+  // tsc --noEmit scripts: --bun-check / --no-bun-check decide; otherwise a terminal is asked when writing, and anything
+  // else only gets a hint in the report.
+  let useBunCheck = bunCheck ?? false;
+  if (bunCheck === undefined && !cliDryRun && process.stdin.isTTY) {
+    const names = await projectTscScripts(effectiveTargetDir);
+    if (names.length > 0) useBunCheck = await askBunCheckChoice(names);
+  }
+  const typecheck = await applyBunCheckChoice(effectiveTargetDir, useBunCheck, cliDryRun);
   const merged = {
     ...res,
-    ...migrationFileLists(res, outputDir.changedFiles),
+    ...migrationFileLists(res, [...outputDir.changedFiles, ...typecheck.changedFiles]),
     warnings: [...((res as { warnings?: string[] }).warnings ?? []), ...outputDir.warnings],
-    manualSteps: [...((res as { manualSteps?: string[] }).manualSteps ?? []), ...outputDir.manualSteps],
+    manualSteps: [...((res as { manualSteps?: string[] }).manualSteps ?? []), ...outputDir.manualSteps, ...typecheck.manualSteps],
   };
   printReport({ framework: sourceFramework, ...merged }, json, (data, ansi) =>
     formatMigrateReport(sourceFramework!, data, ansi),
