@@ -41,7 +41,13 @@ jobs:
           bun install --cwd examples/react-mv3
           bun install --cwd bench/fixture
 
-      # Before the build: the CLI imports package.json, so the build bakes the version in (`extkit version`, help, `init`).
+      # The tests run with the committed version (one test checks that llms.txt names it).
+      - name: Build, typecheck & test
+        run: |
+          bun run build:cli
+          bun run typecheck
+          bun test --timeout 30000
+
       - name: Set canary version
         run: |
           bun -e '
@@ -53,11 +59,9 @@ jobs:
             console.log("Canary version:", pkg.version);
           '
 
-      - name: Build, typecheck & test
-        run: |
-          bun run build:cli
-          bun run typecheck
-          bun test --timeout 30000
+      # The CLI imports package.json, so a build bakes the version in (`extkit version`, help, `init`). Build again after the bump.
+      - name: Rebuild with the canary version
+        run: bun run build:cli
 
       - name: Check that the build carries the canary version
         run: |
