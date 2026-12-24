@@ -270,7 +270,7 @@ export default defineContentScript({
       2,
     ) + "\n",
   );
-  await Bun.write(join(rootDir, ".gitignore"), "node_modules/\n.extension/\n.extkit/\n");
+  await Bun.write(join(rootDir, ".gitignore"), "node_modules/\ndist/\n.extkit/\n");
 
   if (options.nativeHost) {
     const hostName = `com.extkit.${name.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`;

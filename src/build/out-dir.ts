@@ -2,10 +2,17 @@
 import { existsSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
-/** ExtKit's build output folder: every browser gets `.extension/<browser>-mv<n>` unless the project sets `outDir`. */
-export const DEFAULT_OUT_ROOT = ".extension";
+/**
+ * ExtKit's build output folder: every browser gets `dist/<browser>-mv<n>` unless the project sets `outDir`. It is not a
+ * hidden folder, so it shows in Finder and in a browser's "Load unpacked" dialog. Projects built by an earlier
+ * version have `.extension/`; it is still left out of scans and watching, and `extkit build` says it can be removed.
+ */
+export const DEFAULT_OUT_ROOT = "dist";
 
-/** The top folder of a build output inside the project (".extension" for ".extension/chrome-mv3"), or undefined when it lies outside. */
+/** The folder an earlier version built into. */
+export const LEGACY_OUT_ROOT = ".extension";
+
+/** The top folder of a build output inside the project ("dist" for "dist/chrome-mv3"), or undefined when it lies outside. */
 export function outDirRoot(rootDir: string, outDir: string): string | undefined {
   const rel = relative(resolve(rootDir), resolve(outDir)).replaceAll("\\", "/");
   if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return undefined;

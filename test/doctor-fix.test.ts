@@ -49,7 +49,7 @@ describe("doctor --fix", () => {
     expect(check(r, "prepared-types")).toMatchObject({ status: "pass", fixed: true });
     expect(existsSync(join(dir, ".extkit", "types", "imports.d.ts"))).toBe(true);
     // The existing line without a newline at the end is kept, and only the missing entries are added.
-    expect(await Bun.file(join(dir, ".gitignore")).text()).toBe("node_modules/\nsecret.txt\n.extension/\n.extkit/\n");
+    expect(await Bun.file(join(dir, ".gitignore")).text()).toBe("node_modules/\nsecret.txt\ndist/\n.extkit/\n");
     expect(await Bun.file(join(dir, "extkit.config.ts")).text()).toContain(`"storage", "cookies"`);
     expect(check(r, "permissions").status).toBe("pass");
   });
@@ -64,10 +64,10 @@ describe("doctor --fix", () => {
   });
 
   test("a .gitignore already listing the entries in other forms is left alone", async () => {
-    const dir = await project({ gitignore: "/node_modules\n.extension/*\n.extkit\n" });
+    const dir = await project({ gitignore: "/node_modules\ndist/*\n.extkit\n" });
     const r = await runDoctor(dir, { browser: "chrome", fix: true });
     expect(r.fixed ?? []).not.toContain("gitignore");
-    expect(await Bun.file(join(dir, ".gitignore")).text()).toBe("/node_modules\n.extension/*\n.extkit\n");
+    expect(await Bun.file(join(dir, ".gitignore")).text()).toBe("/node_modules\ndist/*\n.extkit\n");
   });
 
   test("creates .gitignore only in a git repository, never otherwise", async () => {
@@ -76,7 +76,7 @@ describe("doctor --fix", () => {
     expect(existsSync(join(plain, ".gitignore"))).toBe(false);
     const repo = await project({ git: true });
     await runDoctor(repo, { browser: "chrome", fix: true });
-    expect(await Bun.file(join(repo, ".gitignore")).text()).toBe("node_modules/\n.extension/\n.extkit/\n");
+    expect(await Bun.file(join(repo, ".gitignore")).text()).toBe("node_modules/\ndist/\n.extkit/\n");
   });
 
   test("a permission already declared is not added twice", async () => {

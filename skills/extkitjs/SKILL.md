@@ -25,7 +25,7 @@ Run `extkit help` for the full list. `doctor`, `audit` and the live commands (`r
 | Download a test browser | `extkit install-browser chrome` or `extkit install-browser firefox` |
 | Migrate from another tool | `extkit migrate [dir] --from <wxt\|plasmo\|extension.js\|crxjs\|...>` |
 
-Output goes to `.extension/<browser>-mv<version>/` by default.
+Output goes to `dist/<browser>-mv<version>/` by default.
 
 ## Project layout
 
@@ -87,7 +87,7 @@ export default defineConfig({
 ## Rules
 
 - Use `extkit` commands, not a hand-rolled Bun build.
-- Do not edit `.extension/` or `.extkit/`.
+- Do not edit `dist/` or `.extkit/`.
 - Do not use `eval` or `new Function` in extension code: Chrome's MV3 CSP blocks them.
 - Never put store credentials in the repo. Publishing reads environment variables (see the docs page "Environment & Credentials"); do not run `extkit publish` unless the user asks.
 - Ask before adding a permission the user did not mention.

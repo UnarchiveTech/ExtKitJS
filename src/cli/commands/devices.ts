@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BrowserInstallError, installBrowser, type ManagedBrowser } from "../../browsers/install";
 import { loadConfig } from "../../config";
+import { DEFAULT_OUT_ROOT } from "../../build/out-dir";
 import { printReport } from "../ui";
 import { canAnimate, createProgressBar } from "../progress";
 import type { CliContext } from "./context";
@@ -13,7 +14,7 @@ import type { CliContext } from "./context";
 export async function runCompat(ctx: CliContext): Promise<void> {
   const { targetDir, positionals, browser, manifestVersion, json, tier, checkCompat, probe, rawTarget } = ctx;
   if (probe) {
-    const outDir = positionals[0] ? resolve(positionals[0]) : resolve(process.cwd(), ".extension", "extkit-probe");
+    const outDir = positionals[0] ? resolve(positionals[0]) : resolve(process.cwd(), DEFAULT_OUT_ROOT, "extkit-probe");
     const probeRes = await scaffoldDiagnosticProbeExtension(outDir, { browser });
     printReport(probeRes, json, (d) => `Scaffolded diagnostic probe extension -> ${d.outDir}`);
     return;

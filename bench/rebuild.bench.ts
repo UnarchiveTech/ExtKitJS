@@ -22,7 +22,7 @@ await Bun.spawn([process.execPath, join(FIXTURE, "generate.ts")], { cwd: FIXTURE
 // Work in a copy so the fixture is never touched.
 const work = await mkdtemp(join(os.tmpdir(), "extkit-rebuild-bench-"));
 const dir = join(work, "app");
-await cp(FIXTURE, dir, { recursive: true, filter: (src) => !/[\\/](dist-wxt|dist-extkit|\.extkit|\.extension|\.wxt)([\\/]|$)/.test(src) });
+await cp(FIXTURE, dir, { recursive: true, filter: (src) => !/[\\/](dist-wxt|dist-extkit|\.extkit|\dist|\.wxt)([\\/]|$)/.test(src) });
 
 const proc = Bun.spawn([process.execPath, EXTKIT_CLI, "dev", dir], { cwd: dir, stdout: "pipe", stderr: "pipe", env: process.env });
 const builds: Array<{ at: number; internalMs: number }> = [];

@@ -607,8 +607,8 @@ ${jobEnv.join("\n")}
         with:
           name: extension-bundles
           path: |
-            .extension/*.zip
-            .extension/*.xpi
+            dist/*.zip
+            dist/*.xpi
 
 ${publishSteps.join("\n\n")}
 `;

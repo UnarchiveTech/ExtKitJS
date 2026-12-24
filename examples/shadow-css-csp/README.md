@@ -5,7 +5,7 @@ strict `style-src` blocks an extension's Shadow DOM styles.
 
 1. Start the page server: `bun examples/shadow-css-csp/serve.ts`
 2. Build and load the extension:
-   - Chrome: `bun src/cli.ts build examples/shadow-css-csp`, then load `examples/shadow-css-csp/.extension/chrome-mv3` unpacked.
+   - Chrome: `bun src/cli.ts build examples/shadow-css-csp`, then load `examples/shadow-css-csp/dist/chrome-mv3` unpacked.
    - Firefox: `bun src/cli.ts build examples/shadow-css-csp -b firefox`, then load it from `about:debugging`.
    - Safari (macOS, Xcode): `bun src/cli.ts safari examples/shadow-css-csp --run`, then follow the printed steps.
 3. Open `http://localhost:4173/` and `http://localhost:4173/strict`.

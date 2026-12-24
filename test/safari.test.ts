@@ -16,7 +16,7 @@ function setPlatform(value: NodeJS.Platform) {
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "extkit-safari-"));
-  built = join(root, ".extension", "safari-mv3");
+  built = join(root, "dist", "safari-mv3");
   await mkdir(built, { recursive: true });
   await writeFile(join(built, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "S", version: "1.0.0" }));
 });
@@ -212,8 +212,8 @@ test("safari: the Xcode project defaults to the git-ignored .extkit/safari, and 
 
 test("extkit safari --dry-run passes the default, the config value and the --project-location flag to the converter", async () => {
   const proj = join(root, "cli-proj");
-  await mkdir(join(proj, ".extension", "safari-mv3"), { recursive: true });
-  await writeFile(join(proj, ".extension", "safari-mv3", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "S", version: "1.0.0" }));
+  await mkdir(join(proj, "dist", "safari-mv3"), { recursive: true });
+  await writeFile(join(proj, "dist", "safari-mv3", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "S", version: "1.0.0" }));
   await mkdir(join(proj, "entrypoints"), { recursive: true });
   await writeFile(join(proj, "entrypoints", "background.ts"), "console.log(1);\n");
   const cli = join(import.meta.dir, "..", "src", "cli.ts");

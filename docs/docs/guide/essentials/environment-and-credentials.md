@@ -119,19 +119,19 @@ export CWS_EXTENSION_ID="<item-id>"
 export CWS_CLIENT_ID="<oauth-client-id>"
 export CWS_CLIENT_SECRET="<oauth-client-secret>"
 export CWS_REFRESH_TOKEN="<refresh-token>"
-bunx extkitjs publish --target chrome --zip .extension/chrome-mv3.zip --poll
+bunx extkitjs publish --target chrome --zip dist/chrome-mv3.zip --poll
 
 # firefox
 export AMO_ADDON_ID="<addon-id>"
 export AMO_JWT_ISSUER="<jwt-issuer>"
 export AMO_JWT_SECRET="<jwt-secret>"
-bunx extkitjs publish --target firefox --zip .extension/firefox-mv3.xpi --poll
+bunx extkitjs publish --target firefox --zip dist/firefox-mv3.xpi --poll
 
 # edge
 export EDGE_PRODUCT_ID="<product-id>"
 export EDGE_CLIENT_ID="<client-id>"
 export EDGE_API_KEY="<api-key>"
-bunx extkitjs publish --target edge --zip .extension/chrome-mv3.zip --poll
+bunx extkitjs publish --target edge --zip dist/chrome-mv3.zip --poll
 ```
 
 To check the pipeline without uploading, use `--dry-run`; it still audits the archive and validates that every required variable for the target is present.

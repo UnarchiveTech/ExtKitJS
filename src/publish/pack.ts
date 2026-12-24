@@ -3,6 +3,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { auditExtension } from "../quality";
 import type { BrowserTarget } from "../types";
+import { DEFAULT_OUT_ROOT } from "../build/out-dir";
 
 function resolveDosTimestamp(): { time: number; date: number } {
   const epochEnv = process.env.SOURCE_DATE_EPOCH;
@@ -271,7 +272,7 @@ export async function createSubmissionBundle(
   if (!existsSync(absArchive)) {
     throw new Error(`Extension archive not found: ${absArchive}`);
   }
-  const bundleDir = resolve(options.outDir ?? join(absRoot, ".extension", "submission-bundle"));
+  const bundleDir = resolve(options.outDir ?? join(absRoot, DEFAULT_OUT_ROOT, "submission-bundle"));
   await mkdir(bundleDir, { recursive: true });
 
   const archiveBytes = await Bun.file(absArchive).bytes();
@@ -344,7 +345,7 @@ ${sourceArchivePath ? `- **Source archive:** \`${basename(sourceArchivePath)}\`\
 \`\`\`bash
 bun install --frozen-lockfile
 bunx extkitjs build --browser ${options.browser ?? "chrome"}
-bunx extkitjs pack --from-build .extension/${options.browser ?? "chrome"}-mv3
+bunx extkitjs pack --from-build dist/${options.browser ?? "chrome"}-mv3
 \`\`\`
 `,
   );

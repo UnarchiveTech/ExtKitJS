@@ -9,7 +9,7 @@ import { migrateRollupExtensionProject } from "../../migrate/rollup-ext-migrate"
 import { migrateToolboxProject } from "../../migrate/toolbox-migrate";
 import { migrateWxtProject } from "../../migrate/wxt-migrate";
 import { verifyMigration } from "../../quality/rehearsal";
-import { applyOutputDirChoice, askOutputDirChoice, sourceOutputDir, type OutputDirChoice } from "../../migrate/migrate-output-dir";
+import { applyOutputDirChoice, askOutputDirChoice, shouldAskOutputDir, sourceOutputDir, type OutputDirChoice } from "../../migrate/migrate-output-dir";
 import type { CliContext } from "./context";
 
 export async function runMigrate(ctx: CliContext): Promise<void> {
@@ -50,10 +50,13 @@ export async function runMigrate(ctx: CliContext): Promise<void> {
     }
   }
   const cliDryRun = !write;
-  // Where the migrated project builds: the old tool's folder, or ExtKit's .extension. Asked only in a terminal
-  // when writing; otherwise ExtKit's folder, unless --keep-output-dir.
+  // Where the migrated project builds: the old tool's folder, or ExtKit's `dist`. Asked only in a terminal when
+  // writing and only when the old folder is a visible one the project may want to keep (see shouldAskOutputDir);
+  // otherwise ExtKit's folder, unless --keep-output-dir.
   let outputChoice: OutputDirChoice = keepOutputDir ? "keep" : "switch";
-  if (!keepOutputDir && !cliDryRun && process.stdin.isTTY) outputChoice = await askOutputDirChoice(sourceOutputDir(sourceFramework));
+  if (!keepOutputDir && !cliDryRun && process.stdin.isTTY && shouldAskOutputDir(sourceFramework)) {
+    outputChoice = await askOutputDirChoice(sourceOutputDir(sourceFramework));
+  }
   const res =
     sourceFramework === "plasmo"
       ? await migratePlasmoProject(effectiveTargetDir, { dryRun: cliDryRun })

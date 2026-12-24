@@ -60,17 +60,17 @@ export default defineConfig({
   srcDir: "src",                 // default: "src" if only src/entrypoints exists, otherwise "."
   entrypointsDir: "src/entries", // default: "<srcDir>/entrypoints"
   publicDir: "static",           // default: "<srcDir>/public" if it exists, otherwise "public"
-  outDir: "build/{{browser}}",   // default: ".extension/<browser>-mv<version>", see the warning below
-  outDirTemplate: "{{browser}}-mv{{manifestVersion}}-{{mode}}", // folder name inside .extension/ when outDir is not set
+  outDir: "build/{{browser}}",   // default: "dist/<browser>-mv<version>", see the warning below
+  outDirTemplate: "{{browser}}-mv{{manifestVersion}}-{{mode}}", // folder name inside dist/ when outDir is not set
 });
 ```
 
-`outDirTemplate` accepts the placeholders `{{browser}}`, `{{manifestVersion}}` and `{{mode}}`. It names a folder inside `.extension/`; a leading `.extension/` or `dist/` is dropped, so `.extension/{{browser}}` and `{{browser}}` give the same result. `outDir` takes the same placeholders, so a custom folder still keeps one build per browser: `outDir: ".output/{{browser}}-mv{{manifestVersion}}"`.
+`outDirTemplate` accepts the placeholders `{{browser}}`, `{{manifestVersion}}` and `{{mode}}`. It names a folder inside `dist/`; a leading `dist/` or `dist/` is dropped, so `dist/{{browser}}` and `{{browser}}` give the same result. `outDir` takes the same placeholders, so a custom folder still keeps one build per browser: `outDir: ".output/{{browser}}-mv{{manifestVersion}}"`.
 
 > [!WARNING]
 > **Setting `outDir` removes the per-browser folder.**
 >
-> By default every target gets its own folder (`.extension/chrome-mv3`, `.extension/firefox-mv2`). A custom `outDir` is used **as is**, so building two browsers writes both into the same folder and the second overwrites the first. If you build for more than one browser, leave `outDir` unset and use `outDirTemplate` to change the folder name instead.
+> By default every target gets its own folder (`dist/chrome-mv3`, `dist/firefox-mv2`). A custom `outDir` is used **as is**, so building two browsers writes both into the same folder and the second overwrites the first. If you build for more than one browser, leave `outDir` unset and use `outDirTemplate` to change the folder name instead.
 
 ### Extra scan folders and filtering
 
@@ -90,10 +90,10 @@ These aliases work in your source code:
 
 ## Output Directory
 
-Build artifacts land in `.extension/` by default (ExtKit's own folder, so it never clashes with a `dist/` your tools or libraries use), one subdirectory per browser target:
+Build artifacts land in `dist/` by default (ExtKit's own folder, so it never clashes with a `dist/` your tools or libraries use), one subdirectory per browser target:
 
 ```text
-📂 .extension/
+📂 dist/
    📂 chrome-mv3/
       📄 manifest.json
       📄 background.js
@@ -102,7 +102,7 @@ Build artifacts land in `.extension/` by default (ExtKit's own folder, so it nev
    📂 firefox-mv2/
 ```
 
-Run `extkit pack` to turn `.extension/<browser>/` into a store-ready `.zip` / `.xpi`.
+Run `extkit pack` to turn `dist/<browser>/` into a store-ready `.zip` / `.xpi`.
 
 ## See Also
 

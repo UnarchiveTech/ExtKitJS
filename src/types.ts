@@ -129,7 +129,7 @@ export interface ExtkitConfig {
   filterEntrypoints?: string[] | undefined;
   /** Output directory template, e.g. "{{browser}}-mv{{manifestVersion}}" */
   outDirTemplate?: string;
-  /** Output directory (default: ".extension/<browser>-mv<mv>"). Takes {{browser}}, {{manifestVersion}} and {{mode}}. */
+  /** Output directory (default: "dist/<browser>-mv<mv>"). Takes {{browser}}, {{manifestVersion}} and {{mode}}. */
   outDir?: string;
   /** Target browser (default: "chrome") */
   browser?: BrowserTarget | undefined;

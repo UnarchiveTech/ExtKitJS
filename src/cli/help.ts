@@ -122,7 +122,7 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
       ["--drop-console", "Remove console.* calls from the output"],
     ],
     examples: ["extkit build", "extkit build --browser firefox", "extkit build --all --analyze"],
-    notes: "The output goes to .extension/<browser>-mv<version>. A build stops on an error-level finding (for example a missing permission).",
+    notes: "The output goes to dist/<browser>-mv<version>. A build stops on an error-level finding (for example a missing permission).",
   },
   pack: {
     options: [
@@ -131,7 +131,7 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
       ["-b, --browser <target>", "Browser to build and zip for"],
       ["--all", "Zip every browser in the project's targets (chrome and firefox if none are set)"],
     ],
-    examples: ["extkit pack", "extkit pack --all", "extkit pack --from-build .extension/chrome-mv3"],
+    examples: ["extkit pack", "extkit pack --all", "extkit pack --from-build dist/chrome-mv3"],
   },
   loop: {
     options: [
@@ -154,7 +154,7 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
       ["--poll", "Wait until the store finishes reviewing the upload"],
       ["--channel <name>", "listed, unlisted or beta (Firefox)"],
     ],
-    examples: ["extkit publish --target chrome --zip .extension/chrome-mv3.zip --dry-run", "extkit publish --targets chrome,firefox,edge --dry-run", "extkit publish --all"],
+    examples: ["extkit publish --target chrome --zip dist/chrome-mv3.zip --dry-run", "extkit publish --targets chrome,firefox,edge --dry-run", "extkit publish --all"],
     notes: "Store credentials are read from environment variables, never from a file.",
   },
   audit: {
@@ -178,7 +178,7 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
     options: [
       ["--from <framework>", "wxt, plasmo, extension.js, crxjs, vite-web-extension, bedframe, webextension-toolbox, rollup-chrome-extension, parcel or chrome-extension-boilerplate (found automatically when omitted)"],
       ["--write", "Apply the changes (without it, migrate only shows what it would do)"],
-      ["--keep-output-dir", "Keep building into the old tool's folder (.output, build or dist) instead of .extension"],
+      ["--keep-output-dir", "Keep building into the old tool's folder (.output, build or dist) instead of ExtKit's dist"],
       ["--mv2-to-mv3", "Also convert a Manifest V2 project to V3"],
     ],
     examples: ["extkit migrate --from wxt", "extkit migrate --from plasmo --write"],
@@ -200,7 +200,7 @@ export function formatShortHelp(): string {
     "Get started",
     "  extkit init my-ext      Create a project (then: cd my-ext && bun install)",
     "  extkit dev --open       Run it in a browser; saving a file updates it",
-    "  extkit build            Build it into .extension/",
+    "  extkit build            Build it into dist/",
     "  extkit pack             Zip it for a store",
     "",
     "Also useful",
@@ -271,8 +271,8 @@ export function formatHelp(): string {
     "  extkit dev --open popup",
     "  extkit build --analyze",
     "  extkit logs --level error --limit 50",
-    "  extkit pack --from-build .extension/chrome-mv3",
-    "  extkit publish --target chrome --zip .extension/chrome-mv3.zip --dry-run",
+    "  extkit pack --from-build dist/chrome-mv3",
+    "  extkit publish --target chrome --zip dist/chrome-mv3.zip --dry-run",
     "",
     `${commands.length} commands.`,
   );

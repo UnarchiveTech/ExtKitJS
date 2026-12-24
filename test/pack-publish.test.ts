@@ -36,7 +36,7 @@ test("packs built extension into a deterministic .zip archive", async () => {
 });
 
 test("publishExtension validates Chrome Web Store dry-run", async () => {
-  const zipPath = `${join(FIXTURE_DIR, ".extension", "chrome-mv3")}.zip`;
+  const zipPath = `${join(FIXTURE_DIR, "dist", "chrome-mv3")}.zip`;
   const res = await publishExtension({
     target: "chrome",
     archivePath: zipPath,
@@ -424,7 +424,7 @@ test("localized store listing resolution and CWS audit checks", async () => {
 
     // Missing __MSG_*__ key in default locale should trigger an audit error
     await Bun.write(
-      join(tmpDir, ".extension", "chrome-mv3", "_locales", "en", "messages.json"),
+      join(tmpDir, "dist", "chrome-mv3", "_locales", "en", "messages.json"),
       JSON.stringify({ appName: { message: "My Extension" } }, null, 2),
     );
     const auditErr = await auditExtension(tmpDir);

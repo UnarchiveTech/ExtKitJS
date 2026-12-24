@@ -19,7 +19,7 @@ bunx extkitjs build --browser firefox --mv 2
 bunx extkitjs build --browser safari
 ```
 
-Outputs are written to `.extension/<browser>-mv<mv>` by default (for example, `.extension/chrome-mv3`, `.extension/firefox-mv3`).
+Outputs are written to `dist/<browser>-mv<mv>` by default (for example, `dist/chrome-mv3`, `dist/firefox-mv3`).
 
 ## Live dev in Edge and Opera
 
@@ -84,7 +84,7 @@ export default defineConfig({
 import { convertSafariExtension } from "extkitjs";
 
 const result = await convertSafariExtension({
-  outDir: ".extension/safari-mv3",
+  outDir: "dist/safari-mv3",
   appName: "MyExtension",
   bundleIdentifier: "com.example.myextension",
   projectLocation: "safari-xcode",

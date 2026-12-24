@@ -242,7 +242,7 @@ jobs:
         run: |
           node bin/extkit.mjs --version
           node bin/extkit.mjs build examples/chrome-mv3-basic
-          test -f examples/chrome-mv3-basic/.extension/chrome-mv3/manifest.json
+          test -f examples/chrome-mv3-basic/dist/chrome-mv3/manifest.json
 
   templates:
     name: Every init template installs and builds

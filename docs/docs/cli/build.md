@@ -4,11 +4,11 @@
 extkit build [dir]
 ```
 
-Builds the extension for production into `.extension/<browser>-mv<n>` and writes its `manifest.json`. It also runs the [build checks](/guide/essentials/build-checks) and stops when one fails.
+Builds the extension for production into `dist/<browser>-mv<n>` and writes its `manifest.json`. It also runs the [build checks](/guide/essentials/build-checks) and stops when one fails.
 
 ```text
 $ extkit build
-extkit build (default) complete in 34.2ms -> .extension/chrome-mv3 (5 files)
+extkit build (default) complete in 34.2ms -> dist/chrome-mv3 (5 files)
 ```
 
 ## Choosing what to build
@@ -31,7 +31,7 @@ Build several targets in one run: they share caches, so the second is faster tha
 
 ```text
 $ extkit build --analyze
-extkit build (default) complete in 27.19ms -> .extension/chrome-mv3 (5 files)
+extkit build (default) complete in 27.19ms -> dist/chrome-mv3 (5 files)
      1.73 KB  background.js
      1.66 KB  chunks/index-56pjrfdk.js
      0.31 KB  manifest.json

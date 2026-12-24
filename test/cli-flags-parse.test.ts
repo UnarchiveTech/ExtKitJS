@@ -117,7 +117,7 @@ describe("flags that take a value", () => {
     expect(parse(["--prev", "old/manifest.json"]).prevManifestPath).toBe(resolve("old/manifest.json"));
     expect(parse(["--baseline", "base.json"]).baselinePath).toBe(resolve("base.json"));
     expect(parse(["--zip", "out/a.zip"]).zipPath).toBe(resolve("out/a.zip"));
-    expect(parse(["--from-build", ".extension/chrome-mv3"]).fromBuildDir).toBe(resolve(".extension/chrome-mv3"));
+    expect(parse(["--from-build", "dist/chrome-mv3"]).fromBuildDir).toBe(resolve("dist/chrome-mv3"));
   });
 
   test("--limit is a number and --port must be a positive one", () => {

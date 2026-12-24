@@ -9,6 +9,7 @@ import { packedLocalesPlugin } from "../frameworks";
 import { prepareProject } from "../project/prepare";
 import type { ExtkitConfig, ExtkitPlugin } from "../types";
 import { mapWxtModules, renderModules, type WxtModuleMapping } from "../compat/wxt-modules";
+import { DEFAULT_OUT_ROOT } from "../build/out-dir";
 
 const WXT_CONFIG_FILES = [
   "wxt.config.ts",
@@ -494,7 +495,7 @@ export async function migrateWxtProject(
             .join("")
             .replace(/\bwxt\s+zip\b/g, "extkit pack")
             .replace(/\bwxt\b/g, "extkit")
-            .replace(options.keepOutputDir ? /(?!)/g : /\.output\//g, ".extension/");
+            .replace(options.keepOutputDir ? /(?!)/g : /\.output\//g, `${DEFAULT_OUT_ROOT}/`);
           if (next !== v) {
             pkgJson.scripts[k] = next;
             changed = true;
@@ -505,7 +506,7 @@ export async function migrateWxtProject(
             kind: "transform",
             from: pkgPath,
             to: pkgPath,
-            description: "Update package.json scripts from wxt/.output to extkit/.extension",
+            description: "Update package.json scripts from wxt/.output to extkit/dist",
           });
           if (!dryRun) {
             await writeFile(pkgPath, JSON.stringify(pkgJson, null, 2) + "\n", "utf8");
@@ -748,7 +749,7 @@ export const i18n = { t: (k) => k, getUILanguage: () => "en" };
   }
   if (leftoverOutputRefs.length > 0 && !options.keepOutputDir) {
     warnings.push(
-      `Remaining .output/ references found (update to .extension/): ${leftoverOutputRefs.join(", ")}`,
+      `Remaining .output/ references found (update to dist/): ${leftoverOutputRefs.join(", ")}`,
     );
   }
 

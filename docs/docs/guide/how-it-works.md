@@ -17,7 +17,7 @@ A short tour of what happens between `extkit build` and the folder you load into
 5. **Swap.** Everything was written to a staging folder. Only now is it moved over the old output, in one step, so a failed build never leaves a half-written `dist/`.
 6. **Checks.** Runs the [build checks](/guide/essentials/build-checks) on the result: permissions against the code, cross-browser problems, size advice, and what changed since the last release.
 
-The result is `.extension/<browser>-mv<n>`, for example `.extension/chrome-mv3`.
+The result is `dist/<browser>-mv<n>`, for example `dist/chrome-mv3`.
 
 ### Why rebuilds are fast
 
@@ -41,7 +41,7 @@ The dev build differs from the production one: the reload client, the extra `scr
 | `entrypoints/` | Your extension's entry files |
 | `public/` | Files copied unchanged to the output |
 | `locales/` | Translations, compiled into `_locales/` |
-| `.extension/<browser>-mv<n>` | The build you load or pack |
+| `dist/<browser>-mv<n>` | The build you load or pack |
 | `.extkit/` | Everything extkit keeps for you: caches, the dev key, the control session, the last published manifest per store. Not committed |
 | `.extkitrc.json` | Defaults saved by `--save` |
 

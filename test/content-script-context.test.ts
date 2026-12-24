@@ -36,7 +36,7 @@ async function project(entries: Record<string, string>, config = "") {
   await Bun.write(join(root, "extkit.config.ts"), `export default { ${config} manifest: { name: "C", version: "1.0.0", description: "d" } };\n`);
   await Bun.write(join(root, "entrypoints", "background.ts"), `console.log("bg");\n`);
   for (const [name, text] of Object.entries(entries)) await Bun.write(join(root, "entrypoints", name), text);
-  const out = join(root, ".extension", "chrome-mv3", "content-scripts");
+  const out = join(root, "dist", "chrome-mv3", "content-scripts");
   await buildExtension(root, { browser: "chrome" });
   return { path: out, read: (name: string) => Bun.file(join(out, name)).text() };
 }

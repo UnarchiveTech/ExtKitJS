@@ -34,6 +34,7 @@ A new version can make a build fail that passed before in these ways. Each says 
 - **A new check.** A check that is a warning in one minor can become an error in a major. The message names the finding code, the file and the fix. Look it up in [Finding Codes](/guide/essentials/finding-codes). To get past it while you fix it, add the code to `checks.ignore`. See [Build Checks](/guide/essentials/build-checks).
 - **A stricter default for `MISSING_PERMISSION`.** A build stops when your code calls an extension API whose permission is not in the manifest. Add the permission, move it to `optional_permissions`, or run `extkit audit --fix`. To keep the old behaviour while you fix it, set `checks: { failOn: [] }`.
 - **New types.** Option types are strict: with `exactOptionalPropertyTypes`, an optional property that accepts `undefined` says so. If your config or hook passes `undefined` explicitly where a property is not declared to accept it, TypeScript now says so. Leave the property out instead.
+- **A new output folder.** Builds go to `dist/<browser>-mv<n>` instead of the hidden `.extension/`. Change `.extension` to `dist` in your scripts, CI and `.gitignore`, and delete the old folder; the build says so once if it finds it. To keep a folder of your own, set `outDir`.
 - **A renamed generated file.** If something of yours reads a file extkit generates, such as the dev reload client (`extkit-reload.js`, formerly `__extkit_reload.js`), use the name in the changelog. Your own code should not depend on generated names.
 
 ## Deprecations

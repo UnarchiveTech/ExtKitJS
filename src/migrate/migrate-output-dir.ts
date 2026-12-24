@@ -1,4 +1,4 @@
-// Where a migrated project's build output goes: keep the old tool's folder, or move to ExtKit's `.extension`.
+// Where a migrated project's build output goes: keep the old tool's folder, or move to ExtKit's own (`dist`).
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,18 +14,28 @@ export function sourceOutputDir(framework: string): string {
   return SOURCE_OUTPUT_DIR[framework] ?? "dist";
 }
 
-/** Asks in a terminal; pressing Enter takes ExtKit's own folder. */
+/**
+ * Whether to ask where a migrated project builds. A hidden old folder (WXT's `.output`) is not shown in Finder or in a
+ * browser's "Load unpacked" dialog, so the project moves to ExtKit's visible folder without asking. A visible one the
+ * project already uses (Plasmo's `build`) is the project's choice, and so is nothing at all when it is ExtKit's own.
+ */
+export function shouldAskOutputDir(framework: string): boolean {
+  const old = sourceOutputDir(framework);
+  return !old.startsWith(".") && old !== DEFAULT_OUT_ROOT;
+}
+
+/** Asks in a terminal; pressing Enter keeps the folder the project already builds into. */
 export async function askOutputDirChoice(oldDir: string): Promise<OutputDirChoice> {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
     const answer = (
       await rl.question(
-        `Your builds went to ${oldDir}/. ExtKit builds into ${DEFAULT_OUT_ROOT}/.\nKeep ${oldDir}/ so your scripts and CI keep working, or switch to ${DEFAULT_OUT_ROOT}/? [k]eep / [S]witch: `,
+        `Your builds went to ${oldDir}/. ExtKit builds into ${DEFAULT_OUT_ROOT}/.\nKeep ${oldDir}/ so your scripts and CI keep working, or switch to ${DEFAULT_OUT_ROOT}/? [K]eep / [s]witch: `,
       )
     )
       .trim()
       .toLowerCase();
-    return answer === "k" || answer === "keep" ? "keep" : "switch";
+    return answer === "s" || answer === "switch" ? "switch" : "keep";
   } finally {
     rl.close();
   }
@@ -101,7 +111,7 @@ export async function applyOutputDirChoice(
   const gitignore = join(rootDir, ".gitignore");
   if (existsSync(gitignore)) {
     const text = await readFile(gitignore, "utf8");
-    if (!text.split(/\r?\n/).some((l) => /^\/?\.extension\/?(\*\*?)?$/.test(l.trim()))) {
+    if (!text.split(/\r?\n/).some((l) => new RegExp(`^/?${escapeRe(DEFAULT_OUT_ROOT)}/?(\\*\\*?)?$`).test(l.trim()))) {
       if (!dryRun) await writeFile(gitignore, `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${DEFAULT_OUT_ROOT}/\n`, "utf8");
       out.changedFiles.push(gitignore);
     }

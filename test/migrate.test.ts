@@ -1683,7 +1683,7 @@ void helper();
     const pkg = await Bun.file(join(tmpDir, "package.json")).json();
     expect(pkg.scripts.dev).toBe("extkit dev");
     expect(pkg.scripts.zip).toBe("extkit pack");
-    expect(pkg.scripts.check).toBe("ls .extension/chrome-mv3");
+    expect(pkg.scripts.check).toBe("ls dist/chrome-mv3");
     const tsRaw = await Bun.file(join(tmpDir, "tsconfig.json")).text();
     expect(tsRaw).toContain("// NOTE: keep this comment");
 
@@ -1800,7 +1800,7 @@ test("Pre-launch-fixes: parity missing/diff checks, jsonc incremental rebuild, C
   try {
     const packProc = Bun.spawnSync(["bun", cliPath, "pack", ffPackDir], { stdout: "pipe", stderr: "pipe" });
     expect(packProc.exitCode).toBe(0);
-    expect(existsSync(join(ffPackDir, ".extension", "firefox-mv3.xpi"))).toBe(true);
+    expect(existsSync(join(ffPackDir, "dist", "firefox-mv3.xpi"))).toBe(true);
   } finally {
     await rm(ffPackDir, { recursive: true, force: true });
   }
@@ -2256,7 +2256,7 @@ test("WXT config parity (publicDir, entrypointsDir, filterEntrypoints, outDirTem
   (globalThis as any).__extkitHookFired = fired;
   try {
     const res = await buildExtension(tmpDir, { browser: "chrome", manifestVersion: 3 });
-    expect(res.outDir.replaceAll("\\", "/")).toContain(".extension/chrome-custom-mv3");
+    expect(res.outDir.replaceAll("\\", "/")).toContain("dist/chrome-custom-mv3");
     expect(existsSync(join(res.outDir, "hello.txt"))).toBe(true);
     expect(res.entrypoints.map((e) => e.name)).toEqual(["background"]);
     expect(fired).toEqual([

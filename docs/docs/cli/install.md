@@ -30,7 +30,7 @@ extkit install-device --browser firefox-android
 extkit install-device --browser firefox-android --device <id> --dry-run
 ```
 
-Installs a build on a connected device. It builds first when `.extension/` has no build. Only some targets have a device hook: `firefox-android` (through `adb`), `safari` and `huawei-desktop`. For any other target it exits with `1` and says which are supported:
+Installs a build on a connected device. It builds first when `dist/` has no build. Only some targets have a device hook: `firefox-android` (through `adb`), `safari` and `huawei-desktop`. For any other target it exits with `1` and says which are supported:
 
 ```text
 Target "chrome" does not have a mobile/device install hook (supported: firefox-android, safari, huawei-desktop).

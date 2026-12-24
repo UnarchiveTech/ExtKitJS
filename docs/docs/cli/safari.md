@@ -4,11 +4,11 @@
 extkit safari [dir] [--run] [--team <id>] [--bundle-id <id>] [--dry-run]
 ```
 
-Safari runs extensions inside a macOS app, so a Safari build has to be wrapped in an Xcode project. `extkit safari` builds for Safari (when `.extension/` has no Safari build) and runs Apple's `safari-web-extension-converter` on it. The project goes to `.extkit/safari`. It needs a Mac with Xcode.
+Safari runs extensions inside a macOS app, so a Safari build has to be wrapped in an Xcode project. `extkit safari` builds for Safari (when `dist/` has no Safari build) and runs Apple's `safari-web-extension-converter` on it. The project goes to `.extkit/safari`. It needs a Mac with Xcode.
 
 ```text
 $ extkit safari --dry-run
-Dry-run: xcrun safari-web-extension-converter .extension/safari-mv3 --app-name app --no-open --no-prompt --project-location .extkit/safari
+Dry-run: xcrun safari-web-extension-converter dist/safari-mv3 --app-name app --no-open --no-prompt --project-location .extkit/safari
 ```
 
 On a terminal the command shows a spinner with the step and the seconds so far (building the app with Xcode can take a minute). In a pipe, in CI, with `--json` or with `--dry-run` it prints only the result, as before.

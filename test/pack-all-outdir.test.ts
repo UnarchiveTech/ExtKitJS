@@ -23,9 +23,9 @@ async function project(config: string, background = "export default () => {};\n"
 test("outDirTemplate with a leading dist/ does not nest dist twice", async () => {
   const dir = await project(`outDirTemplate: "dist/{{browser}}-mv{{manifestVersion}}"`);
   const cfg = await loadConfig(dir, { browser: "chrome" });
-  expect(cfg.outDir).toBe(join(dir, ".extension", "chrome-mv3"));
+  expect(cfg.outDir).toBe(join(dir, "dist", "chrome-mv3"));
   const plain = await project(`outDirTemplate: "{{browser}}-x"`);
-  expect((await loadConfig(plain, { browser: "firefox" })).outDir).toBe(join(plain, ".extension", "firefox-x"));
+  expect((await loadConfig(plain, { browser: "firefox" })).outDir).toBe(join(plain, "dist", "firefox-x"));
 });
 
 test("the tabs permission hint is only info when host_permissions are declared", async () => {
@@ -54,8 +54,8 @@ test("extkit pack --all zips every browser in targets", async () => {
   const cli = join(import.meta.dir, "..", "src", "cli.ts");
   const proc = Bun.spawnSync([process.execPath, "run", cli, "pack", dir, "--all"], { stdout: "pipe", stderr: "pipe" });
   expect(proc.exitCode).toBe(0);
-  expect(existsSync(join(dir, ".extension", "chrome-mv3.zip"))).toBe(true);
-  expect(existsSync(join(dir, ".extension", "firefox-mv3.xpi")) || existsSync(join(dir, ".extension", "firefox-mv3.zip"))).toBe(true);
+  expect(existsSync(join(dir, "dist", "chrome-mv3.zip"))).toBe(true);
+  expect(existsSync(join(dir, "dist", "firefox-mv3.xpi")) || existsSync(join(dir, "dist", "firefox-mv3.zip"))).toBe(true);
   const bad = Bun.spawnSync([process.execPath, "run", cli, "pack", dir, "--all", "--zip", join(dir, "x.zip")], { stdout: "pipe", stderr: "pipe" });
   expect(bad.exitCode).toBe(2);
 });

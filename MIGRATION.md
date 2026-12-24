@@ -34,8 +34,8 @@ bunx extkitjs migrate ./my-extension --from crxjs --write
 Compare your previous build output against `extkit` output:
 
 ```bash
-bunx extkitjs parity .output/chrome-mv3 .extension/chrome-mv3
-bunx extkitjs smoke .extension/chrome-mv3
+bunx extkitjs parity .output/chrome-mv3 dist/chrome-mv3
+bunx extkitjs smoke dist/chrome-mv3
 ```
 
 ### Zero-Move Plasmo Compatibility
@@ -48,6 +48,6 @@ bunx extkitjs smoke .extension/chrome-mv3
 ## 5. Store Audit & Packaging
 ```bash
 bunx extkitjs audit --reviewer-notes
-bunx extkitjs pack --from-build .extension/chrome-mv3
+bunx extkitjs pack --from-build dist/chrome-mv3
 bunx extkitjs pack --browser firefox --mv 3
 ```

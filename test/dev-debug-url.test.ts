@@ -48,7 +48,7 @@ test.skipIf(process.platform === "win32")("Ctrl-C removes the control session fi
   const dir = await tmp("extkit-sigint-");
   await cp(join(import.meta.dir, "..", "examples", "chrome-mv3-basic"), dir, {
     recursive: true,
-    filter: (src) => !src.includes("node_modules") && !src.includes(".extension") && !src.includes(".extkit"),
+    filter: (src) => !src.includes("node_modules") && !src.includes("dist") && !src.includes(".extkit"),
   });
   const proc = Bun.spawn(["bun", join(import.meta.dir, "..", "src", "cli.ts"), "dev", dir], {
     cwd: dir,

@@ -32,7 +32,7 @@ import { minifyJsWithOxc } from "./minify-oxc";
 import { failingFindings, formatBuildFindings, runBuildChecks } from "./checks";
 export { compactDirCssSelectors, deduplicateSharedCssChunks } from "./css-post";
 export { createDevControlSnippetForTest } from "../dev/snippets";
-import { withOutDirLock, swapStagedOutDir } from "./out-dir";
+import { DEFAULT_OUT_ROOT, LEGACY_OUT_ROOT, outDirRoot, withOutDirLock, swapStagedOutDir } from "./out-dir";
 import { findCaseMismatchImports } from "./case-mismatch";
 export { findCaseMismatchImports } from "./case-mismatch";
 export type { CaseMismatchFinding } from "./case-mismatch";
@@ -69,6 +69,21 @@ export function assertSafeOutDir(outDir: string, rootDir: string, srcDir?: strin
       );
     }
   }
+}
+
+const notedLegacyRoots = new Set<string>();
+
+/**
+ * Earlier versions built into a hidden `.extension/` folder. When a project that now builds into the default `dist/`
+ * still has one, say once per run that it is no longer used, so nobody keeps loading a stale build from it.
+ */
+export function noteLegacyOutDir(rootDir: string, outDir: string): void {
+  if (notedLegacyRoots.has(rootDir)) return;
+  if (outDirRoot(rootDir, outDir) !== DEFAULT_OUT_ROOT || !existsSync(join(rootDir, LEGACY_OUT_ROOT))) return;
+  notedLegacyRoots.add(rootDir);
+  console.warn(
+    `[extkit] Builds now go to ${DEFAULT_OUT_ROOT}/, not ${LEGACY_OUT_ROOT}/. The ${LEGACY_OUT_ROOT}/ folder is no longer used: delete it, and change ${LEGACY_OUT_ROOT} to ${DEFAULT_OUT_ROOT} in your scripts, CI and .gitignore.`,
+  );
 }
 
 /** Files that may sit in an otherwise empty outDir without making it look like something else. */
@@ -217,6 +232,7 @@ export async function buildExtension(
 
   const finalOutDir = config.outDir;
   assertSafeOutDir(finalOutDir, config.rootDir, config.srcDir);
+  noteLegacyOutDir(config.rootDir, finalOutDir);
 
   return withOutDirLock(finalOutDir, async () => {
     const stageDir = `${finalOutDir}.__extkit_stage_${process.pid}_${Date.now()}`;

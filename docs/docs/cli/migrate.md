@@ -33,9 +33,9 @@ Then run `bun install`, `extkit prepare` and `extkit build`, and compare the out
 
 ## Where the build goes
 
-extkit builds into `.extension/<browser>-mv<n>`. When you run `--write` in a terminal, migrate asks whether to keep your old output folder or switch; pressing Enter switches.
+extkit builds into `dist/<browser>-mv<n>`, a folder that shows in Finder and in the browser's "Load unpacked" dialog. A hidden old folder (WXT's `.output`) moves to `dist` without a question. When the old folder is a visible one (Plasmo's `build`) and you run `--write` in a terminal, migrate asks whether to keep it or switch; pressing Enter keeps it.
 
-- **Switch:** package.json scripts that name the old folder (`build/chrome-mv3-prod` becomes `.extension/chrome-mv3`) are rewritten, and `.extension/` is added to `.gitignore`. Files migrate does not touch, such as CI workflows, are listed in `warnings` with their line numbers.
+- **Switch:** package.json scripts that name the old folder (`build/chrome-mv3-prod` becomes `dist/chrome-mv3`) are rewritten, and `dist/` is added to `.gitignore`. Files migrate does not touch, such as CI workflows, are listed in `warnings` with their line numbers.
 - **Keep:** `outDir: ".output/{{browser}}-mv{{manifestVersion}}"` is added to `extkit.config.ts`, so scripts and CI go on working. Pass `--keep-output-dir` to choose this without being asked.
 
-Without a terminal (CI), or without `--write`, there is no question: the report shows the switch. Old folders stay on disk until you delete them or run `extkit clean`.
+Without a terminal (CI), or without `--write`, there is no question: the report shows the switch (use `--keep-output-dir` to keep the old folder). Old folders stay on disk until you delete them or run `extkit clean`.

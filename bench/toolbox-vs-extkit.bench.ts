@@ -46,7 +46,7 @@ if (!existsSync(TOOLBOX)) {
 const cleanToolbox = () =>
   Promise.all(["dist", "packages", "node_modules/.cache"].map((d) => rm(join(FIXTURE, d), { recursive: true, force: true })));
 const cleanExtkit = () =>
-  Promise.all([".extension", ".extkit", "dist", "packages"].map((d) => rm(join(COPY, d), { recursive: true, force: true })));
+  Promise.all(["dist", ".extkit", "dist", "packages"].map((d) => rm(join(COPY, d), { recursive: true, force: true })));
 
 await rm(COPY, { recursive: true, force: true });
 await cp(FIXTURE, COPY, { recursive: true, filter: (src) => !src.includes("node_modules") });
@@ -95,7 +95,7 @@ rows.push({
   framework: "extkit pack (build + zip)",
   fixture: "migrated copy",
   cold: ekPack,
-  zipBytes: zipBytes(join(COPY, ".extension")) ?? zipBytes(COPY),
+  zipBytes: zipBytes(join(COPY, "dist")) ?? zipBytes(COPY),
   packages: countPackages(COPY), // the copy has no node_modules: extkit needs nothing from the old tool
 });
 

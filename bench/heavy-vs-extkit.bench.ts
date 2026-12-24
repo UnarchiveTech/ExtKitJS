@@ -22,7 +22,7 @@ if (!existsSync(WXT_JS)) {
 const nodePath = Bun.which("node");
 
 async function clearCaches() {
-  for (const rel of ["dist-wxt", "dist-extkit", ".wxt", ".output", ".extkit", ".extension", "node_modules/.cache", "node_modules/.vite"]) {
+  for (const rel of ["dist-wxt", "dist-extkit", ".wxt", ".output", ".extkit", "dist", "node_modules/.cache", "node_modules/.vite"]) {
     await rm(join(FIXTURE, rel), { recursive: true, force: true });
   }
 }

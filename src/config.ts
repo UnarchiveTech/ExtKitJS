@@ -198,7 +198,7 @@ export async function loadConfig(
       .replaceAll("{{manifestVersion}}", String(manifestVersion))
       .replaceAll("{{mode}}", mode);
   const renderedOutTemplate = userConfig.outDirTemplate
-    ? // The folder name lives inside .extension/ already; "dist/x" or ".extension/x" would otherwise nest twice.
+    ? // The folder name lives inside dist/ already; "dist/x" or ".extension/x" would otherwise nest twice.
       fillOutDir(userConfig.outDirTemplate.replace(/^\.?\/?(?:dist|\.extension)\//, ""))
     : join(`${browser}-mv${manifestVersion}`);
   const outDir = resolve(

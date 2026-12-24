@@ -59,11 +59,11 @@ It opens one only with `--open`, and the scaffolded `dev` script already has it.
 
 ### The browser opens and closes at once, or the extension is not loaded
 
-`bun run dev` then prints `The browser quit as soon as it started`, or `Firefox did not accept the extension`. The browser's own output is thrown away by default. Run `EXTKIT_DEBUG=1 bun run dev` and read `.extkit/browser.log` in your project: it holds what the browser said. Two common reasons are a machine with no screen (set `MOZ_HEADLESS=1` for Firefox) and a leftover browser still running from an earlier session (close it, then run again). You can always load `.extension/<browser>-mv3` by hand: see the steps above.
+`bun run dev` then prints `The browser quit as soon as it started`, or `Firefox did not accept the extension`. The browser's own output is thrown away by default. Run `EXTKIT_DEBUG=1 bun run dev` and read `.extkit/browser.log` in your project: it holds what the browser said. Two common reasons are a machine with no screen (set `MOZ_HEADLESS=1` for Firefox) and a leftover browser still running from an earlier session (close it, then run again). You can always load `dist/<browser>-mv3` by hand: see the steps above.
 
 ### Chrome says "Manifest file is missing or unreadable"
 
-You chose the wrong folder in **Load unpacked**. Choose the build folder, `.extension/chrome-mv3`, not the project folder. If it does not exist yet, run `bun run build` first.
+You chose the wrong folder in **Load unpacked**. Choose the build folder, `dist/chrome-mv3`, not the project folder. If it does not exist yet, run `bun run build` first.
 
 ### The popup is blank
 
@@ -84,7 +84,7 @@ Chrome stops an idle background worker and starts it again when something happen
 
 ### I changed a file and nothing changed
 
-Look at the terminal running `bun run dev`: a code mistake (`Bundle failed`) stops the update, and the message is there. If the build is fine, a content script still needs a page refresh. If you loaded `.extension/chrome-mv3` by hand rather than with `bun run dev`, click the reload arrow on the extension's card in `chrome://extensions`.
+Look at the terminal running `bun run dev`: a code mistake (`Bundle failed`) stops the update, and the message is there. If the build is fine, a content script still needs a page refresh. If you loaded `dist/chrome-mv3` by hand rather than with `bun run dev`, click the reload arrow on the extension's card in `chrome://extensions`.
 
 ## The extension works in Chrome but not in Firefox or Safari
 

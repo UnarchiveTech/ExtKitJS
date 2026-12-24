@@ -144,7 +144,7 @@ import { startControlBridge } from "extkitjs";
 const bridge = await startControlBridge({
   rootDir: process.cwd(),
   browser: "chrome",
-  outDir: ".extension/chrome-mv3",
+  outDir: "dist/chrome-mv3",
   maxLogs: 200,
   onCommand: async (action, payload) => {
     if (action === "status") return { ready: true };

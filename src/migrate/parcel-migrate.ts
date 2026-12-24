@@ -112,7 +112,7 @@ export async function migrateParcelProject(
       if (dropped.size > 0) {
         warnings.push(
           `Dropped Parcel flags from scripts (${[...dropped].join("; ")}): ExtKitJS picks the output folder ` +
-            `(.extension/<browser>-mv3), port, source maps and optimisation itself. Use \`-b <browser>\` to choose a target browser.`,
+            `(dist/<browser>-mv3), port, source maps and optimisation itself. Use \`-b <browser>\` to choose a target browser.`,
         );
       }
       for (const key of ["alias", "targets", "browserslist", "@parcel/resolver-default", "@parcel/transformer-js", "staticFiles"]) {

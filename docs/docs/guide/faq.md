@@ -10,7 +10,7 @@ Short answers to questions that come up often. Each links to the page with the d
 
 ### Why does `extkit dev` open no browser?
 
-It opens one only when you ask: `extkit dev --open` (add `--browser firefox` for Firefox). Without `--open` it builds, watches and serves the reload socket, and you load the `.extension/<browser>-mv<n>` folder yourself. See [Dev Server & Live Reload](/guide/essentials/dev-and-testing).
+It opens one only when you ask: `extkit dev --open` (add `--browser firefox` for Firefox). Without `--open` it builds, watches and serves the reload socket, and you load the `dist/<browser>-mv<n>` folder yourself. See [Dev Server & Live Reload](/guide/essentials/dev-and-testing).
 
 ### How do I stay logged in to a website between runs?
 

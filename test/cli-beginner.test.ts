@@ -195,7 +195,7 @@ test("the first-extension tutorial's code builds, hits the permission error it d
   expect(after.code).toBe(0);
   // Fixing leaves nothing to fix: a second audit agrees.
   expect((await run(["audit", dir])).code).toBe(0);
-  const manifest = JSON.parse(await Bun.file(join(dir, ".extension", "chrome-mv3", "manifest.json")).text());
+  const manifest = JSON.parse(await Bun.file(join(dir, "dist", "chrome-mv3", "manifest.json")).text());
   expect(manifest.content_scripts[0].matches).toEqual(["https://example.com/*"]);
 });
 

@@ -18,7 +18,7 @@
   },
   "warnings": [
     "content.scss, ./popup.scss are compiled by Parcel but ExtKitJS builds plain CSS only. Compile them to CSS, or add a plugin, before building.",
-    "Dropped Parcel flags from scripts (--port 1234; --dist-dir build; --public-url ./; --target firefox): ExtKitJS picks the output folder (.extension/<browser>-mv3), port, source maps and optimisation itself. Use `-b <browser>` to choose a target browser.",
+    "Dropped Parcel flags from scripts (--port 1234; --dist-dir build; --public-url ./; --target firefox): ExtKitJS picks the output folder (dist/<browser>-mv3), port, source maps and optimisation itself. Use `-b <browser>` to choose a target browser.",
     "package.json \"alias\" configures Parcel and is not read by ExtKitJS; move aliases to `alias` in extkit.config.ts.",
     "package.json \"targets\" configures Parcel and is not read by ExtKitJS.",
     "package.json \"browserslist\" configures Parcel and is not read by ExtKitJS.",

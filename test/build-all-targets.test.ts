@@ -26,11 +26,11 @@ test("build --all builds the project's targets, the same set pack --all uses", (
   return project(`targets: ["chrome-mv3", "edge-mv3"]`).then((dir) => {
     const run = Bun.spawnSync([process.execPath, "run", cli, "build", dir, "--all"], { stdout: "pipe", stderr: "pipe" });
     expect(run.exitCode).toBe(0);
-    expect(existsSync(join(dir, ".extension", "chrome-mv3", "manifest.json"))).toBe(true);
-    expect(existsSync(join(dir, ".extension", "edge-mv3", "manifest.json"))).toBe(true);
+    expect(existsSync(join(dir, "dist", "chrome-mv3", "manifest.json"))).toBe(true);
+    expect(existsSync(join(dir, "dist", "edge-mv3", "manifest.json"))).toBe(true);
     // Not the fixed list: firefox and safari were not asked for.
-    expect(existsSync(join(dir, ".extension", "firefox-mv3"))).toBe(false);
-    expect(existsSync(join(dir, ".extension", "safari-mv3"))).toBe(false);
+    expect(existsSync(join(dir, "dist", "firefox-mv3"))).toBe(false);
+    expect(existsSync(join(dir, "dist", "safari-mv3"))).toBe(false);
   });
 });
 
@@ -38,7 +38,7 @@ test("build --all with no targets still builds chrome, firefox and safari", asyn
   const dir = await project("");
   const run = Bun.spawnSync([process.execPath, "run", cli, "build", dir, "--all"], { stdout: "pipe", stderr: "pipe" });
   expect(run.exitCode).toBe(0);
-  for (const b of ["chrome", "firefox", "safari"]) expect(existsSync(join(dir, ".extension", `${b}-mv3`, "manifest.json"))).toBe(true);
+  for (const b of ["chrome", "firefox", "safari"]) expect(existsSync(join(dir, "dist", `${b}-mv3`, "manifest.json"))).toBe(true);
 });
 
 test("doctor and audit do not count the tabs hint as missing when host_permissions are declared", async () => {

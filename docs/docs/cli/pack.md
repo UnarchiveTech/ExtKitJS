@@ -8,10 +8,10 @@ Builds the extension (unless you give it a build), checks it, and writes the arc
 
 ```text
 $ extkit pack --browser firefox
-extkit pack complete -> .extension/firefox-mv3.xpi
+extkit pack complete -> dist/firefox-mv3.xpi
 ```
 
-The archive goes next to the build folder: `.extension/chrome-mv3` becomes `.extension/chrome-mv3.zip`.
+The archive goes next to the build folder: `dist/chrome-mv3` becomes `dist/chrome-mv3.zip`.
 
 ## The gate
 
@@ -30,7 +30,7 @@ Pass `--allow-escalation` when the new permission is intended. The previous rele
 | `--all` | Pack every browser in the project's `targets` (chrome and firefox if none are set). Not with `--from-build` or `--zip` |
 | `--from-build <dir>` | Pack a build you already made, instead of building. It must contain a `manifest.json` |
 | `--zip <path>` | Write the archive here |
-| `--filename <template>` | Name the archive in `.extension/`, with `[name]`, `[version]` and `[vendor]`, for example `[name]-[version]-[vendor]`. The extension is added |
+| `--filename <template>` | Name the archive in `dist/`, with `[name]`, `[version]` and `[vendor]`, for example `[name]-[version]-[vendor]`. The extension is added |
 | `--prev <manifest>` | The manifest to compare permissions with |
 | `--allow-escalation` | Let new permissions through |
 | `--vendor-version`, `--copy-ignore`, `--compile-ignore` | Same as [`extkit build`](/cli/build) |

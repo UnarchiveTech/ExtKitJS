@@ -11,7 +11,7 @@ $ extkit dev --open
 [extkit dev] watching ./my-extension (ws://127.0.0.1:41233/__extkit_reload) | browser pid 48213
 ```
 
-By default it opens no browser; load the `.extension/<browser>-mv<n>` folder yourself, or pass `--open`.
+By default it opens no browser; load the `dist/<browser>-mv<n>` folder yourself, or pass `--open`.
 
 | Flag | Meaning |
 | :--- | :--- |

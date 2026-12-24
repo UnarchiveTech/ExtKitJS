@@ -9,7 +9,7 @@ import { defineConfig } from "extkitjs";
 
 export default defineConfig({
   srcDir: "src",
-  outDir: "build/{{browser}}", // default: .extension/<browser>-mv<n>
+  outDir: "build/{{browser}}", // default: dist/<browser>-mv<n>
   browser: "chrome",
   manifestVersion: 3,
   bundler: "bun", // or "vite" escape hatch

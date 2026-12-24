@@ -75,7 +75,7 @@ test("init: a fresh project builds for Safari and the audit finds no missing des
   await buildExtension(dir, { browser: "safari" });
   const { findings } = await auditExtension(dir, { browser: "safari" });
   expect(findings.map((f) => f.code)).not.toContain("MISSING_DESCRIPTION");
-  const manifest = JSON.parse(await readFile(join(dir, ".extension", "safari-mv3", "manifest.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(join(dir, "dist", "safari-mv3", "manifest.json"), "utf8"));
   expect(manifest.description).toBe("app: a browser extension built with extkit.");
 });
 

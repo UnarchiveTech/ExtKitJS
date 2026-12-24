@@ -296,7 +296,7 @@ describe("unocssPlugin", () => {
       "page.html": '<p class="uno-green">',
       "node_modules/dep/index.js": '"uno-fromnodemodules"',
       "dist/out.js": '"uno-fromdist"',
-      ".extension/chrome-mv3/c.js": '"uno-fromoutput"',
+      "dist/chrome-mv3/c.js": '"uno-fromoutput"',
       "test/t.ts": '"uno-fromtest"',
       "examples/e.ts": '"uno-fromexample"',
     });

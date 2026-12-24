@@ -24,10 +24,10 @@ Prints what extkit resolved for the project, as JSON: the folders (`rootDir`, `s
 extkit clean [dir] [--profile]
 ```
 
-Deletes the output folder of the selected target, for example `.extension/chrome-mv3`. Other targets in `.extension/` stay. It prints what it removed:
+Deletes the output folder of the selected target, for example `dist/chrome-mv3`. Other targets in `dist/` stay. It prints what it removed:
 
 ```json
-{ "cleaned": [".../.extension/chrome-mv3"] }
+{ "cleaned": [".../dist/chrome-mv3"] }
 ```
 
 With `--profile` (or `--all`) it also deletes the browser profiles that `extkit dev --open` created under `.extkit/` (`profile-chrome`, `profile-firefox`, `profile-safari`, `profile-firefox-android`). That signs you out of anything you logged in to in the dev browser. It refuses to delete an `outDir` that is the project folder, the source folder, a folder that contains them, or the filesystem root, so a wrong `outDir` in the config cannot wipe your work.

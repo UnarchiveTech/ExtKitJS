@@ -33,7 +33,7 @@ test("a clean project passes every step it runs, and the rest say why they were 
   expect(report.ok).toBe(true);
   expect(report.steps.map((s) => [s.name, s.status])).toEqual([["build", "pass"], ["audit", "pass"], ["smoke", "skipped"], ["test", "skipped"]]);
   expect(report.steps.find((s) => s.name === "smoke")?.note).toBe("switched off");
-  expect(report.outDir).toContain(".extension");
+  expect(report.outDir).toContain("dist");
   expect(report.next).toBe("Nothing to fix.");
 });
 

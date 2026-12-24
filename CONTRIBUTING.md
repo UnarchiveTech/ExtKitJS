@@ -94,8 +94,8 @@ Use simulated previews (see `examples/web-demo/`) for rapid UI/WebKit checks, an
 
 Apple distributes Safari Web Extensions inside a native app container (`.ipa` / `.pkg`), **not** as a standalone `.zip`:
 
-1. **Build WebExtension assets:** `bun run build` / `extkit build --browser safari` -> `.extension/safari-mv3/`.
-2. **Generate Xcode project:** Call `convertSafariExtension({ outDir: ".extension/safari-mv3", projectLocation: "safari-xcode", appName: "MyExt", bundleIdentifier: "com.example.myext" })` (verifies `manifest.json` in `outDir`, reports `stage`, `outDir`, `manifestPath`, and `requiresMacOS`, and runs `xcrun safari-web-extension-converter` on macOS).
+1. **Build WebExtension assets:** `bun run build` / `extkit build --browser safari` -> `dist/safari-mv3/`.
+2. **Generate Xcode project:** Call `convertSafariExtension({ outDir: "dist/safari-mv3", projectLocation: "safari-xcode", appName: "MyExt", bundleIdentifier: "com.example.myext" })` (verifies `manifest.json` in `outDir`, reports `stage`, `outDir`, `manifestPath`, and `requiresMacOS`, and runs `xcrun safari-web-extension-converter` on macOS).
 3. **Archive & sign:** Run `xcodebuild -scheme MyExt archive` and export a signed `.ipa` (iOS) or `.pkg` (macOS).
 4. **Upload:** Submit the `.ipa`/`.pkg` via Xcode Organizer or `xcrun altool --upload-app` (not `extkit pack` `.zip`).
 5. **Localize App Store metadata:** Run `extkit listing --browser safari --write` to validate Safari limits (`name ≤ 30`, `subtitle ≤ 30`, `keywords ≤ 100`, `promoText ≤ 170`) and manage localizations in App Store Connect.

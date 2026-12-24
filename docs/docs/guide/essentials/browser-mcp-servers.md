@@ -12,7 +12,7 @@ This page is what was tried with ExtKit, not a promise about every version. Chec
 
 ## How the pieces fit
 
-1. The agent asks `extkit_build` (or you run `extkit build`) to write the extension to `.extension/`.
+1. The agent asks `extkit_build` (or you run `extkit build`) to write the extension to `dist/`.
 2. The browser server loads that folder.
 3. After each change, rebuild, then reload in the browser server.
 4. The agent reads the page, the console and the network with the browser server's tools.
@@ -47,13 +47,13 @@ The tools for extensions:
 
 | Tool | Use |
 | --- | --- |
-| `install_extension` | Load an unpacked folder. Give the absolute path to `.extension/chrome-mv3`. Returns the extension id. |
+| `install_extension` | Load an unpacked folder. Give the absolute path to `dist/chrome-mv3`. Returns the extension id. |
 | `list_extensions` | Name, id, version and whether it is enabled. |
 | `reload_extension` | Reload by id. Run it after `extkit build`. |
 | `trigger_extension_action` | Click the toolbar action. |
 | `uninstall_extension` | Remove it. |
 
-A working loop: `extkit build`, then `install_extension` with `.../.extension/chrome-mv3`. Change the code, run `extkit build` again, then `reload_extension` with the same id. `list_extensions` then shows the new version.
+A working loop: `extkit build`, then `install_extension` with `.../dist/chrome-mv3`. Change the code, run `extkit build` again, then `reload_extension` with the same id. `list_extensions` then shows the new version.
 
 ### Attach to the extkit dev browser
 
@@ -97,7 +97,7 @@ Tried with Chrome DevTools MCP 1.17.0 and Chrome for Testing 159: `list_pages`, 
 
 | Tool | Use |
 | --- | --- |
-| `install_extension` | `type: "path"`, `path`: the absolute path to `.extension/firefox-mv3`, `permanent: false` for a temporary install. |
+| `install_extension` | `type: "path"`, `path`: the absolute path to `dist/firefox-mv3`, `permanent: false` for a temporary install. |
 | `list_extensions` | Name, version, id, manifest version and whether it is active. |
 | `uninstall_extension` | Remove by id. |
 

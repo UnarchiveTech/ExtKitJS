@@ -140,7 +140,7 @@ export function formatInitSuccess(
     ...(res.cdDir ? [c.dim(`    cd ${res.cdDir}`)] : []),
     c.dim("    bun install"),
     c.dim("    bun run dev"),
-    c.dim("  Then open chrome://extensions, turn on Developer mode and load the .extension/chrome-mv3 folder (or run with --open)."),
+    c.dim("  Then open chrome://extensions, turn on Developer mode and load the dist/chrome-mv3 folder (or run with --open)."),
   ];
   return lines.join("\n");
 }

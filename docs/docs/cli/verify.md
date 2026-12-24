@@ -56,7 +56,7 @@ Builds twice and compares every output file. Prints `"deterministic": true` when
 ## `extkit parity <expected> [actual]`
 
 ```bash
-extkit parity .output/chrome-mv3 .extension/chrome-mv3
+extkit parity .output/chrome-mv3 dist/chrome-mv3
 ```
 
 Compares two build folders: permissions and host permissions added or removed, and whether the result is compatible. It is how you check a migration against the old tool's output.

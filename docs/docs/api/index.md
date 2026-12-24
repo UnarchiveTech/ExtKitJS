@@ -49,7 +49,7 @@ Every command accepts `--browser, -b <chrome\|firefox\|firefox-android\|safari\|
 | `extkit parity <expectedOutDir> [actualOutDir]` | `--browser`, `--mv`, `--json` | Compare two build outputs file by file |
 | `extkit rehearse <wxtOutDir> <extkitOutDir>` | `--browser` | Full migration rehearsal with pass/fail report |
 | `extkit upgrade-rehearse <prevOutDir> <nextOutDir>` | `--browser` | Rehearse an upgrade between two builds |
-| `extkit bundle [dir]` | `--browser`, `--zip`, `--prev`, `--vendor-version`, `--copy-ignore`, `--compile-ignore` | Copy the archive into `.extension/submission-bundle/` with its SHA-256 and metadata |
+| `extkit bundle [dir]` | `--browser`, `--zip`, `--prev`, `--vendor-version`, `--copy-ignore`, `--compile-ignore` | Copy the archive into `dist/submission-bundle/` with its SHA-256 and metadata |
 | `extkit compat [target]` / `extkit compatibility` | `--tier`, `--check`, `--probe`, `--json` | Capability matrix, adapter compatibility check, or diagnostic probe scaffold |
 | `extkit devices` | `--platform <android\|ios\|harmonyos\|all>`, `--json` | Discover connected devices through adb / hdc / simctl |
 

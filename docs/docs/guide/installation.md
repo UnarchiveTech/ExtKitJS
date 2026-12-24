@@ -83,7 +83,7 @@ bun run dev
 
 1. Open `chrome://extensions` in Chrome.
 2. Turn on **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select the `.extension/chrome-mv3` folder inside your project.
+3. Click **Load unpacked** and select the `dist/chrome-mv3` folder inside your project.
 
 Any edit you make in `entrypoints/` will rebuild automatically in milliseconds.
 

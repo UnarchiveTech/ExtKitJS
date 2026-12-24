@@ -185,7 +185,7 @@ Playwright loads an extension only through a persistent context with the two Chr
 import { chromium } from "@playwright/test";
 import path from "node:path";
 
-const extensionPath = path.resolve(".extension/chrome-mv3"); // after `extkit build -b chrome`
+const extensionPath = path.resolve("dist/chrome-mv3"); // after `extkit build -b chrome`
 const context = await chromium.launchPersistentContext("", {
   executablePath: process.env.CHROME_BIN, // Chrome for Testing or Chromium
   headless: true,
@@ -201,7 +201,7 @@ To import `.svelte` files in a test, preload the plugin: `bun test --conditions=
 
 ## What this does not cover
 
-- **Puppeteer and Selenium.** extkit has no integration with them and they were not tried. Build with `extkit build` and load `.extension/<browser>-mv<n>` the way that tool documents. [Playwright](#playwright) was tried and works for Chrome.
+- **Puppeteer and Selenium.** extkit has no integration with them and they were not tried. Build with `extkit build` and load `dist/<browser>-mv<n>` the way that tool documents. [Playwright](#playwright) was tried and works for Chrome.
 - **Safari.** There is no live-browser test for Safari. Build tests and fake browser tests work. See [Safari](/guide/essentials/safari).
 - **Store review.** `extkit audit` checks the things reviewers reject for, and does not replace a real review. See [Publishing](/guide/essentials/publishing).
 

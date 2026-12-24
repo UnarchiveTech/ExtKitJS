@@ -12,7 +12,7 @@ Understanding how `extkit` resolves static files vs. imported assets prevents 40
 
 ## `public/` Assets & `web_accessible_resources` (WAR)
 
-* Files in `public/` (and `public/_locales/`, or Plasmo `assets/`) are copied verbatim to `.extension/<target>/`.
+* Files in `public/` (and `public/_locales/`, or Plasmo `assets/`) are copied verbatim to `dist/<target>/`.
 * Files or directories prefixed with `_` inside `public/` (e.g. `public/_draft.txt`, `public/_notes/`) are **excluded** from build output, **except `_locales`**.
 * **HTML pages (`<link href="/icons/32.png">`, `<script src="./theme.js">`)**: Passed through untouched as external references to the copied `public/` file.
 * **JS/TS (`import logo from "/logo.png"`)**: Resolves against `public/` to `runtime.getURL("logo.png")` and auto-adds `"logo.png"` to `web_accessible_resources` when used in ISOLATED content scripts (`MAIN` world inlines as a `data:` URI).

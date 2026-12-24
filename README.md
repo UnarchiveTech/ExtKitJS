@@ -25,14 +25,14 @@ Build and package for production:
 
 ```bash
 bunx extkitjs build --analyze
-bunx extkitjs pack --from-build .extension/chrome-mv3
+bunx extkitjs pack --from-build dist/chrome-mv3
 ```
 
 Switch an existing WXT, Plasmo, Extension.js, or CRXJS project (see [MIGRATION.md](MIGRATION.md)):
 
 ```bash
 bunx extkitjs migrate . --write --verify
-bunx extkitjs parity .output/chrome-mv3 .extension/chrome-mv3
+bunx extkitjs parity .output/chrome-mv3 dist/chrome-mv3
 ```
 
 ## Key Features

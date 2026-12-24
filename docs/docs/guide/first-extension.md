@@ -139,9 +139,9 @@ Add `console.log("here", someValue)` to your code and watch what prints. It is t
 bun run build
 ```
 
-The result is in `.extension/chrome-mv3`. To try it as a user would: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose `.extension/chrome-mv3`.
+The result is in `dist/chrome-mv3`. To try it as a user would: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose `dist/chrome-mv3`.
 
-Build for Firefox with `bunx extkit build -b firefox` (the output goes to `.extension/firefox-mv3`). Check your project for store-review problems with `bunx extkit audit`, and make the zip you upload to a store with `bunx extkit pack`.
+Build for Firefox with `bunx extkit build -b firefox` (the output goes to `dist/firefox-mv3`). Check your project for store-review problems with `bunx extkit audit`, and make the zip you upload to a store with `bunx extkit pack`.
 
 ## Where next
 

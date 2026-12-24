@@ -8,15 +8,15 @@ Makes a folder you can hand to a store reviewer. Some stores, Firefox's AMO for 
 
 ```text
 $ extkit bundle
-{ "bundleDir": ".extension/submission-bundle",
-  "archivePath": ".extension/submission-bundle/chrome-mv3.zip",
+{ "bundleDir": "dist/submission-bundle",
+  "archivePath": "dist/submission-bundle/chrome-mv3.zip",
   "archiveSha256": "2a32ce10...",
-  "manifestSummaryPath": ".extension/submission-bundle/submission-manifest.json",
-  "instructionsPath": ".extension/submission-bundle/BUILD_INSTRUCTIONS.md",
+  "manifestSummaryPath": "dist/submission-bundle/submission-manifest.json",
+  "instructionsPath": "dist/submission-bundle/BUILD_INSTRUCTIONS.md",
   "escalatedPermissions": [], "escalatedHostPermissions": [] }
 ```
 
-`.extension/submission-bundle/` holds:
+`dist/submission-bundle/` holds:
 
 | File | What it is |
 | :--- | :--- |

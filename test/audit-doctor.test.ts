@@ -600,7 +600,7 @@ test("audit-2026-12-02: CLI build respects config browser and --drop-console", a
       stderr: "pipe",
     });
     expect(proc.exitCode).toBe(0);
-    const ffOut = join(tmpDir, ".extension", "firefox-mv3", "background.js");
+    const ffOut = join(tmpDir, "dist", "firefox-mv3", "background.js");
     expect(existsSync(ffOut)).toBe(true);
     const bgText = await Bun.file(ffOut).text();
     expect(bgText).not.toContain("secret-debug-msg");
