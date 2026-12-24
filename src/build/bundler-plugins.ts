@@ -1,5 +1,5 @@
 // Bun bundler plugins used by build/dev. Split out of prepare.ts; re-exported from there.
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { BunPlugin } from "bun";
 import { resolveRuntimeModule } from "../util/runtime-resolve";
@@ -661,6 +661,99 @@ export default class ExtkitWorker extends BaseWorker {
 `,
           loader: "js",
         };
+      });
+    },
+  };
+}
+
+interface AstNode {
+  type?: string;
+  start?: number;
+  end?: number;
+  callee?: AstNode;
+  name?: string;
+  arguments?: AstNode[];
+  properties?: AstNode[];
+  key?: AstNode;
+  value?: AstNode & { params?: unknown[] };
+  computed?: boolean;
+  kind?: string;
+  [k: string]: unknown;
+}
+
+/**
+ * The `defineContentScript` call sites in `text` whose `main` is a function that takes no parameters, so it cannot use
+ * `ctx`. Returns the offsets of each callee identifier, or an empty list when the file does not parse.
+ */
+export async function contextFreeContentScriptCallees(filePath: string, text: string): Promise<Array<{ start: number; end: number }>> {
+  if (!text.includes("defineContentScript")) return [];
+  const found: Array<{ start: number; end: number }> = [];
+  try {
+    const { parseSync } = await import("oxc-parser");
+    const walk = (node: unknown): void => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) walk(item);
+        return;
+      }
+      const n = node as AstNode;
+      if (n.type === "CallExpression" && n.callee?.type === "Identifier" && n.callee.name === "defineContentScript") {
+        const def = n.arguments?.[0];
+        if (def?.type === "ObjectExpression") {
+          const main = def.properties?.find(
+            (p) => p.type === "Property" && !p.computed && (p.key?.name === "main" || (p.key as { value?: unknown } | undefined)?.value === "main"),
+          );
+          const fn = main?.value;
+          const isFunction = fn?.type === "FunctionExpression" || fn?.type === "ArrowFunctionExpression";
+          if (isFunction && Array.isArray(fn.params) && fn.params.length === 0 && n.callee.start !== undefined && n.callee.end !== undefined) {
+            found.push({ start: n.callee.start, end: n.callee.end });
+          }
+        }
+      }
+      for (const val of Object.values(n)) if (val && typeof val === "object") walk(val);
+    };
+    walk(parseSync(filePath, text).program);
+  } catch {
+    return [];
+  }
+  return found;
+}
+
+/**
+ * Content scripts whose `main()` takes no `ctx` call a variant of `defineContentScript` that does not build the
+ * context, so the context helper is not bundled into them (about 2 KB per script). Only entrypoint files are touched.
+ */
+export function createContentScriptNoContextPlugin(entrypointsDir: string, polyfill: boolean): BunPlugin {
+  // The loader is given real paths, and a temp or symlinked project folder has a different spelling (on macOS /var is /private/var).
+  const dirs = [entrypointsDir, existsSync(entrypointsDir) ? realpathSync(entrypointsDir) : entrypointsDir].map((d) => `${d.replaceAll("\\", "/")}/`);
+  return {
+    name: "extkit-content-script-no-context",
+    setup(builder) {
+      // A module of its own, not an export of the runtime barrel: sharing the barrel with a script that does use `ctx`
+      // can bring the context helper back into this script's bundle.
+      builder.onResolve({ filter: /^virtual:extkit-content-script-no-context$/ }, () => ({
+        path: "virtual:extkit-content-script-no-context",
+        namespace: "extkit-no-context",
+      }));
+      builder.onLoad({ filter: /.*/, namespace: "extkit-no-context" }, () => ({
+        contents: "export function defineContentScriptWithoutContext(def) { def.main(); return def; }\n",
+        loader: "js",
+      }));
+      builder.onLoad({ filter: /\.(ts|js|mts|mjs)$/ }, async (args) => {
+        const normalized = args.path.replaceAll("\\", "/");
+        if (!dirs.some((d) => normalized.startsWith(d))) return undefined;
+        const text = await Bun.file(args.path).text();
+        const callees = await contextFreeContentScriptCallees(args.path, text);
+        if (callees.length === 0) return undefined;
+        let out = text;
+        for (const { start, end } of [...callees].sort((a, b) => b.start - a.start)) {
+          out = `${out.slice(0, start)}__extkitDefineContentScriptNoCtx${out.slice(end)}`;
+        }
+        const head =
+          `import { defineContentScriptWithoutContext as __extkitDefineContentScriptNoCtx } from "virtual:extkit-content-script-no-context";\n` +
+          (polyfill ? `import "virtual:extkit-polyfill";\n` : "");
+        const loader = args.path.endsWith(".js") || args.path.endsWith(".mjs") ? "js" : "ts";
+        return { contents: head + out, loader };
       });
     },
   };

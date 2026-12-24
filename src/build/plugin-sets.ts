@@ -5,6 +5,7 @@ import type { BunPlugin } from "bun";
 import {
   createAliasPlugin,
   createAutoImportsPlugin,
+  createContentScriptNoContextPlugin,
   createExtensionAssetsPlugin,
   createJsoncPlugin,
   createMainWorldAssetsPlugin,
@@ -148,6 +149,7 @@ export async function createBuildPluginSets(
       ]
     : [];
   const scriptPluginsNoAssets = [
+    createContentScriptNoContextPlugin(config.entrypointsDir, Boolean(config.polyfill)),
     createAliasPlugin(config.alias),
     createAutoImportsPlugin(),
     createJsoncPlugin(),

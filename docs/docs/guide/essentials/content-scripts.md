@@ -46,6 +46,8 @@ main(ctx) {
 }
 ```
 
+**Size:** the context costs about 2 KB per content script. When `main` is written in place with no parameters (`main() {}`, `main: () => {}`), the build knows `ctx` cannot be used and leaves the context code out, so a small script stays small (a 2,479 B script measured 155 B). Write `main(ctx)` only when you use it. If you pass `main` by name (`main: run`), the build cannot tell, and keeps the context.
+
 In `extkit dev`, a saved content script is replaced in open tabs without a page reload. The old copy is invalidated first, so everything registered through `ctx` is cleaned up. Anything you attached some other way (a bare `setInterval`, a listener on a long-lived object) stays and runs twice. That is the usual reason a UI appears twice after a save.
 
 ## Matching and timing
