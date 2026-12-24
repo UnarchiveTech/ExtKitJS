@@ -42,6 +42,18 @@ extkit build (default) complete in 27.19ms -> dist/chrome-mv3 (5 files)
   UI payload estimate: JS=1.66 KB, CSS=0.00 KB
 ```
 
+## What changed since the last build
+
+Every production build writes a record next to the build folder, for example `dist/chrome-mv3.build-info.json` (never inside it, so it is not in your store zip). It holds the time, the extension version, the git commit, and the size of every file. The build prints one line from it:
+
+```
+  since the last build: 1 added, 2 changed (+1.2 KB)
+```
+
+The record also lists which files were added, removed and changed. `extkit dev` does not write it, because it rebuilds on every save.
+
+To keep the build before this one, set `keepPreviousBuild: true` in `extkit.config`. Each build then leaves the one before it as `dist/chrome-mv3-backup`. Only one earlier build is kept, and the folder is replaced on the next build. It is off by default, since it doubles the size of `dist/`.
+
 ## Other flags
 
 | Flag | Meaning |

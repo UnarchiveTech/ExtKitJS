@@ -40,7 +40,7 @@ export async function withOutDirLock<T>(outDir: string, fn: () => Promise<T>): P
   }
 }
 
-export async function swapStagedOutDir(stageDir: string, finalOutDir: string): Promise<void> {
+export async function swapStagedOutDir(stageDir: string, finalOutDir: string, keepPreviousAs?: string): Promise<void> {
   const backupDir = `${finalOutDir}.__extkit_prev_${process.pid}_${Date.now()}`;
   let movedExisting = false;
   if (existsSync(finalOutDir)) {
@@ -66,6 +66,12 @@ export async function swapStagedOutDir(stageDir: string, finalOutDir: string): P
     throw err;
   }
   if (movedExisting && existsSync(backupDir)) {
-    await rm(backupDir, { recursive: true, force: true }).catch(() => {});
+    if (keepPreviousAs) {
+      // Keep exactly one earlier build: the one before this is replaced.
+      await rm(keepPreviousAs, { recursive: true, force: true }).catch(() => {});
+      await rename(backupDir, keepPreviousAs).catch(() => rm(backupDir, { recursive: true, force: true }).catch(() => {}));
+    } else {
+      await rm(backupDir, { recursive: true, force: true }).catch(() => {});
+    }
   }
 }

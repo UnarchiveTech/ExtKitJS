@@ -173,6 +173,8 @@ export interface ExtkitConfig {
   alias?: Record<string, string>;
   /** i18n options (e.g., custom `localesDir` or `pruneUnused` dead key pruning) */
   i18n?: { localesDir?: string; pruneUnused?: boolean };
+  /** Keep the build before this one as "<outDir>-backup" (for example "dist/chrome-mv3-backup"). Off by default; one build back. */
+  keepPreviousBuild?: boolean;
   /** Performance byte budgets for production builds (skipped in dev mode) */
   performance?: { budgets?: PerformanceBudgetsConfig };
   /** Store and cross-browser checks that run after every build (see `ChecksConfig`). */
@@ -242,6 +244,7 @@ export interface ResolvedExtkitConfig {
   hooks: ExtkitHooks;
   alias: Record<string, string>;
   i18n?: { localesDir?: string; pruneUnused?: boolean };
+  keepPreviousBuild?: boolean;
   performance?: { budgets?: PerformanceBudgetsConfig };
   checks?: ChecksConfig;
   webExt?: WebExtConfig | undefined;
@@ -355,6 +358,8 @@ export interface BuildResult {
   entrypoints: DiscoveredEntrypoint[];
   outputs: string[];
   durationMs: number;
+  /** What changed compared with the build before this one (production builds only; absent for a first build). */
+  sincePrevious?: import("./build/build-info").BuildChange | undefined;
   pluginReport?: BuildPluginPassReport[] | undefined;
   stageTimings?: BuildStageTimings;
   permissionSources?: Record<string, string[]> | undefined;

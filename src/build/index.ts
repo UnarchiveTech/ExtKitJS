@@ -33,6 +33,7 @@ import { failingFindings, formatBuildFindings, runBuildChecks } from "./checks";
 export { compactDirCssSelectors, deduplicateSharedCssChunks } from "./css-post";
 export { createDevControlSnippetForTest } from "../dev/snippets";
 import { DEFAULT_OUT_ROOT, LEGACY_OUT_ROOT, outDirRoot, withOutDirLock, swapStagedOutDir } from "./out-dir";
+import { backupDirFor, buildInfoPath, createBuildInfo, listBuildFiles, readBuildInfo, type BuildChange } from "./build-info";
 import { findCaseMismatchImports } from "./case-mismatch";
 export { findCaseMismatchImports } from "./case-mismatch";
 export type { CaseMismatchFinding } from "./case-mismatch";
@@ -404,7 +405,30 @@ export async function buildExtension(
   }
 
   const tSwapStart = performance.now();
-  await swapStagedOutDir(stageDir, finalOutDir);
+  // A record of production builds, and what changed since the one before. Dev rebuilds on every save, so it skips this.
+  const keepRecord = !options.devReloadPort;
+  const filesBefore = keepRecord ? await listBuildFiles(finalOutDir) : {};
+  const infoBefore = keepRecord ? await readBuildInfo(finalOutDir) : undefined;
+  await swapStagedOutDir(stageDir, finalOutDir, config.keepPreviousBuild && keepRecord ? backupDirFor(finalOutDir) : undefined);
+  let sincePrevious: BuildChange | undefined;
+  if (keepRecord) {
+    try {
+      const info = await createBuildInfo({
+        rootDir: config.rootDir,
+        outDir: finalOutDir,
+        before: filesBefore,
+        previous: infoBefore,
+        browser: config.browser,
+        manifestVersion: config.manifestVersion,
+        version: String((manifest as { version?: unknown }).version ?? ""),
+        mode: config.mode,
+      });
+      sincePrevious = info.sincePrevious;
+      await Bun.write(buildInfoPath(finalOutDir), `${JSON.stringify(info, null, 2)}\n`);
+    } catch (e) {
+      console.warn(`[extkit] Could not write the build record: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const swapMs = Math.round((performance.now() - tSwapStart) * 100) / 100;
   const htmlRec = passCache?.get("html");
   if (cache && htmlRec && cache.crossBrowserHtml?.key !== crossBrowserKey) {
@@ -463,6 +487,7 @@ export async function buildExtension(
     entrypoints,
     outputs: finalOutputs,
     durationMs: Math.round((performance.now() - started) * 100) / 100,
+    ...(sincePrevious ? { sincePrevious } : {}),
     pluginReport,
     permissionSources,
     findings,

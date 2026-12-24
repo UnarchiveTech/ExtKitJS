@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { loadConfig, saveProjectDefaults } from "../../config";
 import { parsePlasmoTargetSpec } from "../../compat/plasmo";
 import type { CliContext } from "./context";
+import { describeChange } from "../../build/build-info";
 
 export async function runBuild(ctx: CliContext): Promise<void> {
   const { targetDir, browser, manifestVersion, all, matrix, analyze, debug, mode, filterEntrypoints, rawTarget, targetsList, dropConsole, vendorVersion, saveDefaults, copyIgnore, compileIgnore, affected, changedRaw } = ctx;
@@ -99,6 +100,7 @@ export async function runBuild(ctx: CliContext): Promise<void> {
         console.log(
           `extkit build (${b ?? "default"}${mv ? ` mv${mv}` : ""}) complete in ${result.durationMs}ms -> ${result.outDir} (${result.outputs.length} files)`,
         );
+        if (result.sincePrevious) console.log(`  ${describeChange(result.sincePrevious)}`);
       }
     if (analyze) {
       let total = 0;

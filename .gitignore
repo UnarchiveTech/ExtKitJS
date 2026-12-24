@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .extension/
+*.build-info.json
 dist-wxt/
 dist-extkit/
 .wxt/

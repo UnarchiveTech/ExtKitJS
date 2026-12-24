@@ -10,6 +10,7 @@ import { defineConfig } from "extkitjs";
 export default defineConfig({
   srcDir: "src",
   outDir: "build/{{browser}}", // default: dist/<browser>-mv<n>
+  keepPreviousBuild: true, // optional: keep the build before this one as dist/<browser>-mv<n>-backup
   browser: "chrome",
   manifestVersion: 3,
   bundler: "bun", // or "vite" escape hatch
