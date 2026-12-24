@@ -36,6 +36,8 @@ export interface WxtMigrateResult {
   isWxt: boolean;
   actions: WxtMigrationAction[];
   warnings: string[];
+  /** Things to do by hand after the migration; they are advice, not problems, so they are not warnings. */
+  manualSteps: string[];
 }
 
 export function isWxtProjectDir(rootDir: string): boolean {
@@ -243,6 +245,7 @@ export async function migrateWxtProject(
   const isWxt = isWxtProjectDir(absRoot);
   const actions: WxtMigrationAction[] = [];
   const warnings: string[] = [];
+  const manualSteps: string[] = [];
 
   if (!isWxt) {
     warnings.push("No wxt.config.* or entrypoints/ directory found.");
@@ -454,6 +457,23 @@ export async function migrateWxtProject(
             await writeFile(rootTsconfigPath, JSON.stringify(tsJson, null, 2) + "\n", "utf8");
           }
         }
+      }
+    } catch { /* ignore */ }
+  }
+
+  // WXT's generated tsconfig lives in .wxt/; extkit's is .extkit/tsconfig.json (written by `extkit prepare` and by a build).
+  if (existsSync(rootTsconfigPath)) {
+    try {
+      const tsRaw = await readFile(rootTsconfigPath, "utf8");
+      const wxtTsconfigRe = /"(?:\.\/)?\.wxt\/tsconfig\.json"/g;
+      if (wxtTsconfigRe.test(tsRaw)) {
+        actions.push({
+          kind: "transform",
+          from: rootTsconfigPath,
+          to: rootTsconfigPath,
+          description: 'Point tsconfig.json "extends" at ./.extkit/tsconfig.json (extkit prepare generates it)',
+        });
+        if (!dryRun) await writeFile(rootTsconfigPath, tsRaw.replace(/"(?:\.\/)?\.wxt\/tsconfig\.json"/g, '"./.extkit/tsconfig.json"'), "utf8");
       }
     } catch { /* ignore */ }
   }
@@ -733,6 +753,20 @@ export const i18n = { t: (k) => k, getUILanguage: () => "en" };
   }
 
   if (isWxt) {
+    try {
+      const finalPkg = JSON.parse(await readFile(join(absRoot, "package.json"), "utf8")) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const wxtPackages = Object.keys({ ...finalPkg.dependencies, ...finalPkg.devDependencies }).filter(
+        (n) => n === "wxt" || n.startsWith("@wxt-dev/"),
+      );
+      if (wxtPackages.length > 0) {
+        manualSteps.push(
+          `package.json still lists ${wxtPackages.join(", ")}. They are kept because other code may still import from them; remove them once the build passes.`,
+        );
+      }
+    } catch { /* no readable package.json */ }
     const dep = await ensureExtkitDependency(absRoot, dryRun);
     if (dep) actions.push(dep);
     const solid = await ensureSolidToolchain(absRoot, dryRun);
@@ -745,5 +779,6 @@ export const i18n = { t: (k) => k, getUILanguage: () => "en" };
     isWxt,
     actions,
     warnings,
+    manualSteps,
   };
 }

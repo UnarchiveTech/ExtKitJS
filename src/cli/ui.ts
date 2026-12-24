@@ -244,6 +244,35 @@ export function formatParityReport(report: BuildParityReport, c: AnsiPalette = c
   return lines.join("\n");
 }
 
+/**
+ * The files a migration changed, copied and removed. Most migrators report what they did as `actions` (create /
+ * transform / copy) and not as file lists; without counting those the summary says "0 changed" for a project that was
+ * rewritten.
+ */
+export function migrationFileLists(
+  res: object,
+  alsoChanged: string[] = [],
+): { changedFiles: string[]; copiedFiles: string[]; removedFiles: string[] } {
+  const r = res as {
+    actions?: Array<{ kind: string; to: string; description?: string }>;
+    changedFiles?: string[];
+    copiedFiles?: string[];
+    removedFiles?: string[];
+  };
+  const actions = r.actions ?? [];
+  const isRemoval = (a: { description?: string }) => /^Remove /i.test(a.description ?? "");
+  const unique = (items: string[]) => [...new Set(items)];
+  return {
+    changedFiles: unique([
+      ...(r.changedFiles ?? []),
+      ...actions.filter((a) => (a.kind === "create" || a.kind === "transform") && !isRemoval(a)).map((a) => a.to),
+      ...alsoChanged,
+    ]),
+    copiedFiles: unique([...(r.copiedFiles ?? []), ...actions.filter((a) => a.kind === "copy").map((a) => a.to)]),
+    removedFiles: unique([...(r.removedFiles ?? []), ...actions.filter(isRemoval).map((a) => a.to)]),
+  };
+}
+
 export function formatMigrateReport(
   framework: SourceFramework,
   res: {

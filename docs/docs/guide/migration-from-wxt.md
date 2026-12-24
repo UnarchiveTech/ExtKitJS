@@ -23,6 +23,8 @@ bunx extkitjs migrate . --write
 bun add -D extkitjs
 ```
 
+For a WXT project the migration also points `tsconfig.json` at `./.extkit/tsconfig.json` (instead of `./.wxt/tsconfig.json`; `extkit prepare` or a build generates it), adds `extkitjs` to `devDependencies` at the version you are running, and prints the summary of files it changed, copied and removed. `wxt` and any `@wxt-dev/*` modules stay in `devDependencies` on purpose, because other code may still import from them; the migration warns about them, and you remove them once the build passes.
+
 *(If you want to specify the source framework explicitly, pass `--from wxt`, `--from plasmo`, `--from extension`, `--from crxjs`, `--from vite-web-extension`, `--from bedframe`, `--from webextension-toolbox`, `--from chrome-extension-boilerplate`, `--from parcel`, or `--from rollup-chrome-extension`.)*
 
 ### Step 3: Generate types & run your extension

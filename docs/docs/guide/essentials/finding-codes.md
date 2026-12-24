@@ -12,7 +12,7 @@ bunx extkitjs doctor --json         # checks:   [{ name, status, message, fix? }
 - **`info`** never fails.
 - Doctor checks are `pass`, `warn` or `fail`; only `fail` makes `extkit doctor` exit non-zero.
 
-`src/quality/index.ts` and `src/quality/store-risk.ts` currently emit **56** distinct codes. **15** of them can block `pack` or `publish`; the other 41 are advisory and never stop a release.
+`src/quality/index.ts` and `src/quality/store-risk.ts` currently emit **57** distinct codes. **15** of them can block `pack` or `publish`; the other 42 are advisory and never stop a release.
 
 The audit reads the built `manifest.json` when one exists (otherwise the config manifest), scans source files for API use, and validates the manifest schema. API detection strips comments and string literals, but the `eval` and remote-URL checks run on the raw file text - a mention inside a comment or string can still trigger them. Wrapper code the scanner cannot see through (for example `const { tabs } = browser` re-exported from another module) is reported conservatively.
 
@@ -386,6 +386,12 @@ The audit reads the built `manifest.json` when one exists (otherwise the config 
 **Cause:** the Firefox build lists `userScripts` in `permissions`. In Firefox it is an optional-only permission (Chrome treats it as an install-time one).
 
 **Fix:** move it to `optional_permissions` for the Firefox build and call `browser.permissions.request({ permissions: ["userScripts"] })` from a user gesture before `registerUserScript()` or `executeUserScript()`.
+
+### `FIREFOX_DATA_COLLECTION` - warn
+
+**Cause:** the Firefox build has no `browser_specific_settings.gecko.data_collection_permissions`. addons.mozilla.org has required this declaration from every new extension since 3 November 2025 and rejects the upload without it. Extensions that were already listed before that date are not affected.
+
+**Fix:** set it in `manifest.browser_specific_settings.gecko` in `extkit.config`: `data_collection_permissions: { required: ["none"] }` if the extension collects no data, otherwise list the categories it collects. It needs Firefox 140 or later (Firefox for Android 142). extkit does not add it for you, because it is a statement about your extension's data use.
 
 ### `FIREFOX_MATCH_PATTERN_PORT` - warn
 

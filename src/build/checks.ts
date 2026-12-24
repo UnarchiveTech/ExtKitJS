@@ -38,6 +38,7 @@ export const FINDING_GUIDE: Record<string, Guide> = {
   MISSING_ICON_128: { rule: "The Chrome Web Store and Edge Add-ons require a 128 px icon", fix: 'Add a 128x128 PNG as "128" in `icons`, or let the auto-icons module generate the sizes.' },
   SHRINK_PREVIEW: { rule: "A permission nothing uses widens what users must trust, but a wrapper library can hide a real use", fix: "Check that none is used through a wrapper, then run `extkit audit --fix --shrink`." },
   SHRINK_NOTHING: { rule: "No declared permission looks unused", fix: "Nothing to change; run it again after removing code that used a permission." },
+  FIREFOX_DATA_COLLECTION: { rule: "addons.mozilla.org requires a data collection declaration (data_collection_permissions) from every new extension, since 3 November 2025", fix: 'Add `browser_specific_settings.gecko.data_collection_permissions`: { required: ["none"] } when nothing is collected, or list the categories.' },
   MV3_EVAL_BLOCKED: { rule: "MV3 extension-pages CSP blocks eval and new Function", fix: "Replace `eval` / `new Function` with plain code or JSON.parse; load templates at build time." },
   CSP_UNSAFE_EVAL: { rule: "MV3 content_security_policy cannot contain 'unsafe-eval'", fix: "Remove `unsafe-eval` from `content_security_policy.extension_pages`." },
   REMOTE_SCRIPT_URL: { rule: `${CWS}: no remotely hosted code`, fix: "Bundle the script into the extension instead of loading it from a URL." },

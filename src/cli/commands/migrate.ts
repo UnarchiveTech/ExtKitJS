@@ -1,7 +1,7 @@
 // `extkit migrate`: split out of cli.ts.
 import { createInterface } from "node:readline/promises";
 import { detectSourceFramework, migrateBedframeProject, migrateCrxjsProject, migrateExtensionJsProject, migrateViteWebExtProject, resolveExtensionPackageRoot } from "../../migrate/extensionjs-migrate";
-import { formatMigrateReport, printReport } from "../ui";
+import { formatMigrateReport, migrationFileLists, printReport } from "../ui";
 import { migrateBoilerplateProject } from "../../migrate/boilerplate-migrate";
 import { migrateParcelProject } from "../../migrate/parcel-migrate";
 import { migratePlasmoProject } from "../../compat/plasmo";
@@ -77,7 +77,7 @@ export async function runMigrate(ctx: CliContext): Promise<void> {
   const outputDir = await applyOutputDirChoice(effectiveTargetDir, sourceFramework, outputChoice, cliDryRun);
   const merged = {
     ...res,
-    changedFiles: [...((res as { changedFiles?: string[] }).changedFiles ?? []), ...outputDir.changedFiles],
+    ...migrationFileLists(res, outputDir.changedFiles),
     warnings: [...((res as { warnings?: string[] }).warnings ?? []), ...outputDir.warnings],
     manualSteps: [...((res as { manualSteps?: string[] }).manualSteps ?? []), ...outputDir.manualSteps],
   };

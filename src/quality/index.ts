@@ -801,6 +801,17 @@ export async function auditExtension(
             message: `"userScripts" is an optional-only permission in Firefox: declare it in "optional_permissions" and request it with permissions.request() before calling userScripts.register() or execute().`,
           });
         }
+        // addons.mozilla.org has required a data collection declaration from every new extension since 3 November 2025.
+        const bss = m.browser_specific_settings as { gecko?: { data_collection_permissions?: unknown } } | undefined;
+        if (bss?.gecko?.data_collection_permissions === undefined) {
+          findings.push({
+            level: "warn",
+            code: "FIREFOX_DATA_COLLECTION",
+            file: "manifest.json",
+            message: `browser_specific_settings.gecko.data_collection_permissions is not set. addons.mozilla.org requires it for every new extension (since 3 November 2025) and rejects the upload without it.`,
+            fix: `Add it to \`manifest.browser_specific_settings.gecko\` in extkit.config: { required: ["none"] } if the extension collects no data, otherwise list the categories (for example "browsingActivity"). It needs Firefox 140 or later.`,
+          });
+        }
         // Firefox 153 split file:// access into its own permission, off by default even for installed extensions.
         const contentMatches = Array.isArray(m.content_scripts)
           ? (m.content_scripts as Array<{ matches?: unknown | undefined }>).flatMap((c) => (Array.isArray(c?.matches) ? c.matches : []))
