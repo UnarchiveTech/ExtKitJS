@@ -1,0 +1,25 @@
+{
+  "name": "create-extkitjs",
+  "version": "1.0.0-canary.0",
+  "description": "Start a browser extension with ExtKitJS: bun create extkitjs my-ext",
+  "license": "MIT",
+  "author": "UnarchiveTech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/UnarchiveTech/ExtKitJS.git",
+    "directory": "packages/create-extkitjs"
+  },
+  "homepage": "https://unarchivetech.github.io/ExtKitJS/",
+  "keywords": ["browser-extension", "chrome-extension", "firefox-addon", "create", "scaffold", "extkitjs"],
+  "type": "module",
+  "bin": {
+    "create-extkitjs": "./index.mjs"
+  },
+  "files": ["index.mjs", "README.md", "LICENSE"],
+  "dependencies": {
+    "extkitjs": "^1.0.0-canary.1"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "added": [
+    "extkit.config.ts",
+    "public/icon.png",
+    "public/rules/test.json"
+  ],
+  "removed": [],
+  "changed": {
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"permissions\": [\n    \"declarativeNetRequest\"\n  ],\n  \"declarative_net_request\": {\n    \"rule_resources\": [\n      {\n        \"id\": \"ruleset_1\",\n        \"enabled\": true,\n        \"path\": \"rules/test.json\"\n      }\n    ]\n  },\n  \"name\": \"With declarative net request\",\n  \"version\": \"0.0.1\",\n  \"description\": \"Using DelcarativeNetRequest rules\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-dnr\",\n  \"displayName\": \"With declarative net request\",\n  \"version\": \"0.0.1\",\n  \"description\": \"Using DelcarativeNetRequest rules\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"afk\",\n    \"louisgv\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"workspace:*\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/node\": \"20.11.5\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\"\n    ],\n    \"permissions\": [\n      \"declarativeNetRequest\"\n    ],\n    \"declarative_net_request\": {\n      \"rule_resources\": [\n        {\n          \"id\": \"ruleset_1\",\n          \"enabled\": true,\n          \"path\": \"~rules/test.json\"\n        }\n      ]\n    }\n  }\n}\n",
+    "public/rules/test.json": "[\n    {\n      \"id\" : 1,\n      \"priority\": 1,\n      \"action\" : {\n        \"type\" : \"block\"\n      },\n      \"condition\" : {\n        \"urlFilter\" : \"*://example.com/*\",\n        \"resourceTypes\" : [\"main_frame\", \"sub_frame\", \"stylesheet\", \"script\", \"image\", \"font\", \"object\", \"xmlhttprequest\", \"ping\", \"csp_report\", \"media\", \"websocket\", \"webtransport\", \"webbundle\", \"other\"]\n      }\n    }\n]"
+  }
+}

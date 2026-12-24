@@ -1,0 +1,123 @@
+# Migrating from WXT
+
+Moving an existing extension from **WXT**, **Plasmo**, **Extension.js**, **CRXJS**, or **Vite Web Extension** takes three commands. ExtKitJS inspects your project, rewrites config and imports safely, and sets up TypeScript types automatically.
+
+## The 3-Step Migration
+
+### Step 1: Preview what will change (`--dry-run`)
+
+Run this inside your project folder (or pass the folder path). Nothing is modified yet:
+
+```bash
+bunx extkitjs migrate . --dry-run
+```
+
+`extkit` auto-detects your current framework and prints every file it plans to create or update, plus any warnings.
+
+### Step 2: Apply the migration (`--write`)
+
+Once the preview looks good, write the changes:
+
+```bash
+bunx extkitjs migrate . --write
+bun add -D extkitjs
+```
+
+*(If you want to specify the source framework explicitly, pass `--from wxt`, `--from plasmo`, `--from extension`, `--from crxjs`, `--from vite-web-extension`, `--from bedframe`, `--from webextension-toolbox`, `--from chrome-extension-boilerplate`, `--from parcel`, or `--from rollup-chrome-extension`.)*
+
+### Step 3: Generate types & run your extension
+
+```bash
+bunx extkit prepare
+bunx extkit dev --open
+```
+
+`extkit prepare` generates `.extkit/types/` for `#imports` autocomplete, and `extkit dev --open` builds your extension and opens a browser with it loaded.
+
+---
+
+## Framework-Specific Notes
+
+### Migrating from WXT
+
+Most WXT projects work almost identically in `extkit`:
+
+* **Check before migrating (optional):** Run `bunx extkit check-wxt .` to spot any Vite-only plugins and see 1-to-1 Bun equivalents.
+* **`wxt.config.ts` & `entrypoints/`:** Kept compatible (`manifest`, `modules`, `hooks`, `publicDir`, `entrypointsDir`, `filterEntrypoints`, `outDirTemplate`, `webExt`).
+* **Shadow DOM UI (`createShadowRootUi`):** Both WXT's `(ctx, options)` and `extkit`'s `(options)` signatures are supported. For `cssInjectionMode: "ui"`, import CSS with `?inline` and pass it via `css`:
+
+```ts
+import uiCss from "./style.css?inline";
+
+const ui = createShadowRootUi({
+  name: "my-widget",
+  anchor: "#root",
+  css: uiCss,
+  onMount(container) { /* mount UI */ },
+});
+ui.mount();
+```
+
+* **Global `browser` in Chrome MV2 (`polyfill`):** If your code calls `globalThis.browser` without importing it, enable `polyfill: true` in `extkit.config.ts`:
+
+```ts
+export default defineConfig({
+  polyfill: true,
+});
+```
+
+### Migrating from Plasmo
+
+`extkit` supports both **zero-move builds** (building your Plasmo folder as-is) and **full migration** (`--from plasmo --write`):
+
+* **Content Script UI (CSUI):** `contents/*.tsx` exports like `config`, `getStyle`, `getInlineAnchor`, `getInlineAnchorList`, `getOverlayAnchor`, `getOverlayAnchorList`, `watchOverlayAnchor`, `getShadowHostId`, `mountShadowHost`, and `getRootContainer` are supported automatically.
+* **Storage & Messaging:** `@plasmohq/storage`, `@plasmohq/messaging` (`sendToBackground`, `sendToContentScript`, `relay`, `sendToBackgroundViaRelay`, `useMessage`, `usePort`, `useMessageRelay`), `@plasmohq/persistent`, `@plasmohq/use-hashed-state`, `@plasmohq/selector`, and `@plasmohq/permission-ui` are mapped automatically.
+* **`background/messages/*.ts` & `background/ports/*.ts`:** Auto-discovered and wired into the background worker.
+* **Environment variables & multi-target builds:** `PLASMO_PUBLIC_*` variables are inlined at build time (and typed by `extkit prepare`), and `package.json#targets` (e.g. `["chrome-mv3", "firefox-mv2"]`) works with `extkit build`.
+* **`.parcelrc` note:** If your project has a custom `.parcelrc`, `extkit` warns you to port custom Parcel transforms to `extkit.config.ts` `plugins`.
+
+### Migrating from Extension.js
+
+Always run `migrate --from extension --write` first so `extkit` converts your root `manifest.json`, `pages/`, and `scripts/` into `extkit.config.ts` and `entrypoints/`:
+
+```bash
+bunx extkitjs migrate . --from extension --write
+bunx extkit dev --open
+```
+
+* **Custom folders:** If you prefer keeping custom `scripts/`, `pages/`, or `public/` folders, set `folders` in `extkit.config.ts`:
+
+```ts
+export default defineConfig({
+  folders: { scripts: "scripts", pages: "pages", public: "public" },
+});
+```
+
+* **Live session commands:** `extkit dev` runs a local control bridge so you can run `extkit reload`, `extkit logs`, `extkit eval`, `extkit navigate`, and `extkit storage` just like in Extension.js.
+* **Custom Rspack config:** If `extension.config.*` contains custom Rspack hooks, `extkit` warns you so you can port them to `extkit.config.ts` `plugins` or set `bundler: "vite"`.
+
+### Migrating from CRXJS or Vite Web Extension
+
+```bash
+# CRXJS
+bunx extkitjs migrate . --from crxjs --write
+
+# vite-plugin-web-extension
+bunx extkitjs migrate . --from vite-web-extension --write
+```
+
+If you rely on a Vite-only plugin that doesn't have a Bun plugin equivalent yet, wrap it with `fromVitePlugin()` in `extkit.config.ts` or set `bundler: "vite"`.
+
+---
+
+## Troubleshooting
+
+* **TypeScript complains about `#imports`:** Run `bunx extkit prepare` to regenerate `.extkit/types/imports.d.ts`.
+* **Unclear what's wrong in your setup:** Run `bunx extkit doctor` - it checks your Bun version, browser executables, config, and generated types in one command.
+* **Want to verify your migrated build matches your old output?** Run `bunx extkit parity <oldOutDir> <newOutDir>` to compare manifests and emitted files.
+
+## See also
+
+- [extkit migrate](/cli/migrate)
+- [Compatibility Matrix (WXT / Plasmo / Extension.js)](/guide/compatibility-matrix)
+- [Migration Case Studies](/guide/case-studies)

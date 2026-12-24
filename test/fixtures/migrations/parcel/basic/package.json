@@ -1,0 +1,12 @@
+{
+  "name": "parcel-basic",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "parcel watch manifest.json --host localhost",
+    "build": "parcel build manifest.json"
+  },
+  "devDependencies": {
+    "@parcel/config-webextension": "^2.13.0",
+    "parcel": "^2.13.0"
+  }
+}

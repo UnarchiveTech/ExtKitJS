@@ -1,0 +1,266 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: ${{ matrix.os }} / bun ${{ matrix.bun }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        bun: ["1.5.0"]
+        include:
+          # Early warning for upstream Bun changes; never blocks.
+          - os: ubuntu-latest
+            bun: latest
+    env:
+      GIT_DEFAULT_HASH: sha256
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ matrix.bun }}
+
+      - name: Install dependencies
+        run: |
+          bun install
+          bun install --cwd examples/react-mv3
+          bun install --cwd bench/fixture
+
+      - name: Build dist + declarations
+        run: bun run build:cli
+
+      - name: Typecheck
+        run: bun run typecheck:tsc
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Run tests with coverage floor
+        run: bun run coverage
+        continue-on-error: ${{ matrix.bun == 'latest' }}
+
+      - name: Smoke test compiled CLI
+        run: bun dist/cli.js --version
+
+  e2e-chrome:
+    name: e2e / real Chrome (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Live reload goes through the browser's own DevTools and the file system, which differ on each system.
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: bun install
+
+      # The runners come with Chrome. On Linux it is found on the PATH; on macOS and Windows extkit looks in the usual places.
+      - name: Run Chrome end-to-end test
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+            "$CHROME_PATH" --version
+          fi
+          bun run test:e2e
+
+      # Live reload in a real Chrome: a content script update reaches an open tab and survives a refresh, and saving
+      # the config reloads the extension without switching it off. Needs the Chrome above.
+      - name: Run dev live-reload end-to-end tests
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          fi
+          bun run test:e2e:dev
+
+  # Edge ships on all three runner images. This runs the "dev starts the browser" checks (reload, navigate, eval) in it.
+  e2e-edge:
+    name: e2e / real Edge (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows once failed here (a live content-script update did not reach the open tab; Chrome on Windows passed).
+        # It has passed since the wait for a cold browser's DevTools port went to 30s. If it fails again, the dev server
+        # now prints when no extension is connected: read that line in this job's log.
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Which Edge is this
+        run: |
+          bun -e '
+            import { findBrowserExecutable } from "./src";
+            const exe = findBrowserExecutable("edge");
+            console.log("Edge found at:", exe);
+            if (exe) {
+              const cmd = process.platform === "win32"
+                ? ["powershell", "-NoProfile", "-Command", "(Get-Item \"" + exe + "\").VersionInfo.ProductVersion"]
+                : [exe, "--version"];
+              const p = Bun.spawnSync(cmd);
+              console.log("Edge version:", p.stdout.toString().trim() || p.stderr.toString().trim());
+            }
+          '
+
+      - name: Run dev live-reload, navigate and eval in Edge
+        run: bun run test:e2e:edge
+
+  e2e-firefox:
+    name: e2e / real Firefox (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: bun install
+
+      # extkit downloads its own Firefox (checked against Mozilla's published hashes) into its cache; the test runs it headless.
+      - name: Run Firefox dev live-reload end-to-end test
+        # A runner has no display, and blocks the user namespaces Firefox's sandbox needs. Bun starts child processes with the
+        # environment it had at launch, so these are set here and not only inside the test.
+        env:
+          MOZ_HEADLESS: "1"
+          MOZ_DISABLE_CONTENT_SANDBOX: "1"
+          MOZ_DISABLE_GMP_SANDBOX: "1"
+          MOZ_DISABLE_RDD_SANDBOX: "1"
+          MOZ_DISABLE_SOCKET_PROCESS_SANDBOX: "1"
+        run: bun run test:e2e:firefox
+
+  e2e-safari:
+    name: e2e / Safari (Xcode)
+    # Wait for the main test job, so at most four macOS jobs are asking for a runner at once. macOS runners are scarce, and a
+    # job that no runner picks up within about 15 minutes is cancelled by GitHub, which is not a test failure.
+    needs: test-and-build
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Convert a Safari build and compile the app with Xcode
+        run: |
+          xcodebuild -version
+          EXTKIT_E2E=1 bun test test/e2e/safari.e2e.test.ts
+
+  node-launcher:
+    name: Node launcher (npx path)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun (to build dist)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Build
+        run: |
+          bun install
+          bun run build:cli
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Launcher explains how to install Bun when it is missing
+        run: |
+          NODE_BIN="$(command -v node)"
+          set +e
+          OUT="$(env -i PATH=/usr/bin:/bin HOME=/nonexistent "$NODE_BIN" bin/extkit.mjs --version 2>&1)"
+          CODE=$?
+          set -e
+          echo "$OUT"
+          test "$CODE" -eq 127
+          echo "$OUT" | grep -q "needs the Bun runtime"
+
+      - name: Launcher runs the CLI through Node when Bun is available
+        run: |
+          node bin/extkit.mjs --version
+          node bin/extkit.mjs build examples/chrome-mv3-basic
+          test -f examples/chrome-mv3-basic/.extension/chrome-mv3/manifest.json
+
+  templates:
+    name: Every init template installs and builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install and build
+        run: |
+          bun install
+          bun run build:cli
+
+      - name: Scaffold, install from a packed tarball, and build each template
+        run: bun run test:e2e:templates
+

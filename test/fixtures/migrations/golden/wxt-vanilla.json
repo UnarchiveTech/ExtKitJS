@@ -1,0 +1,10 @@
+{
+  "added": [
+    "extkit.config.ts"
+  ],
+  "removed": [],
+  "changed": {
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({});\n",
+    "package.json": "{\n  \"name\": \"wxt-starter\",\n  \"version\": \"0.0.0\",\n  \"private\": true,\n  \"description\": \"manifest.json description\",\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"dev:firefox\": \"extkit dev -b firefox\",\n    \"build\": \"extkit build\",\n    \"build:firefox\": \"extkit build -b firefox\",\n    \"zip\": \"extkit pack\",\n    \"zip:firefox\": \"extkit pack -b firefox\",\n    \"compile\": \"tsc --noEmit\",\n    \"postinstall\": \"extkit prepare\"\n  },\n  \"devDependencies\": {\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"^5.9.3\",\n    \"vite\": \"^8.1.5\",\n    \"web-ext\": \"^10.5.0\",\n    \"wxt\": \"^0.21.3\"\n  }\n}\n"
+  }
+}

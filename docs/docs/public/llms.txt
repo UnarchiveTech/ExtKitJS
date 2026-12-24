@@ -1,0 +1,91 @@
+# ExtKitJS - Bun-Native Web Extension Framework (v1.0.0-canary.1)
+
+> Website: https://extkitjs.dev
+> Docs: https://docs.extkitjs.dev
+> Fast, batteries-included browser extension framework powered by Bun 1.5+ and oxc-parser.
+> Targets Chrome (MV3/MV2), Firefox (MV3/MV2, .xpi), and Safari WebExtensions.
+
+## Documentation Map
+
+- Home: /
+- Introduction: /guide/introduction
+- Your First Extension: /guide/first-extension
+- Troubleshooting: /guide/troubleshooting
+- Project Structure: /guide/essentials/project-structure
+- Assets & URLs: /guide/essentials/assets-and-urls
+- Manifest & Permissions: /guide/essentials/manifest-and-permissions
+- Safari: /guide/essentials/safari
+- Control Bridge & Live Commands: /guide/essentials/control-bridge
+- Analytics (`extkitjs/analytics` / `#analytics`): /analytics
+- Migrating from Plasmo: /guide/migration-from-plasmo
+- Migrating from Extension.js: /guide/migration-from-extensionjs
+- Migrating from CRXJS, Vite Web Extension, or Bedframe: /guide/migration-from-crxjs
+- Migration Case Studies: /guide/case-studies
+- Compatibility Matrix (WXT / Plasmo / Extension.js): /guide/compatibility-matrix
+- Why not WXT?: /guide/why-not-wxt
+- Why not Plasmo?: /guide/why-not-plasmo
+- Why not Extension.js?: /guide/why-not-extensionjs
+- Why not CRXJS?: /guide/why-not-crxjs
+- Stability and versioning: /guide/stability
+- Installation & CLI Setup: /guide/installation
+- How It Works: /guide/how-it-works
+- Upgrading: /guide/upgrading
+- Benchmarks (WXT vs extkit): /guide/benchmarks
+- Entrypoints & Manifest: /guide/essentials/entrypoints
+- Entrypoint Reference: /guide/essentials/entrypoint-reference
+- Content Scripts: /guide/essentials/content-scripts
+- Testing: /guide/essentials/testing
+- Publishing: /guide/essentials/publishing
+- Environment Variables & Build Constants: /guide/essentials/environment-variables
+- TypeScript: /guide/essentials/typescript
+- Command line overview: /cli/
+- extkit init: /cli/init
+- extkit dev: /cli/dev
+- extkit build: /cli/build
+- extkit pack: /cli/pack
+- extkit audit: /cli/audit
+- extkit doctor: /cli/doctor
+- extkit migrate: /cli/migrate
+- extkit start and preview: /cli/preview
+- extkit prepare, env, clean, listing: /cli/project-commands
+- Control a running dev session (reload, logs, eval): /cli/session
+- Inspect and verify a build (inspect, parity, smoke): /cli/verify
+- extkit install-browser and install-device: /cli/install
+- extkit bundle: /cli/bundle
+- extkit safari: /cli/safari
+- extkit devices, compat, mcp, telemetry, check: /cli/tools
+- FAQ: /guide/faq
+- Target Browsers & Manifest Versions: /guide/essentials/target-browsers
+- Configuration & Hooks: /guide/essentials/configuration
+- Build checks (store and cross-browser findings on every build): /guide/essentials/build-checks
+- Modules (auto-icons, analytics, i18n, write your own): /guide/essentials/modules
+- Showcase and how to add your extension: /guide/showcase
+- Sharing code with content scripts (`format: "esm"`): /guide/essentials/content-script-esm
+- AI Access (llms.txt, skill, Context7, live control): /guide/essentials/ai-access
+- MCP Server (`extkit mcp --serve`): /guide/essentials/mcp-server
+- Browser MCP Servers (Chrome, Firefox and Safari servers with ExtKit): /guide/essentials/browser-mcp-servers
+- Frontend Frameworks (React, Vue, Svelte, Solid, Tailwind, UnoCSS): /guide/essentials/frontend-frameworks
+- Dev Server & Live Reload: /guide/essentials/dev-and-testing
+- Audit & Doctor Finding Codes: /guide/essentials/finding-codes
+- Environment & Store Credentials: /guide/essentials/environment-and-credentials
+- Migrating to ExtKitJS (all ten supported tools): /guide/migration-overview
+- Migrating from WXT: /guide/migration-from-wxt
+- Storage (`storage.defineItem`): /storage
+- Internationalization (`i18n.t`): /i18n
+- W3C WebMCP (`defineAgentTool`): /webmcp
+- Typed RPC & Declarative Net Request (`*.rpc.ts`, `*.dnr.ts`): /rpc-and-dnr
+- WebAssembly (`.wasm`): /wasm
+- Examples & Recipes: /examples
+- API Reference (`extkitjs`, `extkitjs/client`, `extkitjs/frameworks`): /api/
+
+## CLI Quick Reference
+
+- `extkit init [dir] --template <vanilla-ts|react-ts|webmcp>`
+- `extkit dev [dir] --browser <chrome|firefox> --mv <2|3> --open`
+- `extkit build [dir] --browser <chrome|firefox|safari> --mv <2|3>`
+- `extkit pack [dir] --browser <chrome|firefox|safari> --mv <2|3>`
+- `extkit test [dir]`
+- `extkit audit [dir] --prev <old-manifest.json>`
+- `extkit prepare [dir]`
+- `extkit mcp [dir] [--serve]`
+- `extkit check-wxt [wxt-dir]`

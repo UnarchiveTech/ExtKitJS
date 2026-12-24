@@ -1,0 +1,83 @@
+name: Mirror to GitLab & Codeberg
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - "*"
+  # Run by hand with "force" ticked after history on main was rewritten; pushes stay non-force otherwise.
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Overwrite the mirrors' history with this branch (after a rewrite of main)
+        type: boolean
+        default: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    env:
+      GIT_DEFAULT_HASH: sha256
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Sync to GitLab
+        if: ${{ vars.MIRROR_GITLAB_REPO != '' }}
+        env:
+          MIRROR_GITLAB_TOKEN: ${{ secrets.MIRROR_GITLAB_TOKEN }}
+          MIRROR_GITLAB_REPO: ${{ vars.MIRROR_GITLAB_REPO }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ -z "$MIRROR_GITLAB_TOKEN" ]; then
+            echo "MIRROR_GITLAB_TOKEN not set; skipping GitLab mirror."
+            exit 0
+          fi
+          REMOTE_URL="https://${MIRROR_GITLAB_REPO}"
+          AUTH=$(printf 'oauth2:%s' "$MIRROR_GITLAB_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$AUTH"
+          gitx() { git -c "http.extraheader=Authorization: Basic ${AUTH}" "$@"; }
+          REF="${GITHUB_REF}"
+          LOCAL_SHA=$(git rev-parse HEAD)
+          REMOTE_SHA=$(gitx ls-remote "$REMOTE_URL" "$REF" | awk '{print $1}')
+          if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+            echo "GitLab already up to date at $LOCAL_SHA"
+            exit 0
+          fi
+          if [ "$FORCE" = "true" ]; then
+            gitx push --force "$REMOTE_URL" "HEAD:${REF}" --tags
+          else
+            gitx push "$REMOTE_URL" "HEAD:${REF}" --tags
+          fi
+
+      - name: Sync to Codeberg
+        if: ${{ vars.MIRROR_CODEBERG_REPO != '' }}
+        env:
+          MIRROR_CODEBERG_TOKEN: ${{ secrets.MIRROR_CODEBERG_TOKEN }}
+          MIRROR_CODEBERG_REPO: ${{ vars.MIRROR_CODEBERG_REPO }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ -z "$MIRROR_CODEBERG_TOKEN" ]; then
+            echo "MIRROR_CODEBERG_TOKEN not set; skipping Codeberg mirror."
+            exit 0
+          fi
+          REMOTE_URL="https://${MIRROR_CODEBERG_REPO}"
+          AUTH=$(printf 'x-access-token:%s' "$MIRROR_CODEBERG_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$AUTH"
+          gitx() { git -c "http.extraheader=Authorization: Basic ${AUTH}" "$@"; }
+          REF="${GITHUB_REF}"
+          LOCAL_SHA=$(git rev-parse HEAD)
+          REMOTE_SHA=$(gitx ls-remote "$REMOTE_URL" "$REF" | awk '{print $1}')
+          if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+            echo "Codeberg already up to date at $LOCAL_SHA"
+            exit 0
+          fi
+          if [ "$FORCE" = "true" ]; then
+            gitx push --force "$REMOTE_URL" "HEAD:${REF}" --tags
+          else
+            gitx push "$REMOTE_URL" "HEAD:${REF}" --tags
+          fi

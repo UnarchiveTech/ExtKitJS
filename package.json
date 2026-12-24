@@ -1,0 +1,151 @@
+{
+  "name": "extkitjs",
+  "version": "1.0.0-canary.1",
+  "description": "Bun-native cross-browser extension development framework",
+  "homepage": "https://extkitjs.dev",
+  "license": "MIT",
+  "author": "UnarchiveTech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/UnarchiveTech/ExtKitJS.git"
+  },
+  "bugs": {
+    "url": "https://github.com/UnarchiveTech/ExtKitJS/issues"
+  },
+  "keywords": [
+    "browser-extension",
+    "webextension",
+    "chrome-extension",
+    "firefox-addon",
+    "safari-web-extension",
+    "manifest-v3",
+    "bun",
+    "extkit",
+    "extkitjs"
+  ],
+  "files": [
+    "bin",
+    "dist",
+    "skills",
+    "README.md",
+    "MIGRATION.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./frameworks": {
+      "types": "./dist/frameworks.d.ts",
+      "default": "./dist/frameworks.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./storage": {
+      "types": "./dist/storage.d.ts",
+      "default": "./dist/storage.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "default": "./dist/analytics.js"
+    },
+    "./test": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./playwright": {
+      "types": "./dist/playwright.d.ts",
+      "default": "./dist/playwright.js"
+    },
+    "./modules": {
+      "types": "./dist/modules.d.ts",
+      "default": "./dist/modules.js"
+    },
+    "./modules/auto-icons": {
+      "types": "./dist/modules/auto-icons.d.ts",
+      "default": "./dist/modules/auto-icons.js"
+    },
+    "./modules/analytics": {
+      "types": "./dist/modules/analytics.d.ts",
+      "default": "./dist/modules/analytics.js"
+    },
+    "./modules/i18n": {
+      "types": "./dist/modules/i18n.d.ts",
+      "default": "./dist/modules/i18n.js"
+    },
+    "./svelte-test": {
+      "types": "./dist/svelte-test.d.ts",
+      "default": "./dist/svelte-test.js"
+    }
+  },
+  "bin": {
+    "extkit": "./bin/extkit.mjs",
+    "extkitjs": "./bin/extkit.mjs"
+  },
+  "scripts": {
+    "dev": "bun run src/cli.ts",
+    "build:cli": "bun build src/cli.ts src/index.ts src/client.ts src/frameworks.ts src/react.ts src/storage.ts src/analytics.ts src/testing.ts src/svelte-test.ts src/modules.ts src/modules/auto-icons.ts src/modules/analytics.ts src/modules/i18n.ts --root src --outdir dist --target bun --splitting --sourcemap=linked --external oxc-parser --external react && bun build src/playwright.ts --outdir dist --target node --sourcemap=linked && tsc -p tsconfig.build.json --noEmit false --rootDir src --declaration --emitDeclarationOnly --outDir dist",
+    "build:aot": "bun build src/cli.ts --compile --aot --aot-allow-code-from-disk --external oxc-parser --external react --outfile dist/extkit",
+    "build": "bun run build:cli",
+    "prepublishOnly": "bun run typecheck && bun run build:cli",
+    "test": "bun test",
+    "coverage": "bun run scripts/check-coverage.ts",
+    "test:e2e": "EXTKIT_E2E=1 bun test ./test/e2e/chrome.e2e.test.ts",
+    "test:e2e:dev": "EXTKIT_E2E=1 bun test ./test/e2e/dev-reload.e2e.test.ts ./test/e2e/dev-reload-launched.e2e.test.ts",
+    "test:e2e:edge": "EXTKIT_E2E=1 E2E_CHROMIUM=edge bun test ./test/e2e/dev-reload-launched.e2e.test.ts",
+    "test:e2e:opera": "EXTKIT_E2E=1 E2E_CHROMIUM=opera bun test ./test/e2e/dev-reload-launched.e2e.test.ts",
+    "test:e2e:firefox": "EXTKIT_E2E=1 bun test ./test/e2e/dev-reload-firefox.e2e.test.ts ./test/e2e/firefox-pages.e2e.test.ts",
+    "test:e2e:smoke": "EXTKIT_E2E=1 bun test ./test/e2e/smoke.e2e.test.ts",
+    "test:e2e:templates": "EXTKIT_E2E=1 bun test ./test/e2e/templates.e2e.test.ts",
+    "bench": "bun run bench/build.bench.ts",
+    "bench:all": "bun run bench/compare-all.bench.ts",
+    "bench:crxjs": "bun run bench/crxjs-vs-extkit.bench.ts",
+    "bench:frameworks": "bun run bench/frameworks-vs-extkit.bench.ts",
+    "bench:heavy": "bun run bench/heavy-vs-extkit.bench.ts",
+    "bench:rebuild": "bun run bench/rebuild.bench.ts",
+    "bench:toolbox": "bun run bench/toolbox-vs-extkit.bench.ts",
+    "bench:plasmo": "bun run bench/plasmo-vs-extkit.bench.ts",
+    "bench:runtime": "bun run bench/runtime.bench.ts",
+    "bench:runtime:firefox": "bun run bench/runtime-firefox.bench.ts",
+    "bench:runtime:safari": "bun run bench/runtime-safari.bench.ts",
+    "bench:ci": "bun bench/ci.ts run .bench-out",
+    "typecheck": "bun check --no-script --project ./tsconfig.json",
+    "typecheck:tsc": "tsc --noEmit",
+    "lint": "bun lint src",
+    "fmt": "bun fmt src",
+    "fmt:check": "bun fmt --check src"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "dependencies": {
+    "oxc-parser": "^0.164.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "oxc-minify": "^0.164.0",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "Extension.js Theme",
+  "version": "1.0",
+  "description": "A clean, minimal browser theme generated in the editor.",
+  "author": "Anonymous",
+  "firefox:browser_specific_settings": {
+    "gecko": {
+      "id": "theme@extension.js",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "chromium:theme": {
+    "colors": {
+      "frame": [18, 18, 20],
+      "frame_inactive": [15, 15, 17],
+      "toolbar": [30, 30, 32],
+      "toolbar_text": [185, 185, 191],
+      "toolbar_button_icon": [185, 185, 191],
+      "tab_background_text": [185, 185, 191],
+      "tab_text": [255, 255, 255],
+      "tab_background_text_inactive": [168, 168, 174],
+      "bookmark_text": [153, 153, 159],
+      "omnibox_background": [28, 28, 30],
+      "omnibox_text": [255, 255, 255],
+      "ntp_background": [28, 28, 30],
+      "ntp_text": [255, 255, 255],
+      "button_background": [28, 28, 30]
+    }
+  },
+  "firefox:theme": {
+    "firefox:colors": {
+      "frame": [18, 18, 20],
+      "frame_inactive": [15, 15, 17],
+      "toolbar": [30, 30, 32],
+      "toolbar_text": [185, 185, 191],
+      "icons": [185, 185, 191],
+      "tab_background_text": [185, 185, 191],
+      "tab_text": [255, 255, 255],
+      "bookmark_text": [153, 153, 159],
+      "toolbar_field": [28, 28, 30],
+      "toolbar_field_text": [255, 255, 255],
+      "toolbar_field_border": [110, 110, 116],
+      "toolbar_field_focus": [28, 28, 30],
+      "toolbar_field_text_focus": [255, 255, 255],
+      "toolbar_field_border_focus": [185, 185, 191],
+      "ntp_background": [28, 28, 30],
+      "ntp_text": [255, 255, 255]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "added": [
+    "entrypoints/background.js",
+    "entrypoints/newtab.html",
+    "extkit.config.ts",
+    "public/images/icon-128.png",
+    "public/images/icon-16.png",
+    "public/images/icon-32.png",
+    "public/images/icon-48.png",
+    "public/images/icon-64.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.js": "console.log(\n  '[From the background context] Hello from the background worker/script!'\n)\n\nconsole.log('New tab extension background script running')\n",
+    "entrypoints/newtab.html": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>React Template</title>\n  </head>\n  <body>\n    <noscript>You need to enable JavaScript to run this extension.</noscript>\n    <div id=\"root\"></div>\n  </body>\n  <script src=\"../src/newtab/scripts.tsx\"></script>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"version\": \"1.0.0\",\n  \"name\": \"React New Tab Example\",\n  \"description\": \"Replaces your new tab page with a simple React page.\",\n  \"icons\": {\n    \"16\": \"images/icon-16.png\",\n    \"32\": \"images/icon-32.png\",\n    \"48\": \"images/icon-48.png\",\n    \"64\": \"images/icon-64.png\",\n    \"128\": \"images/icon-128.png\"\n  }\n},\n});\n",
+    "package.json": "{\n  \"private\": true,\n  \"name\": \"newtab-react\",\n  \"description\": \"Replaces your new tab page with a simple React page.\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\",\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"react\": \"18.3.1\",\n    \"react-dom\": \"18.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"18.3.27\",\n    \"@types/react-dom\": \"18.3.7\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"7.0.2\"\n  },\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\"\n  }\n}\n"
+  }
+}

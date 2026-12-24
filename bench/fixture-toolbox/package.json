@@ -1,0 +1,12 @@
+{
+  "name": "tb-bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@webextension-toolbox/webextension-toolbox": "7.1.1"
+  },
+  "overrides": {
+    "webpack": "5.105.4"
+  }
+}

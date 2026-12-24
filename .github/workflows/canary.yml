@@ -1,0 +1,144 @@
+name: Publish Canary (npm and GitHub prerelease)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "package.json"
+  workflow_dispatch:
+
+concurrency:
+  group: npm-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub prerelease
+      id-token: write
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Setup Node (npm CLI)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          bun install --cwd examples/react-mv3
+          bun install --cwd bench/fixture
+
+      - name: Build, typecheck & test
+        run: |
+          bun run build:cli
+          bun run typecheck
+          bun test --timeout 30000
+
+      - name: Set canary version
+        run: |
+          bun -e '
+            import fs from "node:fs";
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const base = pkg.version.split("-")[0];
+            pkg.version = `${base}-canary.${process.env.GITHUB_RUN_NUMBER}`;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+            console.log("Canary version:", pkg.version);
+          '
+
+      - name: Pack the canary tarball
+        id: pack
+        run: |
+          VERSION=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("package.json", "utf8")).version)')
+          npm pack --silent
+          sha256sum "extkitjs-${VERSION}.tgz" > "extkitjs-${VERSION}.tgz.sha256"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      # npm is one way to get a canary, not the only one: when npm has a problem the GitHub prerelease below still ships it.
+      - name: Publish canary to npm (OIDC)
+        id: npm_publish
+        continue-on-error: true
+        run: |
+          if [ "${{ github.event.repository.private }}" = "true" ]; then
+            npm publish --access public --tag canary
+          else
+            npm publish --access public --provenance --tag canary
+          fi
+
+      - name: Point latest at this canary
+        if: steps.npm_publish.outcome == 'success'
+        # While 1.0.0 is a pre-release, "latest" should be the newest build. It is never moved off a
+        # stable release. Trusted publishing may not cover dist-tag, so a failure only warns.
+        run: |
+          VERSION=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("package.json", "utf8")).version)')
+          CURRENT=$(npm view extkitjs dist-tags.latest 2>/dev/null || true)
+          case "$CURRENT" in
+            "" | *-*)
+              npm dist-tag add "extkitjs@${VERSION}" latest \
+                || echo "::warning::Could not move the latest tag. Run: npm dist-tag add extkitjs@${VERSION} latest"
+              ;;
+            *)
+              echo "latest is the stable release $CURRENT; leaving it alone."
+              ;;
+          esac
+
+      - name: Warn that npm did not publish
+        if: steps.npm_publish.outcome == 'failure'
+        env:
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: echo "::warning::npm publish failed for ${VERSION}; the GitHub prerelease below is the only copy of this canary."
+
+      # The tag is "canary-N", never "v...": publish.yml runs on every pushed tag that starts with "v" and would publish to npm.
+      - name: Create the GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: |
+          TAG="canary-${GITHUB_RUN_NUMBER}"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/extkitjs-${VERSION}.tgz"
+          printf 'Canary build %s of commit %s. Not a stable release.\n\nInstall:\n\n    bun add %s\n\nChecksum: extkitjs-%s.tgz.sha256 (SHA-256).\n' \
+            "$VERSION" "$GITHUB_SHA" "$URL" "$VERSION" > notes.md
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md \
+            "extkitjs-${VERSION}.tgz" "extkitjs-${VERSION}.tgz.sha256" \
+            || gh release upload "$TAG" "extkitjs-${VERSION}.tgz" "extkitjs-${VERSION}.tgz.sha256" --clobber
+          # Keep the ten newest canary releases; older ones (and their tags) are removed.
+          gh release list --limit 200 --json tagName --jq '.[].tagName | select(test("^canary-[0-9]+$"))' \
+            | tail -n +11 \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
+
+      # One fixed link that always has the newest canary: .../releases/download/canary/extkitjs-canary.tgz
+      - name: Move the "canary" prerelease to this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: |
+          cp "extkitjs-${VERSION}.tgz" extkitjs-canary.tgz
+          sha256sum extkitjs-canary.tgz > extkitjs-canary.tgz.sha256
+          printf 'The newest canary: %s (commit %s).\n\nInstall:\n\n    bun add https://github.com/%s/releases/download/canary/extkitjs-canary.tgz\n' \
+            "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY" > notes-latest.md
+          gh release delete canary --yes --cleanup-tag || true
+          gh release create canary --prerelease --target "$GITHUB_SHA" --title "Latest canary ($VERSION)" --notes-file notes-latest.md \
+            extkitjs-canary.tgz extkitjs-canary.tgz.sha256
+
+      - name: Clean up earlier workflow runs
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs?per_page=100" \
+            --jq ".workflow_runs[] | select(.id != ${{ github.run_id }} and .status == \"completed\") | .id" \
+            | while read -r id; do
+                gh api -X DELETE "repos/${{ github.repository }}/actions/runs/${id}" || true
+              done

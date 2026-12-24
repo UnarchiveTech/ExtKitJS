@@ -1,0 +1,18 @@
+{
+  "added": [
+    "entrypoints/background.ts",
+    "entrypoints/badge.content.tsx",
+    "entrypoints/popup.tsx",
+    "extkit.config.ts",
+    "public/icon.svg"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.ts": "import { Storage } from \"extkitjs/client\";\n\nconst storage = new Storage();\n\nchrome.runtime.onInstalled.addListener(async () => {\n  await storage.set(\"installedAt\", Date.now());\n});\n\nexport {};\n",
+    "entrypoints/badge.content.tsx": "import * as __PlasmoMod from \"../contents/badge.tsx\";\nimport { defineContentScript, mountPlasmoCsui } from \"extkitjs/client\";\nimport { createElement } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nexport default defineContentScript({\n  matches: [\"https://www.example.com/*\"],\n  async main(ctx) {\n    const cleanup = await mountPlasmoCsui(__PlasmoMod as any, { createElement, createRoot });\n    ctx?.onInvalidated?.(cleanup);\n  },\n});\n",
+    "entrypoints/popup.tsx": "import { useState } from \"react\";\n\nfunction IndexPopup() {\n  const [data, setData] = useState(\"\");\n  return (\n    <div style={{ padding: 16 }}>\n      <h2>Welcome to your Plasmo Extension</h2>\n      <input onChange={(e) => setData(e.target.value)} value={data} />\n      <a href=\"https://docs.plasmo.com\" target=\"_blank\">Documentation</a>\n    </div>\n  );\n}\n\nexport default IndexPopup;\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"permissions\": [\n    \"storage\"\n  ],\n  \"name\": \"Plasmo Messaging\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A Plasmo extension with a popup, a content script UI and a background worker\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"plasmo-messaging\",\n  \"displayName\": \"Plasmo Messaging\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A Plasmo extension with a popup, a content script UI and a background worker\",\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"0.90.5\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\",\n    \"@plasmohq/storage\": \"^1.9.0\"\n  },\n  \"devDependencies\": {\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\"\n    ],\n    \"permissions\": [\n      \"storage\"\n    ]\n  }\n}\n",
+    "public/icon.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><rect width=\"16\" height=\"16\" fill=\"#336\"/></svg>\n"
+  }
+}

@@ -1,0 +1,127 @@
+name: Benchmarks
+
+# Weekly, and on demand. Never on pull requests: the job installs other tools' packages and takes several minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Cold builds per tool (the median is used)
+        default: "5"
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    name: Run benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: |
+          bun install
+          bun install --cwd bench/fixture
+          bun install --cwd bench/fixture-plasmo
+          bun run build:cli
+
+      # Installs and builds other tools' packages, so it gets no token and nothing it writes is trusted: the publish
+      # job below reads only run.json, and checks every field before using it.
+      - name: Run every benchmark
+        id: run
+        continue-on-error: true
+        env:
+          BENCH_ITERATIONS: ${{ inputs.iterations || '5' }}
+        run: bun bench/ci.ts run bench-out
+
+      - name: Show the summary
+        if: always()
+        run: |
+          if [ -f bench-out/summary.md ]; then cat bench-out/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-results
+          path: |
+            bench-out/run.json
+            bench-out/summary.md
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Fail when a gate failed
+        if: steps.run.outcome == 'failure'
+        run: |
+          echo "A benchmark gate failed or a suite did not run; see the summary above."
+          exit 1
+
+  publish:
+    name: Publish results
+    needs: bench
+    if: ${{ !cancelled() && needs.bench.result != 'skipped' && github.repository == 'UnarchiveTech/ExtKitJS' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Trusted code only: the default branch's scripts, with the run file as plain data.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Download the results
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench-results
+          path: incoming
+
+      - name: Prepare the bench-results branch
+        if: steps.download.outcome == 'success' && hashFiles('incoming/run.json') != ''
+        run: |
+          if git ls-remote --exit-code --heads origin bench-results >/dev/null 2>&1; then
+            git fetch --depth 1 origin bench-results
+            git worktree add ../branch FETCH_HEAD
+          else
+            git worktree add --orphan -b bench-results ../branch
+          fi
+
+      - name: Add this run to the history
+        if: steps.download.outcome == 'success' && hashFiles('incoming/run.json') != ''
+        run: bun bench/ci.ts publish incoming ../branch
+
+      - name: Commit and push the branch
+        if: steps.download.outcome == 'success' && hashFiles('incoming/run.json') != ''
+        working-directory: ../branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to publish."
+            exit 0
+          fi
+          git commit -m "bench: ${GITHUB_SHA::7} ($(date -u +%F))"
+          git push origin HEAD:refs/heads/bench-results

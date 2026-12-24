@@ -1,0 +1,140 @@
+// `extkit audit|doctor|check|inspect|parity|rehearse|upgrade-rehearse|smoke|verify-determinism`: split out of cli.ts.
+import { auditExtension, generateReviewerNotes } from "../../quality";
+import { buildExtension } from "../../build";
+import { checkWxtProject } from "../../quality/check-wxt";
+import { compareBuildOutputs, inspectEntrypoint, verifyDeterministicBuild } from "../../quality/parity";
+import { existsSync } from "node:fs";
+import { formatAuditReport, formatCheckReport, formatDeterminismReport, formatDoctorReport, formatParityReport, formatSmokeReport, printReport } from "../ui";
+import { join, resolve } from "node:path";
+import { loadConfig } from "../../config";
+import { formatLoopReport, runAgentLoop } from "../../mcp/agent-loop";
+import { rehearseMigration, rehearseUpgrade, runSmokeCheck } from "../../quality/rehearsal";
+import { runDoctor } from "../../quality/doctor";
+import type { CliContext } from "./context";
+
+export async function runAudit(ctx: CliContext): Promise<void> {
+  const { targetDir, browser, manifestVersion, prevManifestPath, baselinePath, strict, json, fix, shrink, reviewerNotes } = ctx;
+  const report = await auditExtension(targetDir, {
+    browser,
+    manifestVersion,
+    prevManifestPath,
+    strict,
+    baselinePath,
+    fix,
+    shrink,
+  });
+  printReport(report, json, (data, ansi) => formatAuditReport(data, ansi));
+  if (reviewerNotes) {
+    const notes = generateReviewerNotes(report);
+    const notesPath = join(targetDir, "REVIEWER_NOTES.md");
+    await Bun.write(notesPath, notes);
+    console.log(`Wrote reviewer notes -> ${notesPath}`);
+  }
+  if (!report.ok) process.exit(1);
+  return;
+}
+
+export async function runDoctorCommand(ctx: CliContext): Promise<void> {
+  const { targetDir, browser, manifestVersion, json, fix } = ctx;
+  const report = await runDoctor(targetDir, { browser, manifestVersion, fix });
+  printReport(report, json, (data, ansi) => formatDoctorReport(data, ansi));
+  if (!report.ok) process.exit(1);
+  return;
+}
+
+export async function runCheckWxt(ctx: CliContext): Promise<void> {
+  const { targetDir, json } = ctx;
+  const report = await checkWxtProject(targetDir);
+  printReport(report, json, (data, ansi) => formatCheckReport(data, ansi));
+  if (!report.ready) process.exit(1);
+  return;
+}
+
+export async function runInspect(ctx: CliContext): Promise<void> {
+  const { positionals, browser, manifestVersion } = ctx;
+  const query = positionals[0];
+  if (!query) {
+    console.error("Usage: extkit inspect <entrypoint> [dir]");
+    process.exit(2);
+  }
+  const dir = positionals[1] ? resolve(positionals[1]) : process.cwd();
+  const info = await inspectEntrypoint(dir, query, { browser, manifestVersion });
+  console.log(JSON.stringify(info, null, 2));
+  return;
+}
+
+export async function runParity(ctx: CliContext): Promise<void> {
+  const { positionals, browser, manifestVersion, json } = ctx;
+  const expectedDir = positionals[0];
+  if (!expectedDir) {
+    console.error("Usage: extkit parity <wxtOutDir> [extkitOutDir]");
+    process.exit(2);
+  }
+  const actualDir =
+    positionals[1] ?? (await loadConfig(process.cwd(), { browser, manifestVersion })).outDir;
+  const report = await compareBuildOutputs(expectedDir, actualDir);
+  printReport(report, json, (data, ansi) => formatParityReport(data, ansi));
+  if (!report.compatible) process.exit(1);
+  return;
+}
+
+export async function runRehearse(ctx: CliContext): Promise<void> {
+  const { positionals, browser } = ctx;
+  const expectedDir = positionals[0];
+  const actualDir = positionals[1];
+  if (!expectedDir || !actualDir) {
+    console.error("Usage: extkit rehearse <wxtOutDir> <extkitOutDir> [--browser chrome|firefox]");
+    process.exit(2);
+  }
+  const report = await rehearseMigration(expectedDir, actualDir, { browser });
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.passed) process.exit(1);
+  return;
+}
+
+export async function runUpgradeRehearse(ctx: CliContext): Promise<void> {
+  const { positionals, browser } = ctx;
+  const prevDir = positionals[0];
+  const nextDir = positionals[1];
+  if (!prevDir || !nextDir) {
+    console.error("Usage: extkit upgrade-rehearse <prevOutDir> <nextOutDir> [--browser chrome|firefox]");
+    process.exit(2);
+  }
+  const report = await rehearseUpgrade(prevDir, nextDir, { browser });
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.passed) process.exit(1);
+  return;
+}
+
+/** `extkit loop`: build, audit, load in a browser and run the project's tests, as one report. */
+export async function runLoop(ctx: CliContext): Promise<void> {
+  const { targetDir, browser, manifestVersion, json, smokeFlag, testsFlag, headed } = ctx;
+  const report = await runAgentLoop(targetDir, {
+    browser,
+    manifestVersion,
+    smoke: smokeFlag ?? "auto",
+    tests: testsFlag ?? true,
+    headed,
+  });
+  printReport(report, json, (data, ansi) => formatLoopReport(data, ansi));
+  if (!report.ok) process.exit(1);
+}
+
+export async function runSmoke(ctx: CliContext): Promise<void> {
+  const { targetDir, browser, manifestVersion, json } = ctx;
+  const builtDir = existsSync(join(targetDir, "manifest.json"))
+    ? targetDir
+    : (await buildExtension(targetDir, { browser, manifestVersion })).outDir;
+  const smoke = await runSmokeCheck(builtDir, { browser, headed: ctx.headed });
+  printReport(smoke, json, (data, ansi) => formatSmokeReport(data, ansi));
+  if (!smoke.passed) process.exit(1);
+  return;
+}
+
+export async function runVerifyDeterminism(ctx: CliContext): Promise<void> {
+  const { targetDir, browser, manifestVersion, json } = ctx;
+  const det = await verifyDeterministicBuild(targetDir, { browser, manifestVersion });
+  printReport(det, json, (data, ansi) => formatDeterminismReport(data, ansi));
+  if (!det.deterministic) process.exit(1);
+  return;
+}

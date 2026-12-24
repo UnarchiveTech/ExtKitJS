@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "name": "javascript",
+  "description": "Adds a sidebar panel to the browser with a simple page.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module"
+}

@@ -1,0 +1,30 @@
+{
+  "added": [
+    "entrypoints/0-contentscript.css",
+    "entrypoints/background.js",
+    "entrypoints/contentscript.content.js",
+    "entrypoints/popup.html",
+    "extkit.config.ts",
+    "public/_locales/en/messages.json",
+    "public/images/icon-128.png",
+    "public/images/icon-16.png"
+  ],
+  "removed": [],
+  "changed": {
+    "app/scripts/background.js": "// `import.meta.env.BROWSER` is replaced by webextension-toolbox with the target browser name.\nconst api = import.meta.env.BROWSER === \"firefox\" ? browser : chrome;\n\napi.tabs.onCreated.addListener(async () => {\n  const tabs = await api.tabs.query({});\n  await api.storage.local.set({ count: tabs.length });\n});\n",
+    "app/scripts/contentscript.js": "const badge = document.createElement(\"div\");\nbadge.className = \"tab-counter-badge\";\nbadge.textContent = `tabs: ${import.meta.env.BROWSER}`;\ndocument.body.append(badge);\n",
+    "app/scripts/popup.js": "const api = import.meta.env.BROWSER === \"firefox\" ? browser : chrome;\n\napi.storage.local.get(\"count\").then(({ count }) => {\n  document.getElementById(\"count\").textContent = String(count ?? 0);\n});\n",
+    "entrypoints/0-contentscript.css": ".tab-counter-badge { position: fixed; right: 8px; bottom: 8px; }\n",
+    "entrypoints/background.js": "// `import.meta.env.BROWSER` is replaced by webextension-toolbox with the target browser name.\nconst api = import.meta.env.BROWSER === \"firefox\" ? browser : chrome;\n\napi.tabs.onCreated.addListener(async () => {\n  const tabs = await api.tabs.query({});\n  await api.storage.local.set({ count: tabs.length });\n});\n",
+    "entrypoints/contentscript.content.js": "import { defineContentScript } from \"extkitjs/client\";\nimport \"./0-contentscript.css\";\n\nexport default defineContentScript({\n  matches: [\"https://*/*\"],\n  runAt: \"document_end\",\n  main() {\n    const badge = document.createElement(\"div\");\n    badge.className = \"tab-counter-badge\";\n    badge.textContent = `tabs: ${import.meta.env.BROWSER}`;\n    document.body.append(badge);\n    \n  },\n});\n",
+    "entrypoints/popup.html": "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\" />\n    <title>Tab Counter</title>\n    <link rel=\"stylesheet\" href=\"../app/styles/popup.css\" />\n  </head>\n  <body>\n    <h1 id=\"count\">…</h1>\n    <script src=\"../app/scripts/popup.js\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"name\": \"__MSG_appName__\",\n  \"version\": \"1.2.0\",\n  \"description\": \"__MSG_appDescription__\",\n  \"default_locale\": \"en\",\n  \"icons\": {\n    \"16\": \"images/icon-16.png\",\n    \"128\": \"images/icon-128.png\"\n  },\n  \"permissions\": [\n    \"tabs\",\n    \"storage\"\n  ],\n  \"minimum_chrome_version\": \"110\",\n  \"action\": {\n    \"default_icon\": {\n      \"16\": \"images/icon-16.png\"\n    },\n    \"default_title\": \"Tab counter\"\n  }\n},\n});\n",
+    "package.json": "{\n  \"name\": \"tab-counter\",\n  \"version\": \"1.2.0\",\n  \"description\": \"Counts your open tabs\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev:chrome\": \"extkit dev\",\n    \"dev:firefox\": \"extkit dev -b firefox\",\n    \"build:chrome\": \"extkit build\",\n    \"build:firefox\": \"extkit build -b firefox\",\n    \"build\": \"npm run build:chrome && npm run build:firefox\",\n    \"dev\": \"extkit dev\"\n  },\n  \"devDependencies\": {\n    \"@webextension-toolbox/webextension-toolbox\": \"^7.1.1\",\n    \"extkitjs\": \"^<extkitjs-version>\"\n  }\n}\n",
+    "public/_locales/en/messages.json": "{\n  \"appName\": { \"message\": \"Tab Counter\" },\n  \"appDescription\": { \"message\": \"Counts your open tabs\" }\n}\n"
+  },
+  "warnings": [
+    "app/manifest.json limits minimum_chrome_version to Chromium vendors, but they now apply to every browser ExtKitJS builds; move them behind `manifest: ({ browser }) => ...` if Firefox or Safari should not get them.",
+    "app/manifest.json has firefox-only keys (browser_specific_settings). ExtKitJS builds every browser from one config; port them with `manifest: ({ browser }) => ...` in extkit.config.ts if they matter.",
+    "Dropped webextension-toolbox flags from scripts (--no-auto-reload; --no-minimize): ExtKitJS handles minification, source maps, the compiler and auto-reload itself."
+  ]
+}

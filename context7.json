@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "ExtKitJS",
+  "description": "Bun-native toolchain for cross-browser extensions: Chrome, Firefox, Edge and Safari, Manifest V2 and V3.",
+  "folders": ["docs/docs", "skills"],
+  "excludeFolders": ["docs/docs/public", "node_modules", "test", "bench", "examples", "dist", "coverage"],
+  "excludeFiles": ["CHANGELOG.md"],
+  "rules": [
+    "The package is `extkitjs` and the CLI is `extkit`. It needs Bun 1.5 or newer.",
+    "Never write manifest.json by hand: it is generated from the files in `entrypoints/`.",
+    "Import runtime helpers from `extkitjs/client` or `#imports`, and config helpers from `extkitjs`.",
+    "Use `extkit build`, `extkit dev` and `extkit audit`; do not call Bun.build directly for an extension.",
+    "Never use eval or new Function in extension code."
+  ]
+}

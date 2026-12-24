@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#09090B" />
+      <stop offset="100%" stop-color="#111113" />
+    </linearGradient>
+    <linearGradient id="accent" x1="88" y1="160" x2="224" y2="304" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <!-- Modular Kit Blocks (E/K) -->
+  <g transform="translate(88, 176) scale(0.54)">
+    <rect x="16" y="16" width="224" height="224" rx="52" fill="#09090B" stroke="#27272A" stroke-width="10" />
+    <rect x="54" y="64" width="66" height="26" rx="8" fill="#FAFAFA" />
+    <rect x="54" y="115" width="52" height="26" rx="8" fill="#FAFAFA" />
+    <rect x="54" y="166" width="66" height="26" rx="8" fill="#FAFAFA" />
+    <rect x="54" y="64" width="26" height="128" rx="8" fill="#FAFAFA" />
+    <path d="M138 68L192 114C198 119 198 128 192 133L138 179C131 185 120 180 120 171V153L156 123.5L120 94V76C120 67 131 62 138 68Z" fill="url(#accent)" />
+    <rect x="148" y="166" width="52" height="26" rx="8" fill="url(#accent)" />
+  </g>
+  <text x="262" y="242" fill="#FAFAFA" font-family="system-ui, -apple-system, sans-serif" font-size="76" font-weight="800">ExtKitJS</text>
+  <text x="262" y="302" fill="#60A5FA" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="600">Bun-Native Web Extension Framework · extkitjs.dev</text>
+  <text x="88" y="405" fill="#A1A1AA" font-family="system-ui, -apple-system, sans-serif" font-size="26">22.3x Faster Builds • Chrome, Firefox, Safari, Android &amp; HarmonyOS • Live Control Bridge</text>
+</svg>

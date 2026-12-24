@@ -1,0 +1,5 @@
+# Fixtures and their reviewed outputs are compared byte for byte; never let a checkout rewrite line endings.
+test/fixtures/** -text
+
+# Check text files out with LF on every platform, so tests and scripts that read them see the same bytes.
+* text=auto eol=lf

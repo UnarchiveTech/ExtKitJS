@@ -1,0 +1,1895 @@
+{
+  "date": "2026-12-22",
+  "bun": "1.5.1",
+  "iterations": 5,
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "id": "wxt/vanilla",
+      "original": {
+        "coldMs": [
+          940.35,
+          616.8,
+          629.82,
+          619.49,
+          642.36
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 18508
+        }
+      },
+      "migration": {
+        "actions": 3,
+        "warnings": [],
+        "ms": 355
+      },
+      "extkit": {
+        "coldMs": [
+          80.99,
+          66.57,
+          63.79,
+          62.2,
+          62.24
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 14172
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "wxt/react",
+      "original": {
+        "coldMs": [
+          932.88,
+          666.77,
+          677.05,
+          684.07,
+          673.58
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 239696
+        }
+      },
+      "migration": {
+        "actions": 3,
+        "warnings": [],
+        "ms": 266
+      },
+      "extkit": {
+        "coldMs": [
+          72.23,
+          69.38,
+          68.73,
+          69.24,
+          68.32
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 228749
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "wxt/vue",
+      "original": {
+        "coldMs": [
+          961.11,
+          713.57,
+          716.93,
+          709.19,
+          708.78
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 80875
+        }
+      },
+      "migration": {
+        "actions": 3,
+        "warnings": [],
+        "ms": 277
+      },
+      "extkit": {
+        "coldMs": [
+          152.04,
+          130.88,
+          132.49,
+          132.5,
+          139.59
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 83304
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "wxt/svelte",
+      "original": {
+        "coldMs": [
+          1099.86,
+          761.23,
+          756.01,
+          758.55,
+          783.38
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 52261
+        }
+      },
+      "migration": {
+        "actions": 3,
+        "warnings": [],
+        "ms": 238
+      },
+      "extkit": {
+        "coldMs": [
+          123.2,
+          91.17,
+          91.9,
+          90.57,
+          90.97
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 79362
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "wxt/solid",
+      "original": {
+        "coldMs": [
+          1033.88,
+          747.92,
+          776.65,
+          749.38,
+          821.07
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 29390
+        }
+      },
+      "migration": {
+        "actions": 4,
+        "warnings": [],
+        "ms": 292
+      },
+      "extkit": {
+        "coldMs": [
+          233.79,
+          194,
+          190.84,
+          190.65,
+          191.74
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 28802
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "crxjs/vanilla",
+      "original": {
+        "coldMs": [
+          1155.83,
+          306.06,
+          299.38,
+          324.8,
+          305.87
+        ],
+        "stats": {
+          "files": 7,
+          "bytes": 10272
+        }
+      },
+      "migration": {
+        "actions": 6,
+        "warnings": [],
+        "ms": 9
+      },
+      "extkit": {
+        "coldMs": [
+          55.93,
+          52.69,
+          53.95,
+          55.17,
+          55.69
+        ],
+        "stats": {
+          "files": 9,
+          "bytes": 10513
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "crxjs/react",
+      "original": {
+        "coldMs": [
+          1907.4,
+          796.69,
+          728.99,
+          709.5,
+          699.07
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 238687
+        }
+      },
+      "migration": {
+        "actions": 6,
+        "warnings": [],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [
+          77.61,
+          78.01,
+          75.68,
+          76.08,
+          77.41
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 451348
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "crxjs/vue",
+      "original": {
+        "coldMs": [
+          1648.86,
+          621.77,
+          597.22,
+          615.07,
+          588
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 78766
+        }
+      },
+      "migration": {
+        "actions": 6,
+        "warnings": [],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [
+          148.67,
+          137.65,
+          138.04,
+          137.9,
+          139.13
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 152929
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "crxjs/svelte",
+      "original": {
+        "coldMs": [
+          1735.24,
+          692.87,
+          677.85,
+          684.26,
+          670.46
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 49929
+        }
+      },
+      "migration": {
+        "actions": 6,
+        "warnings": [],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [
+          129.54,
+          96.66,
+          97.86,
+          96.24,
+          96.88
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 144314
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "crxjs/solid",
+      "original": {
+        "coldMs": [
+          1468.97,
+          490.26,
+          481.45,
+          475.85,
+          477.83
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 21447
+        }
+      },
+      "migration": {
+        "actions": 7,
+        "warnings": [],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [
+          226.34,
+          198.53,
+          198.96,
+          199.66,
+          199.56
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 41427
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "vite-web-extension/vue-ts",
+      "original": {
+        "coldMs": [],
+        "stats": {
+          "files": 0,
+          "bytes": 0
+        },
+        "error": "`build.rollupOptions.external`\n    at viteWarn (file:///private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/vite-web-extension-vue-ts/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:65855:17)\n    at onRollupWarning (file:///private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/vite-web-extension-vue-ts/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:65887:5)\n    at onwarn (file:///private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/vite-web-extension-vue-ts/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:65550:7)\n    at file:///private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/vite-web-extension-vue-ts/node_modules/rollup/dist/es/shared/node-entry.js:23303:13\n    at Object.logger [as onLog] (file:///private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/vite-web-extension-vue-ts/node_modules/rollup/dist/es/shared/node-entry.js:25324:9)\n    at ModuleLoader.handleInvalidResolvedId (file:///private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/vite-web-extension-vue-ts/node_modules/rollup/dist/es/shared/node-entry.js:24043:26)\n    at file:///private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/vite-web-extension-vue-ts/node_modules/rollup/dist/es/shared/node-entry.js:24001:26"
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 2
+      },
+      "extkit": {
+        "coldMs": [
+          120.99,
+          108,
+          108.32,
+          108.34,
+          108.06
+        ],
+        "stats": {
+          "files": 5,
+          "bytes": 81314
+        }
+      }
+    },
+    {
+      "id": "plasmo/with-popup",
+      "original": {
+        "coldMs": [
+          3568.98,
+          1289.46,
+          1271.47,
+          1283.03,
+          1282.78
+        ],
+        "stats": {
+          "files": 8,
+          "bytes": 157535
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 7
+      },
+      "extkit": {
+        "coldMs": [
+          292.35,
+          69.57,
+          63.34,
+          63.92,
+          61.3
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 245127
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-content-scripts-ui",
+      "original": {
+        "coldMs": [
+          4189.78,
+          1858.56,
+          1917.09,
+          1862.18,
+          1816.35
+        ],
+        "stats": {
+          "files": 15,
+          "bytes": 1004348
+        }
+      },
+      "migration": {
+        "actions": 12,
+        "warnings": [],
+        "ms": 21
+      },
+      "extkit": {
+        "coldMs": [
+          78.55,
+          73.62,
+          74.19,
+          73.24,
+          73
+        ],
+        "stats": {
+          "files": 16,
+          "bytes": 1128877
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action",
+          "web_accessible_resources"
+        ],
+        "added": [],
+        "changed": [
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-tailwindcss",
+      "original": {
+        "coldMs": [
+          3853.76,
+          1474.45,
+          1480.84,
+          1480.93,
+          1504.27
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 320018
+        }
+      },
+      "migration": {
+        "actions": 6,
+        "warnings": [],
+        "ms": 4
+      },
+      "extkit": {
+        "coldMs": [
+          234.23,
+          212.37,
+          209,
+          238.19,
+          255.17
+        ],
+        "stats": {
+          "files": 14,
+          "bytes": 401512
+        }
+      },
+      "manifest": {
+        "missing": [
+          "web_accessible_resources"
+        ],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-vue",
+      "original": {
+        "coldMs": [
+          4017.34,
+          1495.61,
+          1453.98,
+          1514.17,
+          1606.18
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 392258
+        }
+      },
+      "migration": {
+        "actions": 7,
+        "warnings": [],
+        "ms": 4
+      },
+      "extkit": {
+        "coldMs": [
+          151.97,
+          134.32,
+          137.05,
+          135.57,
+          135.2
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 312750
+        }
+      },
+      "manifest": {
+        "missing": [
+          "web_accessible_resources"
+        ],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-svelte",
+      "original": {
+        "coldMs": [
+          4814.7,
+          2275.02,
+          2372.12,
+          2238.73,
+          2291.05
+        ],
+        "stats": {
+          "files": 14,
+          "bytes": 229481
+        }
+      },
+      "migration": {
+        "actions": 8,
+        "warnings": [],
+        "ms": 4
+      },
+      "extkit": {
+        "coldMs": [
+          159.67,
+          102.17,
+          104.92,
+          103.3,
+          104.17
+        ],
+        "stats": {
+          "files": 16,
+          "bytes": 139390
+        }
+      },
+      "manifest": {
+        "missing": [
+          "web_accessible_resources"
+        ],
+        "added": [
+          "content_security_policy"
+        ],
+        "changed": [
+          "action",
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-sidepanel",
+      "original": {
+        "coldMs": [
+          3796.77,
+          2686.98,
+          1272.19,
+          2486.45,
+          1277.78
+        ],
+        "stats": {
+          "files": 8,
+          "bytes": 157653
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 2
+      },
+      "extkit": {
+        "coldMs": [
+          279.44,
+          78.91,
+          75.45,
+          72.23,
+          65.3
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 245091
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action"
+        ],
+        "added": [],
+        "changed": [
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-options-ui",
+      "original": {
+        "coldMs": [
+          3946.23,
+          1299.46,
+          1365.45,
+          1298.83,
+          1288.16
+        ],
+        "stats": {
+          "files": 8,
+          "bytes": 157505
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 2
+      },
+      "extkit": {
+        "coldMs": [
+          219.26,
+          67.63,
+          63.76,
+          65.39,
+          66.19
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 244928
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action"
+        ],
+        "added": [],
+        "changed": [
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-storage",
+      "original": {
+        "coldMs": [
+          3535.14,
+          1909.46,
+          1402.26,
+          2186.31,
+          1406.76
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 566655
+        }
+      },
+      "migration": {
+        "actions": 8,
+        "warnings": [],
+        "ms": 4
+      },
+      "extkit": {
+        "coldMs": [
+          745.8,
+          88.03,
+          81.29,
+          83.36,
+          81.64
+        ],
+        "stats": {
+          "files": 17,
+          "bytes": 497284
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [
+          "browser_specific_settings"
+        ],
+        "changed": [
+          "action",
+          "background",
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-messaging",
+      "original": {
+        "coldMs": [
+          5140.45,
+          1549.63,
+          1579.46,
+          1617.32,
+          1536.3
+        ],
+        "stats": {
+          "files": 17,
+          "bytes": 644656
+        }
+      },
+      "migration": {
+        "actions": 13,
+        "warnings": [],
+        "ms": 7
+      },
+      "extkit": {
+        "coldMs": [
+          305.33,
+          95.58,
+          90,
+          89.87,
+          91.62
+        ],
+        "stats": {
+          "files": 19,
+          "bytes": 581926
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background",
+          "content_scripts",
+          "icons",
+          "permissions"
+        ],
+        "permissionsEqual": false,
+        "matchesEqual": false
+      }
+    },
+    {
+      "id": "plasmo/with-tabs",
+      "original": {
+        "coldMs": [
+          3250.87,
+          2503.61,
+          2314.7,
+          1322.48,
+          1332.69
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 301957
+        }
+      },
+      "migration": {
+        "actions": 6,
+        "warnings": [],
+        "ms": 2
+      },
+      "extkit": {
+        "coldMs": [
+          250.6,
+          69.76,
+          68.19,
+          65.13,
+          67.38
+        ],
+        "stats": {
+          "files": 14,
+          "bytes": 246091
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "icons",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-newtab",
+      "original": {
+        "coldMs": [
+          3907.92,
+          1517.7,
+          1387.5,
+          1446.59,
+          1298.7
+        ],
+        "stats": {
+          "files": 8,
+          "bytes": 157511
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          231.29,
+          66.71,
+          63.56,
+          64.97,
+          66.66
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 244948
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action"
+        ],
+        "added": [],
+        "changed": [
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-src",
+      "original": {
+        "coldMs": [
+          3791.28,
+          1396.09,
+          1404.68,
+          1580.26,
+          1383.74
+        ],
+        "stats": {
+          "files": 15,
+          "bytes": 450249
+        }
+      },
+      "migration": {
+        "actions": 9,
+        "warnings": [],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [
+          83.6,
+          76.47,
+          76.45,
+          77.48,
+          76.96
+        ],
+        "stats": {
+          "files": 20,
+          "bytes": 251364
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background",
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-env",
+      "original": {
+        "coldMs": [
+          4246.21,
+          1410.83,
+          1380.51,
+          1414.36,
+          1364.38
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 163423
+        }
+      },
+      "migration": {
+        "actions": 7,
+        "warnings": [
+          "[extkit/plasmo] `raw-env:` imports (in popup.tsx) are not supported: Plasmo fills ${ENV} placeholders in the file at build time. Import the file with `?raw` and replace the values yourself, or use `import.meta.env`."
+        ],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [],
+        "stats": {
+          "files": 0,
+          "bytes": 0
+        },
+        "error": "Command failed (bun run /private/tmp/claude-501/s/664103355703/scratchpad/clean/dist/cli.js build /private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/plasmo-with-env):\n[extkit/plasmo] `raw-env:` imports (in popup.tsx) are not supported: Plasmo fills ${ENV} placeholders in the file at build time. Import the file with `?raw` and replace the values yourself, or use `import.meta.env`.\n1 | import testDataURL from \"raw-env:../test.json\"\n                            ^\nerror: Could not resolve: \"raw-env:../test.json\". Maybe you need to \"bun install\"?\n    at /private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/plasmo-with-env/entrypoints/popup.tsx:1:25\nBun v1.5.1-canary.1+4c1005024 (macOS arm64)"
+      }
+    },
+    {
+      "id": "plasmo/with-locales-i18n",
+      "original": {
+        "coldMs": [
+          4858.5,
+          2152.34,
+          1401.6,
+          1390.88,
+          1346.9
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 158389
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          484.16,
+          73.4,
+          64.82,
+          65.77,
+          70.85
+        ],
+        "stats": {
+          "files": 14,
+          "bytes": 245978
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-declarative-net-request",
+      "original": {
+        "coldMs": [
+          2559.33,
+          1065.54,
+          1047.7,
+          1075.53,
+          1029.22
+        ],
+        "stats": {
+          "files": 7,
+          "bytes": 14115
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [],
+        "stats": {
+          "files": 0,
+          "bytes": 0
+        },
+        "error": "184 | \n185 |   if (entrypoints.length === 0) {\n186 |     throw new Error(`No entrypoints found in ${config.entrypointsDir}`);\n                ^\nerror: No entrypoints found in /private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/plasmo-with-declarative-net-request/entrypoints\n      at buildExtension2 (/private/tmp/claude-501/s/664103355703/scratchpad/clean/src/build.ts:186:11)\n      at async runBuild (/private/tmp/claude-501/s/664103355703/scratchpad/clean/src/commands/build.ts:82:28)\nBun v1.5.1-canary.1+4c1005024 (macOS arm64)"
+      }
+    },
+    {
+      "id": "plasmo/with-devtools",
+      "original": {
+        "coldMs": [
+          3714.9,
+          1425.8,
+          1403.83,
+          1455.65,
+          1483.69
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 443463
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          249.33,
+          71.5,
+          72.97,
+          73.52,
+          72.28
+        ],
+        "stats": {
+          "files": 14,
+          "bytes": 245642
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action"
+        ],
+        "added": [],
+        "changed": [
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-main-world",
+      "original": {
+        "coldMs": [
+          6171.83,
+          1586.21,
+          1715.59,
+          1422.93,
+          1397.81
+        ],
+        "stats": {
+          "files": 9,
+          "bytes": 169678
+        }
+      },
+      "migration": {
+        "actions": 7,
+        "warnings": [],
+        "ms": 9
+      },
+      "extkit": {
+        "coldMs": [
+          261.56,
+          77.36,
+          74.37,
+          74.03,
+          73.98
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 254843
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action"
+        ],
+        "added": [
+          "content_scripts"
+        ],
+        "changed": [
+          "background",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": false
+      }
+    },
+    {
+      "id": "plasmo/with-many-content-scripts",
+      "original": {
+        "coldMs": [
+          3604.29,
+          1348.08,
+          1345.82,
+          1347.97,
+          1357.49
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 169976
+        }
+      },
+      "migration": {
+        "actions": 8,
+        "warnings": [],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [
+          242.26,
+          74.24,
+          71.2,
+          71.86,
+          72.67
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 269558
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action"
+        ],
+        "added": [],
+        "changed": [
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-web-accessible-resources",
+      "original": {
+        "coldMs": [
+          5628.98,
+          1615.22,
+          1791.21,
+          1883.52,
+          1695.42
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 160605
+        }
+      },
+      "migration": {
+        "actions": 10,
+        "warnings": [
+          "[extkit/plasmo] `react:` imports (in popup.tsx) are not supported: Plasmo turns an SVG into a React component. Use an SVG plugin, or import the file as a URL and render it with <img>."
+        ],
+        "ms": 5
+      },
+      "extkit": {
+        "coldMs": [],
+        "stats": {
+          "files": 0,
+          "bytes": 0
+        },
+        "error": "Command failed (bun run /private/tmp/claude-501/s/664103355703/scratchpad/clean/dist/cli.js build /private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/plasmo-with-web-accessible-resources):\n[extkit/plasmo] `react:` imports (in popup.tsx) are not supported: Plasmo turns an SVG into a React component. Use an SVG plugin, or import the file as a URL and render it with <img>.\n2 | import Logo from \"react:~assets/logo.svg\"\n                     ^\nerror: Could not resolve: \"react:~assets/logo.svg\". Maybe you need to \"bun install\"?\n    at /private/tmp/claude-501/s/664103355703/scratchpad/.tmp-case-studies/plasmo-with-web-accessible-resources/entrypoints/popup.tsx:2:18\nBun v1.5.1-canary.1+4c1005024 (macOS arm64)"
+      }
+    },
+    {
+      "id": "plasmo/with-css-modules",
+      "original": {
+        "coldMs": [
+          3877.73,
+          1323.83,
+          1314.92,
+          1307.81,
+          1310.67
+        ],
+        "stats": {
+          "files": 10,
+          "bytes": 307442
+        }
+      },
+      "migration": {
+        "actions": 6,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          82.35,
+          77.41,
+          78.2,
+          79.97,
+          79.47
+        ],
+        "stats": {
+          "files": 15,
+          "bytes": 394786
+        }
+      },
+      "manifest": {
+        "missing": [
+          "web_accessible_resources"
+        ],
+        "added": [],
+        "changed": [
+          "action",
+          "content_scripts",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-react-router",
+      "original": {
+        "coldMs": [
+          4132.51,
+          1502.53,
+          1492.99,
+          1488.62,
+          1477.63
+        ],
+        "stats": {
+          "files": 9,
+          "bytes": 259738
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          309.63,
+          68.77,
+          62.87,
+          63.55,
+          63.27
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 266522
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-redux",
+      "original": {
+        "coldMs": [
+          3674.7,
+          1517.54,
+          1553.45,
+          1519.21,
+          1551.92
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 554755
+        }
+      },
+      "migration": {
+        "actions": 7,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          278.31,
+          77.28,
+          71.59,
+          71.57,
+          71.46
+        ],
+        "stats": {
+          "files": 16,
+          "bytes": 326086
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background",
+          "icons",
+          "permissions"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-jotai",
+      "original": {
+        "coldMs": [
+          3545.57,
+          1356.99,
+          1345,
+          3716.98,
+          1635.81
+        ],
+        "stats": {
+          "files": 8,
+          "bytes": 165055
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          278.11,
+          69.89,
+          67.64,
+          67.33,
+          66.05
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 254722
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "plasmo/with-background",
+      "original": {
+        "coldMs": [
+          3458.38,
+          1232.2,
+          1236.89,
+          1232.35,
+          1229.58
+        ],
+        "stats": {
+          "files": 7,
+          "bytes": 356220
+        }
+      },
+      "migration": {
+        "actions": 5,
+        "warnings": [],
+        "ms": 2
+      },
+      "extkit": {
+        "coldMs": [
+          248.51,
+          59.79,
+          64.54,
+          56.41,
+          56.27
+        ],
+        "stats": {
+          "files": 8,
+          "bytes": 340145
+        }
+      },
+      "manifest": {
+        "missing": [
+          "action"
+        ],
+        "added": [],
+        "changed": [
+          "background",
+          "icons"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/action",
+      "original": {
+        "coldMs": [
+          1364.38,
+          392.55,
+          393.39,
+          391.5,
+          391.68
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 50249
+        }
+      },
+      "migration": {
+        "actions": 10,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          46.45,
+          46.56,
+          47.14,
+          49.27,
+          48.97
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 50316
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/action-react",
+      "original": {
+        "coldMs": [
+          1245.75,
+          482.1,
+          470.84,
+          469.92,
+          473.12
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 177341
+        }
+      },
+      "migration": {
+        "actions": 10,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          55.29,
+          53.74,
+          55.59,
+          57.56,
+          57.46
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 169856
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/action-vue",
+      "original": {
+        "coldMs": [
+          1711.08,
+          1749.6,
+          567.57,
+          552.8,
+          554.78
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 117235
+        }
+      },
+      "migration": {
+        "actions": 10,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          123.27,
+          111.82,
+          116.27,
+          120.49,
+          110.95
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 117174
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/action-svelte",
+      "original": {
+        "coldMs": [
+          1366.24,
+          569.57,
+          2419.45,
+          690.14,
+          724.4
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 151362
+        }
+      },
+      "migration": {
+        "actions": 10,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          119.09,
+          86.92,
+          83.72,
+          83.87,
+          87.35
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 158297
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "action",
+          "background"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/content-react",
+      "original": {
+        "coldMs": [
+          2051.11,
+          864.64,
+          892.05,
+          912.67,
+          939.74
+        ],
+        "stats": {
+          "files": 21,
+          "bytes": 959343
+        }
+      },
+      "migration": {
+        "actions": 11,
+        "warnings": [],
+        "ms": 4
+      },
+      "extkit": {
+        "coldMs": [
+          156.25,
+          160.13,
+          164.87,
+          186.9,
+          163.69
+        ],
+        "stats": {
+          "files": 17,
+          "bytes": 933871
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "background",
+          "content_scripts",
+          "options_ui",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/content-typescript",
+      "original": {
+        "coldMs": [
+          1290.43,
+          631.42,
+          511.64,
+          557.98,
+          2589.99
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 48529
+        }
+      },
+      "migration": {
+        "actions": 11,
+        "warnings": [],
+        "ms": 4
+      },
+      "extkit": {
+        "coldMs": [
+          81.2,
+          63.35,
+          63.98,
+          70.88,
+          68.6
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 66779
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "background",
+          "content_scripts",
+          "options_ui",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/newtab-react",
+      "original": {
+        "coldMs": [
+          1307.72,
+          1637.18,
+          518.33,
+          1637.58,
+          500.98
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 177233
+        }
+      },
+      "migration": {
+        "actions": 10,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          62.82,
+          56.06,
+          57.62,
+          61.12,
+          60.49
+        ],
+        "stats": {
+          "files": 11,
+          "bytes": 169707
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "background",
+          "chrome_url_overrides"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    },
+    {
+      "id": "extensionjs/sidebar",
+      "original": {
+        "coldMs": [
+          1411.1,
+          441.39,
+          430.12,
+          444.19,
+          429.47
+        ],
+        "stats": {
+          "files": 12,
+          "bytes": 61509
+        }
+      },
+      "migration": {
+        "actions": 11,
+        "warnings": [],
+        "ms": 3
+      },
+      "extkit": {
+        "coldMs": [
+          56.32,
+          54.54,
+          54.38,
+          55.57,
+          56.23
+        ],
+        "stats": {
+          "files": 13,
+          "bytes": 93263
+        }
+      },
+      "manifest": {
+        "missing": [],
+        "added": [],
+        "changed": [
+          "background",
+          "content_scripts",
+          "side_panel",
+          "web_accessible_resources"
+        ],
+        "permissionsEqual": true,
+        "matchesEqual": true
+      }
+    }
+  ]
+}

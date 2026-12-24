@@ -1,0 +1,13 @@
+{
+  "added": [
+    "entrypoints/devtools.tsx",
+    "extkit.config.ts",
+    "public/icon.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/devtools.tsx": "import fontPickerHTML from \"url:../panels/font-picker/index.html\"\nimport fontPropertiesHTML from \"url:../panels/font-properties/index.html\"\n\nchrome.devtools.panels.create(\n  \"Font Picker\",\n  null,\n  // See: https://github.com/PlasmoHQ/plasmo/issues/106#issuecomment-1188539625\n  fontPickerHTML.split(\"/\").pop()\n)\n\nchrome.devtools.panels.elements.createSidebarPane(\n  \"Font Properties\",\n  function (sidebar) {\n    sidebar.setPage(fontPropertiesHTML.split(\"/\").pop())\n  }\n)\n\nfunction IndexDevtools() {\n  return (\n    <h2>\n      Welcome to your <a href=\"https://www.plasmo.com\">Plasmo</a> Extension!\n    </h2>\n  )\n}\n\nexport default IndexDevtools\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\",\n    \"file://*/*\"\n  ],\n  \"name\": \"With devtools\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-devtools\",\n  \"displayName\": \"With devtools\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"louisgv\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"workspace:*\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/node\": \"20.11.5\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\",\n      \"file://*/*\"\n    ]\n  }\n}\n"
+  }
+}

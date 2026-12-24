@@ -1,0 +1,10 @@
+{
+  "outDir": "dist-extkit/chrome-mv3",
+  "browser": "chrome",
+  "manifestVersion": 3,
+  "manifest": {
+    "name": "UI Bench",
+    "version": "0.1.0",
+    "description": "Content script UI fixture for bench:runtime."
+  }
+}

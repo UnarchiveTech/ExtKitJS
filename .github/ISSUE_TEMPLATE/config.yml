@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/UnarchiveTech/ExtKitJS/discussions
+    about: Questions, "how do I...", and early ideas go to Discussions, so Issues stay a list of work.
+  - name: Report a security problem
+    url: https://github.com/UnarchiveTech/ExtKitJS/security/advisories/new
+    about: Please report it privately. Do not open a public issue.
+  - name: Read the docs
+    url: https://unarchivetech.github.io/ExtKitJS/
+    about: Guides, the CLI reference, migration pages and finding codes.

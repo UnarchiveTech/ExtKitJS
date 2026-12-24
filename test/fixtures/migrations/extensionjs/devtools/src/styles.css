@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+/* Tailwind scans sources by itself but skips gitignored paths and depends
+   on the build cwd, so name every folder that carries class names. */
+@source "../src";
+@source "../pages";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: #fff;
+  --foreground: #18181b;
+  --primary: #2563eb;
+  --primary-foreground: #fff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --border: #e4e4e7;
+  --ring: #2563eb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Apple HIG (dark) web approximations */
+    --background: #1c1c1e; /* systemBackground/windowBackgroundColor */
+    --foreground: #f2f2f7; /* label color on dark */
+    --primary: #2563eb; /* system accent blue */
+    --primary-foreground: #ffffff;
+    --secondary: rgba(120, 120, 128, 0.16); /* secondarySystemFill */
+    --secondary-foreground: #f2f2f7;
+    --muted: #2c2c2e; /* tertiarySystemGroupedBackground */
+    --muted-foreground: #98989f; /* secondaryLabel */
+    --accent: rgba(10, 132, 255, 0.16); /* blue-tinted hover per brand/HIG */
+    --accent-foreground: #f2f2f7;
+    --border: rgba(84, 84, 88, 0.36); /* separator */
+    --ring: #2563eb;
+  }
+}
+
+.dark {
+  --background: #1c1c1e;
+  --foreground: #f2f2f7;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: rgba(120, 120, 128, 0.16);
+  --secondary-foreground: #f2f2f7;
+  --muted: #2c2c2e;
+  --muted-foreground: #98989f;
+  --accent: rgba(10, 132, 255, 0.16);
+  --accent-foreground: #f2f2f7;
+  --border: rgba(84, 84, 88, 0.36);
+  --ring: #2563eb;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, system-ui, "Segoe UI", "PingFang SC", "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore-start lint/complexity/noImportantStyles: a reader who asks for reduced motion
+       must win over the utility classes and the status pulse, which outrank this selector */
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: end of the reduced motion block */
+  }
+}
+
+/* Welcome page status line */
+@keyframes neonPulse {
+  0%,
+  100% {
+    text-shadow:
+      0 0 6px rgba(25, 245, 167, 0.55),
+      0 0 12px rgba(25, 245, 167, 0.45),
+      0 0 24px rgba(25, 245, 167, 0.35);
+  }
+  50% {
+    text-shadow:
+      0 0 10px rgba(25, 245, 167, 0.9),
+      0 0 20px rgba(25, 245, 167, 0.8),
+      0 0 40px rgba(25, 245, 167, 0.7);
+  }
+}
+
+.neon-text {
+  animation: neonPulse 1.8s ease-in-out infinite;
+}

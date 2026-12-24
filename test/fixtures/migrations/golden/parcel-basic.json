@@ -1,0 +1,25 @@
+{
+  "added": [
+    "entrypoints/background.ts",
+    "entrypoints/content.content.ts",
+    "entrypoints/popup.html",
+    "extkit.config.ts",
+    "public/_locales/en/messages.json",
+    "public/data/words.json",
+    "public/images/banner.png",
+    "public/images/icon.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.ts": "chrome.runtime.onMessage.addListener((message, _sender, reply) => {\n  reply({ ok: true, echo: message });\n});\n",
+    "entrypoints/content.content.ts": "import { defineContentScript } from \"extkitjs/client\";\n\nexport default defineContentScript({\n  matches: [\"https://example.com/*\"],\n  main() {\n    console.log(\"content script\", chrome.runtime.getURL(\"images/banner.png\"));\n    \n  },\n});\n",
+    "entrypoints/popup.html": "<!doctype html>\n<html>\n  <head>\n    <meta charset=\"UTF-8\" />\n    <title>Popup</title>\n  </head>\n  <body>\n    <h1>Parcel Basic</h1>\n    <script type=\"module\" src=\"../popup.ts\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"name\": \"__MSG_extName__\",\n  \"version\": \"1.0.0\",\n  \"default_locale\": \"en\",\n  \"permissions\": [\n    \"storage\"\n  ],\n  \"icons\": {\n    \"128\": \"images/icon.png\"\n  },\n  \"web_accessible_resources\": [\n    {\n      \"resources\": [\n        \"images/*.png\",\n        \"data/*.json\"\n      ],\n      \"matches\": [\n        \"https://example.com/*\"\n      ]\n    }\n  ]\n},\n});\n",
+    "package.json": "{\n  \"name\": \"parcel-basic\",\n  \"version\": \"1.0.0\",\n  \"scripts\": {\n    \"start\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"dev\": \"extkit dev\"\n  },\n  \"devDependencies\": {\n    \"@parcel/config-webextension\": \"^2.13.0\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"parcel\": \"^2.13.0\"\n  }\n}\n",
+    "public/_locales/en/messages.json": "{\n  \"extName\": {\n    \"message\": \"Parcel Basic\"\n  }\n}\n",
+    "public/data/words.json": "{\n  \"words\": [\n    \"parcel\",\n    \"extension\"\n  ]\n}\n"
+  },
+  "warnings": [
+    "`.parcelrc` and the `parcel` / `@parcel/*` dependencies are no longer used and can be removed once the build works."
+  ]
+}

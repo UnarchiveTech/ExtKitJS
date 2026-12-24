@@ -1,0 +1,37 @@
+{
+  "added": [
+    "entrypoints/1-content.css",
+    "entrypoints/background.js",
+    "entrypoints/content-1.content.js",
+    "entrypoints/content.content.js",
+    "entrypoints/devtools.html",
+    "entrypoints/options.html",
+    "entrypoints/popup.html",
+    "extkit.config.ts",
+    "public/_locales/en/messages.json",
+    "public/_locales/es/messages.json",
+    "public/images/icon-main-128.png",
+    "public/images/icon-main-16.png",
+    "public/images/icon-main-48.png",
+    "public/options.jpg"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/1-content.css": "body {\n  color: blueviolet;\n}\n",
+    "entrypoints/background.js": "import { x } from '../imported'\n\nconsole.log(x)\n\nconsole.log('service_worker.js')\n\nchrome.storage.local.clear()\n",
+    "entrypoints/content-1.content.js": "import { defineContentScript } from \"extkitjs/client\";\nimport \"./1-content.css\";\nimport { x } from '../imported'\n\nexport default defineContentScript({\n  matches: [\"https://www.yahoo.com/*\"],\n  main() {\n    \n    console.log(x)\n    \n    console.log('content.js')\n    \n    chrome.contextMenus.removeAll()\n    \n  },\n});\n",
+    "entrypoints/content.content.js": "import { defineContentScript } from \"extkitjs/client\";\nimport { x } from '../imported'\n\nexport default defineContentScript({\n  matches: [\"https://www.google.com/*\"],\n  main() {\n    \n    console.log(x)\n    \n    console.log('content.js')\n    \n    chrome.contextMenus.removeAll()\n    \n  },\n});\n",
+    "entrypoints/devtools.html": "<!DOCTYPE html>\n<html>\n  <head>\n    <script src=\"../devtools/devtools2.js\"></script>\n    <script src=\"../devtools/devtools1.ts\"></script>\n  </head>\n</html>\n",
+    "entrypoints/options.html": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <meta http-equiv=\"X-UA-Compatible\" content=\"ie=edge\" />\n    <title>Options</title>\n    <link rel=\"stylesheet\" href=\"../options.css\" />\n    <link rel=\"icon\" href=\"../images/favicon.png\" />\n  </head>\n\n  <body>\n    <!-- Script chunks: to bundle -->\n    <script src=\"../options1.js\" type=\"module\"></script>\n    <script src=\"../options2.jsx\" type=\"module\"></script>\n    <script src=\"../options3.ts\" type=\"module\"></script>\n    <script src=\"../options4.tsx\" type=\"module\"></script>\n    <!-- Image assets -->\n    <img src=\"../options.png\" />\n    <img src=\"../options.jpg\" />\n    <!-- Script asset: do not bundle -->\n    <script src=\"../asset.js\" data-rollup-asset=\"true\"></script>\n  </body>\n</html>\n",
+    "entrypoints/popup.html": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <meta http-equiv=\"X-UA-Compatible\" content=\"ie=edge\" />\n    <link rel=\"icon\" href=\"/images/favicon.ico\" />\n    <title>Popup</title>\n  </head>\n\n  <body>\n    <script src=\"../popup/popup.js\" type=\"module\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"content_security_policy\": {\n    \"extension_pages\": \"script-src 'self'; object-src 'self'\"\n  },\n  \"default_locale\": \"en\",\n  \"description\": \"mv3-kitchen-sink chrome extension\",\n  \"icons\": {\n    \"16\": \"images/icon-main-16.png\",\n    \"48\": \"images/icon-main-48.png\",\n    \"128\": \"images/icon-main-128.png\"\n  },\n  \"name\": \"__MSG_extName__\",\n  \"permissions\": [\n    \"webRequest\",\n    \"webRequestBlocking\",\n    \"bookmarks\",\n    \"contextMenus\",\n    \"cookies\",\n    \"storage\"\n  ],\n  \"version\": \"1.0.0\",\n  \"web_accessible_resources\": [\n    {\n      \"matches\": [\n        \"<all_urls>\"\n      ],\n      \"resources\": [\n        \"options.jpg\",\n        \"fonts/*.ttf\",\n        \"fonts/*.otf\"\n      ]\n    }\n  ],\n  \"action\": {\n    \"default_icon\": {\n      \"16\": \"images/icon-main-16.png\"\n    }\n  }\n},\n});\n",
+    "package.json": "{\n  \"name\": \"mv3-kitchen-sink\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"extkit build\",\n    \"watch\": \"extkit dev\",\n    \"dev\": \"extkit dev\"\n  },\n  \"devDependencies\": {\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"rollup\": \"^4.0.0\",\n    \"rollup-plugin-chrome-extension\": \"^3.6.16\"\n  }\n}\n",
+    "public/_locales/en/messages.json": "{\n  \"extName\": {\n    \"message\": \"MV3 with everything\",\n    \"description\": \"Chrome extension name\"\n  },\n  \"extDescription\": {\n    \"message\": \"MV3 Chrome Extension with all the options.\",\n    \"description\": \"Chrome extension description\"\n  }\n}\n",
+    "public/_locales/es/messages.json": "{\n  \"extName\": { \"message\": \"MV3 con todo\" },\n  \"extDescription\": {\n    \"message\": \"MV3 Chrome Extension con todo los opciones\"\n  }\n}\n"
+  },
+  "warnings": [
+    "rollup-plugin-chrome-extension added permissions by scanning the code; they are now listed in the manifest: bookmarks, contextMenus, cookies, storage. Review them (the scan covers every source file, so a permission only an unused file mentions is included); prefix a name with \"!\" in the old manifest to see how it was excluded.",
+    "The rollup config's other plugins (@rollup/plugin-commonjs, @rollup/plugin-node-resolve, @rollup/plugin-typescript) are not run. ExtKitJS bundles TypeScript, JSX, CommonJS, node_modules and CSS itself; port anything else to `plugins` in extkit.config.ts.",
+    "rollup.config.js and the rollup dependencies are no longer used and can be removed once the build works."
+  ]
+}

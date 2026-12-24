@@ -1,0 +1,454 @@
+// Command-line flag parsing for the extkit CLI. Split out of cli.ts.
+import { existsSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import type { SupportTier } from "../browsers/adapters";
+import type { DevicePlatform } from "../browsers/devices";
+import type { SourceFramework } from "../migrate/extensionjs-migrate";
+import type { InitTemplate } from "../project/init";
+import { parsePlasmoTargetSpec } from "../compat/plasmo";
+import type { PublishTarget } from "../publish";
+import type { BrowserTarget, ManifestVersion } from "../types";
+/**
+ * Commands whose first positionals are arguments, not the project folder
+ * (`navigate <url>`, `eval <expression>`, `storage get <key>`, `telemetry enable`).
+ * The number is how many leading positionals belong to the command. A project folder may follow.
+ */
+const LEADING_ARGS: Record<string, number> = { navigate: 1, open: 1, telemetry: 1 };
+/** Same idea, but the arguments are open-ended, so only an existing folder at the end is a project folder. */
+const OPEN_ENDED_ARGS = new Set(["eval", "storage"]);
+
+function isDirectory(p: string): boolean {
+  try {
+    return existsSync(p) && statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Picks the project folder out of the positionals for a command that takes its own arguments first. */
+export function projectDirFromPositionals(command: string, positionals: string[]): string | undefined {
+  const leading = LEADING_ARGS[command];
+  if (leading !== undefined) return positionals.length > leading ? resolve(positionals[positionals.length - 1]!) : undefined;
+  if (OPEN_ENDED_ARGS.has(command)) {
+    const last = positionals[positionals.length - 1];
+    return positionals.length > 1 && last !== undefined && isDirectory(resolve(last)) ? resolve(last) : undefined;
+  }
+  return undefined;
+}
+
+export function parseFlags(command: string, args: string[], allowUnknown = false) {
+  let targetDir = process.cwd();
+  const positionals: string[] = [];
+  let browser: BrowserTarget | undefined;
+  const browsersList: BrowserTarget[] = [];
+  let manifestVersion: ManifestVersion | undefined;
+  let open: boolean | string = false;
+  let port: number | undefined;
+  let chromiumBinary: string | undefined;
+  let geckoBinary: string | undefined;
+  let prevManifestPath: string | undefined;
+  let baselinePath: string | undefined;
+  let strict = false;
+  let all = false;
+  let matrix = false;
+  let analyze = false;
+  let template: InitTemplate = "vanilla-ts";
+  let templateExplicit = false;
+  let json = false;
+  let tier: SupportTier | undefined;
+  let devicePlatform: DevicePlatform | "all" = "all";
+  let device: boolean | string = false;
+  let checkCompat = false;
+  let probe = false;
+  let debug = false;
+  let mode: "development" | "production" | undefined;
+  const filterEntrypoints: string[] = [];
+  let target: PublishTarget = "chrome";
+  let rawTarget: string | undefined;
+  const targetsList: string[] = [];
+  let bundleId: string | undefined;
+  let developmentTeam: string | undefined;
+  let appName: string | undefined;
+  let macOsOnly = false;
+  let buildNumber: string | undefined;
+  let noUpload = false;
+  let initCi = false;
+  let ios = false;
+  let projectLocation: string | undefined;
+  let run = false;
+  let logLevelFilter: string | undefined;
+  let logFormatFlag: string | undefined;
+  let logLimit: number | undefined;
+  let zipPath: string | undefined;
+  let fromBuildDir: string | undefined;
+  let dryRun = false;
+  let poll = false;
+  let serve = false;
+  let channel: "listed" | "unlisted" | "beta" | undefined;
+  let from: SourceFramework | undefined;
+  let force = false;
+  let allowEscalation = false;
+  let againstStore: "chrome" | "firefox" | undefined;
+  let write = false;
+  let keepOutputDir = false;
+  let headed = false;
+  let smokeFlag: boolean | undefined;
+  let testsFlag: boolean | undefined;
+  let nativeHost = false;
+  let fix = false;
+  let shrink = false;
+  let profile = false;
+  let dropConsole = false;
+  let mv2ToMv3 = false;
+  let vendorVersion: string | undefined;
+  let saveDefaults = false;
+  let filenameTemplate: string | undefined;
+  let reviewerNotes = false;
+  let verify = false;
+  let affected = false;
+  let changedRaw: string | undefined;
+  const copyIgnore: string[] = [];
+  const compileIgnore: string[] = [];
+
+  const requireValue = (flag: string, idx: number): string => {
+    const val = args[idx + 1];
+    if (!val || val.startsWith("-")) {
+      console.error(`Missing value for ${flag}`);
+      process.exit(2);
+    }
+    return val;
+  };
+
+  const validBrowsers = new Set<BrowserTarget>(["chrome", "firefox", "firefox-android", "safari", "edge", "opera", "ladybird"]);
+  const validTemplates = new Set<InitTemplate>(["vanilla-ts", "react-ts", "vue-ts", "svelte-ts", "solid-ts", "webmcp", "workflow"]);
+  const validTargets = new Set<PublishTarget>(["chrome", "firefox", "edge", "safari"]);
+  const validChannels = new Set(["listed", "unlisted", "beta"]);
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--browser" || arg === "-b") {
+      // `-b chrome,firefox` names several browsers (used by `extkit dev`); the first is the main one.
+      for (const val of requireValue(arg, i++).split(",").map((v) => v.trim()).filter(Boolean)) {
+        if (!validBrowsers.has(val as BrowserTarget)) {
+          console.error(`Invalid browser "${val}". Expected: ${[...validBrowsers].join(", ")}`);
+          process.exit(2);
+        }
+        if (!browsersList.includes(val as BrowserTarget)) browsersList.push(val as BrowserTarget);
+      }
+      browser = browsersList[0];
+    } else if (arg === "--chromium-binary" || arg.startsWith("--chromium-binary=")) {
+      chromiumBinary = arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : requireValue(arg, i++);
+    } else if (arg === "--gecko-binary" || arg.startsWith("--gecko-binary=")) {
+      geckoBinary = arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : requireValue(arg, i++);
+    } else if (arg === "--mv") {
+      const raw = requireValue(arg, i++);
+      const v = Number(raw);
+      if (v !== 2 && v !== 3) {
+        console.error(`Invalid manifest version "${raw}". Expected: 2 or 3`);
+        process.exit(2);
+      }
+      manifestVersion = v;
+    } else if (arg === "--open" || arg === "-o") {
+      const next = args[i + 1];
+      if (next && !next.startsWith("-") && /^(popup|options|sidepanel|newtab|devtools|sandbox)$|^https?:\/\//i.test(next)) {
+        open = next;
+        i++;
+      } else {
+        open = true;
+      }
+    } else if (arg === "--port" || arg === "-p") {
+      const raw = requireValue(arg, i++);
+      const p = Number(raw);
+      if (!Number.isFinite(p) || p <= 0) {
+        console.error(`Invalid port "${raw}".`);
+        process.exit(2);
+      }
+      port = p;
+    } else if (arg === "--prev") {
+      prevManifestPath = resolve(requireValue(arg, i++));
+    } else if (arg === "--baseline") {
+      baselinePath = resolve(requireValue(arg, i++));
+    } else if (arg === "--strict") {
+      strict = true;
+    } else if (arg === "--all") {
+      all = true;
+    } else if (arg === "--matrix") {
+      matrix = true;
+    } else if (arg === "--analyze") {
+      analyze = true;
+    } else if (arg === "--force" || arg === "-f") {
+      force = true;
+    } else if (arg === "--template" || arg === "-t") {
+      const val = requireValue(arg, i++);
+      if (!validTemplates.has(val as InitTemplate)) {
+        console.error(`Invalid template "${val}". Expected: ${[...validTemplates].join(", ")}`);
+        process.exit(2);
+      }
+      template = val as InitTemplate;
+      templateExplicit = true;
+    } else if (arg === "--json") {
+      json = true;
+    } else if (arg === "--targets") {
+      const val = requireValue(arg, i++);
+      for (const item of val.split(",").map((s) => s.trim()).filter(Boolean)) {
+        targetsList.push(item);
+      }
+    } else if (arg === "--target") {
+      const val = requireValue(arg, i++);
+      rawTarget = val;
+      if (validTargets.has(val as PublishTarget)) {
+        target = val as PublishTarget;
+      } else if (
+        command !== "init" &&
+        command !== "compat" &&
+        command !== "compatibility" &&
+        !(command === "build" && parsePlasmoTargetSpec(val))
+      ) {
+        console.error(`Invalid publish target "${val}". Expected: ${[...validTargets].join(", ")}`);
+        process.exit(2);
+      }
+    } else if (arg === "--check") {
+      checkCompat = true;
+    } else if (arg === "--probe") {
+      probe = true;
+    } else if (arg === "--debug") {
+      debug = true;
+    } else if (arg === "--bundle-id") {
+      bundleId = requireValue(arg, i++);
+    } else if (arg === "--team") {
+      developmentTeam = requireValue(arg, i++);
+    } else if (arg === "--app-name") {
+      appName = requireValue(arg, i++);
+    } else if (arg === "--project-location") {
+      projectLocation = requireValue(arg, i++);
+    } else if (arg === "--run") {
+      run = true;
+    } else if (arg === "--macos-only") {
+      macOsOnly = true;
+    } else if (arg === "--build-number") {
+      buildNumber = requireValue(arg, i++);
+    } else if (arg === "--init-ci") {
+      initCi = true;
+    } else if (arg === "--no-upload") {
+      noUpload = true;
+    } else if (arg === "--ios") {
+      ios = true;
+    } else if (arg === "--level") {
+      logLevelFilter = requireValue(arg, i++);
+    } else if (arg === "--format") {
+      logFormatFlag = requireValue(arg, i++);
+    } else if (arg === "--limit") {
+      logLimit = Number(requireValue(arg, i++));
+    } else if (arg === "--mode") {
+      const val = requireValue(arg, i++);
+      if (val !== "development" && val !== "production") {
+        console.error(`Invalid --mode "${val}". Expected: development, production`);
+        process.exit(2);
+      }
+      mode = val;
+    } else if (arg === "--filter-entrypoint") {
+      const val = requireValue(arg, i++);
+      for (const item of val.split(",").map((s) => s.trim()).filter(Boolean)) {
+        filterEntrypoints.push(item);
+      }
+    } else if (arg === "--zip") {
+      zipPath = resolve(requireValue(arg, i++));
+    } else if (arg === "--from-build") {
+      fromBuildDir = resolve(requireValue(arg, i++));
+    } else if (arg === "--dry-run") {
+      dryRun = true;
+    } else if (arg === "--write") {
+      write = true;
+    } else if (arg === "--headed") {
+      headed = true;
+    } else if (arg === "--smoke" || arg === "--no-smoke") {
+      smokeFlag = arg === "--smoke";
+    } else if (arg === "--tests" || arg === "--no-tests") {
+      testsFlag = arg === "--tests";
+    } else if (arg === "--keep-output-dir") {
+      keepOutputDir = true;
+    } else if (arg === "--native-host") {
+      nativeHost = true;
+    } else if (arg === "--fix") {
+      fix = true;
+    } else if (arg === "--shrink") {
+      shrink = true;
+    } else if (arg === "--profile") {
+      profile = true;
+    } else if (arg === "--drop-console") {
+      dropConsole = true;
+    } else if (arg === "--mv2-to-mv3") {
+      mv2ToMv3 = true;
+    } else if (arg === "--vendor-version") {
+      vendorVersion = requireValue(arg, i++);
+    } else if (arg === "--save") {
+      saveDefaults = true;
+    } else if (arg === "--filename") {
+      filenameTemplate = requireValue(arg, i++);
+    } else if (arg === "--copy-ignore") {
+      copyIgnore.push(requireValue(arg, i++));
+    } else if (arg === "--compile-ignore") {
+      compileIgnore.push(requireValue(arg, i++));
+    } else if (arg === "--reviewer-notes") {
+      reviewerNotes = true;
+    } else if (arg === "--verify") {
+      verify = true;
+    } else if (arg === "--affected") {
+      affected = true;
+    } else if (arg === "--changed") {
+      changedRaw = requireValue(arg, i++);
+    } else if (arg === "--allow-escalation") {
+      allowEscalation = true;
+    } else if (arg === "--against-store") {
+      const val = requireValue(arg, i++);
+      if (val !== "chrome" && val !== "firefox") {
+        console.error(`Invalid --against-store "${val}". Expected: chrome, firefox`);
+        process.exit(2);
+      }
+      againstStore = val;
+    } else if (arg === "--poll") {
+      poll = true;
+    } else if (arg === "--tier") {
+      const val = Number(requireValue(arg, i++));
+      if (val !== 1 && val !== 2 && val !== 3 && val !== 4) {
+        console.error(`Invalid --tier "${val}". Expected: 1, 2, 3, or 4`);
+        process.exit(2);
+      }
+      tier = val as SupportTier;
+    } else if (arg === "--platform") {
+      const val = requireValue(arg, i++).toLowerCase();
+      if (val !== "android" && val !== "ios" && val !== "harmonyos" && val !== "all") {
+        console.error(`Invalid --platform "${val}". Expected: android, ios, harmonyos, all`);
+        process.exit(2);
+      }
+      devicePlatform = val;
+    } else if (arg === "--device") {
+      const next = args[i + 1];
+      if (next && !next.startsWith("-")) {
+        device = next;
+        i++;
+      } else {
+        device = true;
+      }
+    } else if (arg === "--serve") {
+      serve = true;
+    } else if (arg === "--channel") {
+      const val = requireValue(arg, i++);
+      if (!validChannels.has(val)) {
+        console.error(`Invalid channel "${val}". Expected: listed, unlisted, beta`);
+        process.exit(2);
+      }
+      channel = val as "listed" | "unlisted" | "beta";
+    } else if (arg === "--from") {
+      const f = requireValue(arg, i++).toLowerCase();
+      if (
+        f === "wxt" ||
+        f === "plasmo" ||
+        f === "extension" ||
+        f === "crxjs" ||
+        f === "vite-web-extension" ||
+        f === "bedframe" ||
+        f === "webextension-toolbox" ||
+        f === "chrome-extension-boilerplate" ||
+        f === "parcel" ||
+        f === "rollup-chrome-extension"
+      ) {
+        from = f;
+      } else if (f === "extension.js" || f === "extensionjs") from = "extension";
+      else if (f === "toolbox") from = "webextension-toolbox";
+      else if (f === "boilerplate" || f === "ceb") from = "chrome-extension-boilerplate";
+      else if (f === "rollup" || f === "rollup-plugin-chrome-extension") from = "rollup-chrome-extension";
+      else {
+        console.error(`Invalid --from "${f}". Expected: wxt, plasmo, extension, crxjs, vite-web-extension, bedframe, webextension-toolbox, chrome-extension-boilerplate, parcel, rollup-chrome-extension`);
+        process.exit(2);
+      }
+    } else if (arg.startsWith("-")) {
+      if (!allowUnknown) {
+        console.error(`Unknown flag: ${arg}`);
+        process.exit(2);
+      }
+    } else {
+      positionals.push(arg);
+      targetDir = resolve(arg);
+    }
+  }
+  if (command in LEADING_ARGS || OPEN_ENDED_ARGS.has(command)) {
+    const dir = projectDirFromPositionals(command, positionals);
+    if (dir) positionals.pop(); // the folder is not one of the command's own arguments
+    targetDir = dir ?? process.cwd();
+  }
+  return {
+    targetDir,
+    positionals,
+    browser,
+    browsersList,
+    manifestVersion,
+    open,
+    port,
+    chromiumBinary,
+    geckoBinary,
+    prevManifestPath,
+    baselinePath,
+    strict,
+    all,
+    matrix,
+    analyze,
+    template,
+    templateExplicit,
+    json,
+    tier,
+    devicePlatform,
+    device,
+    checkCompat,
+    probe,
+    debug,
+    mode,
+    filterEntrypoints,
+    target,
+    rawTarget,
+    targetsList,
+    bundleId,
+    developmentTeam,
+    appName,
+    projectLocation,
+    run,
+    macOsOnly,
+    buildNumber,
+    noUpload,
+    initCi,
+    ios,
+    logLevelFilter,
+    logFormatFlag,
+    logLimit,
+    zipPath,
+    fromBuildDir,
+    dryRun,
+    poll,
+    serve,
+    channel,
+    from,
+    force,
+    allowEscalation,
+    againstStore,
+    write,
+    keepOutputDir,
+    headed,
+    smokeFlag,
+    testsFlag,
+    nativeHost,
+    fix,
+    shrink,
+    profile,
+    dropConsole,
+    mv2ToMv3,
+    vendorVersion,
+    saveDefaults,
+    filenameTemplate,
+    copyIgnore,
+    compileIgnore,
+    reviewerNotes,
+    verify,
+    affected,
+    changedRaw,
+  };
+}

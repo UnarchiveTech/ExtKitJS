@@ -1,0 +1,17 @@
+{
+  "added": [
+    "entrypoints/background.ts",
+    "entrypoints/plasmo-main-ui.content.tsx",
+    "entrypoints/plasmo-main.content.ts",
+    "extkit.config.ts",
+    "public/icon.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.ts": "import windowChanger from \"../background/injected-helper\"\n\nconst inject = async (tabId: number) => {\n  chrome.scripting.executeScript(\n    {\n      target: {\n        tabId\n      },\n      world: \"MAIN\", // MAIN in order to access the window object\n      func: windowChanger\n    },\n    () => {\n      console.log(\"Background script got callback after injection\")\n    }\n  )\n}\n\n// Simple example showing how to inject.\n// You can inject however you'd like to, doesn't have\n// to be with chrome.tabs.onActivated\nchrome.tabs.onActivated.addListener((e) => {\n  inject(e.tabId)\n})\n",
+    "entrypoints/plasmo-main-ui.content.tsx": "import * as __PlasmoMod from \"../contents/plasmo-main-ui.tsx\";\nimport { defineContentScript, mountPlasmoCsui } from \"extkitjs/client\";\nimport { createElement } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nexport default defineContentScript({\n  matches: [\"https://www.plasmo.com/*\"],\n  world: \"MAIN\",\n  async main(ctx) {\n    const cleanup = await mountPlasmoCsui(__PlasmoMod as any, { createElement, createRoot });\n    ctx?.onInvalidated?.(cleanup);\n  },\n});\n",
+    "entrypoints/plasmo-main.content.ts": "import { defineContentScript } from \"extkitjs/client\";\nimport type { PlasmoCSConfig } from \"extkitjs/client\"\n\nexport const config: PlasmoCSConfig = {\n  matches: [\"https://www.plasmo.com/*\"],\n  world: \"MAIN\",\n  run_at: \"document_start\"\n}\n\nwindow.mainMessage = \"Sometimes a feeling is all we humans have to go on.\"\n\nexport default defineContentScript({\n  matches: [\"https://www.plasmo.com/*\"],\n  runAt: \"document_start\",\n  world: \"MAIN\",\n  main() {},\n});\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"name\": \"With main world script injection\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"permissions\": [\n    \"scripting\"\n  ],\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-main-world\",\n  \"displayName\": \"With main world script injection\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"coldsauce\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"workspace:*\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/node\": \"20.11.5\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\"\n    ]\n  }\n}\n"
+  }
+}

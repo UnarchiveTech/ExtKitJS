@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>ExtKitJS - Bun-Native Web Extension Framework</title>
+  <meta name="description" content="Build, test, audit, live-control, and ship Chrome, Firefox, Safari, Android, and HarmonyOS extensions with Bun. Builds were 16x faster in a median across 39 real projects. Migrate from ten tools in three commands.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://extkitjs.dev/">
+  <meta property="og:title" content="ExtKitJS - Bun-Native Web Extension Framework">
+  <meta property="og:description" content="Build, test, audit, and ship Chrome, Firefox, and Safari extensions with Bun. Builds were 16x faster in a median across 39 real projects. Migrate from ten tools in three commands.">
+  <meta property="og:image" content="https://extkitjs.dev/social-preview.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://extkitjs.dev/">
+  <link rel="icon" type="image/svg+xml" href="/hero-logo.svg">
+  <link rel="stylesheet" href="/theme.css">
+  <script type="module" src="/landing.js"></script>
+  <style>
+    :root {
+      --bg: light-dark(#f3eee3, #0d0c0a);
+      --text: light-dark(#14120e, #f2eee4);
+      --muted: light-dark(#5b564a, #a39d8f);
+      --line: light-dark(rgb(20 18 14 / 0.14), rgb(242 238 228 / 0.13));
+      --card: light-dark(#fbf8f1, #15130f);
+      --accent: light-dark(#e8470f, #ff5a1f);
+      --on-accent: #0d0c0a;
+      --ok: light-dark(#2f8f3a, #7ee081);
+      --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+      --radius: 14px;
+    }
+    /* The shared theme (tabs, copy button) takes its blue from these; point them at the accent. */
+    :root:root:root { --bp-c-brand-1: var(--accent); --bp-c-brand-2: var(--accent); --bp-c-brand-3: var(--accent); --bp-c-brand-soft: rgb(255 90 31 / 0.14); }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text); line-height: 1.55;
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    a { color: inherit; }
+    code { font-family: var(--mono); }
+    .x-wrap { width: min(1180px, 100% - 2.5rem); margin-inline: auto; }
+
+    /* Progress bar at the top, driven by scroll */
+    .x-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 50; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+    @supports (animation-timeline: scroll()) {
+      .x-progress { animation: x-grow linear both; animation-timeline: scroll(root); }
+      @keyframes x-grow { to { transform: scaleX(1); } }
+    }
+
+    /* Header */
+    .x-header { position: sticky; top: 0; z-index: 40; background: var(--bg); border-bottom: 1px solid var(--line); }
+    .x-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 64px; }
+    .x-brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; font-size: 1.1rem; }
+    .x-links { display: flex; align-items: center; gap: 1.6rem; font-size: 0.92rem; font-weight: 500; color: var(--muted); }
+    .x-links a { text-decoration: none; transition: color 0.15s; }
+    .x-links a:hover { color: var(--text); }
+    .x-links .x-gh { color: var(--on-accent); background: var(--accent); border-radius: 8px; padding: 0.42rem 1rem; font-weight: 700; }
+    .x-links .x-gh:hover { color: var(--on-accent); filter: brightness(1.1); }
+
+    /* Hero */
+    .x-hero { position: relative; isolation: isolate; padding: clamp(4rem, 9vw, 8rem) 0 3rem; text-align: center; overflow: clip; }
+    .x-grid { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(circle 300px at var(--mx, 50%) var(--my, 18%), #000, transparent 70%), linear-gradient(#000 0, rgb(0 0 0 / 0.35) 60%, transparent);
+      mask-composite: add;
+    }
+    .x-badge { display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.4rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font: 500 0.8rem var(--mono); color: var(--muted); animation: x-rise 0.8s both; }
+    .x-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 rgb(255 90 31 / 0.6); animation: x-pulse 2.4s infinite; }
+    @keyframes x-pulse { 70% { box-shadow: 0 0 0 9px rgb(255 90 31 / 0); } 100% { box-shadow: 0 0 0 0 rgb(255 90 31 / 0); } }
+    @keyframes x-rise { from { opacity: 0; transform: translateY(26px); } }
+    .x-title { margin: 1.4rem auto 0; max-width: 15ch; font-size: clamp(2.8rem, 8.2vw, 6.6rem); line-height: 0.98; letter-spacing: -0.045em; font-weight: 900; text-wrap: balance; }
+    .x-title .w { display: inline-block; animation: x-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.12s * var(--i)); }
+    .x-title .hot { color: var(--accent); }
+    .x-sub { margin: 1.6rem auto 0; max-width: 62ch; font-size: clamp(1rem, 1.6vw, 1.2rem); color: var(--muted); animation: x-rise 0.9s 0.6s both; }
+    .x-cta { margin-top: 2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9rem; animation: x-rise 0.9s 0.75s both; }
+    .x-btn { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.85rem 1.6rem; border-radius: 10px; font-weight: 700; text-decoration: none; transition: transform 0.2s, box-shadow 0.2s; }
+    .x-btn.primary { color: var(--on-accent); background: var(--accent); box-shadow: 4px 4px 0 0 var(--text); }
+    .x-btn.primary:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 0 var(--text); }
+    .x-btn.ghost { border: 1px solid var(--text); }
+    .x-btn.ghost:hover { transform: translateY(-3px); background: var(--text); color: var(--bg); }
+    .x-hero .ek-install-pill { margin: 1.6rem auto 0; width: fit-content; animation: x-rise 0.9s 0.9s both; }
+    .x-targets { margin-top: 2.2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; animation: x-rise 0.9s 1.05s both; }
+    .x-targets span { padding: 0.3rem 0.85rem; border: 1px solid var(--line); border-radius: 6px; font: 500 0.78rem var(--mono); color: var(--muted); }
+
+    /* Terminal + race stage */
+    .x-stage { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.4rem; margin-top: 4rem; text-align: left; perspective: 1400px; }
+    .x-term { border-radius: var(--radius); background: #0d0c0a; color: #f2eee4; border: 1px solid rgb(242 238 228 / 0.22); overflow: hidden; transform-style: preserve-3d; transition: transform 0.25s ease-out; box-shadow: 8px 8px 0 0 var(--accent); }
+    .x-term-bar { display: flex; align-items: center; gap: 0.8rem; padding: 0.8rem 1rem; border-bottom: 1px solid rgb(242 238 228 / 0.14); font: 0.78rem var(--mono); color: #8a8478; white-space: nowrap; }
+    .x-term-bar span:last-child { overflow: hidden; text-overflow: ellipsis; }
+    .x-dots { display: inline-flex; gap: 6px; } .x-dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; } .x-dots i:nth-child(2) { background: #febc2e; } .x-dots i:nth-child(3) { background: #28c840; }
+    .x-term pre { margin: 0; padding: 1.2rem 1.3rem 1.4rem; font-size: clamp(0.7rem, 1.25vw, 0.84rem); line-height: 1.75; overflow-x: auto; }
+    .x-term code { background: none; color: inherit; padding: 0; }
+    .ek-t-prompt { color: #ff5a1f; } .ek-t-ok { color: #7ee081; } .ek-t-dim { color: #8a8478; }
+    .ek-cursor { display: inline-block; width: 0.55em; height: 1.05em; margin-left: 1px; vertical-align: text-bottom; background: #ff5a1f; animation: x-blink 1s steps(1) infinite; }
+    @keyframes x-blink { 50% { opacity: 0; } }
+    .ek-t-line { display: inline; animation: x-line 0.3s ease-out both; }
+    @keyframes x-line { from { opacity: 0; transform: translateX(-8px); } }
+
+    .x-race { border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); padding: 1.3rem 1.4rem; display: flex; flex-direction: column; gap: 1rem; }
+    .x-race-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font: 700 0.74rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .x-replay { cursor: pointer; font: inherit; font-size: 0.78rem; letter-spacing: 0.05em; color: var(--text); border: 1px solid var(--text); background: transparent; border-radius: 6px; padding: 0.3rem 0.9rem; transition: transform 0.15s, background 0.15s; }
+    .x-replay:hover { background: var(--text); color: var(--bg); transform: translateY(-1px); }
+    .x-lane { display: grid; gap: 0.45rem; }
+    .x-lane-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-weight: 600; }
+    .x-lane-top small { color: var(--muted); font-weight: 400; margin-left: 0.4rem; }
+    .x-time { font: 700 1.05rem var(--mono); font-variant-numeric: tabular-nums; }
+    .x-lane.win .x-time { color: var(--accent); }
+    .x-track { height: 12px; border-radius: 2px; background: var(--line); overflow: hidden; }
+    .x-fill { height: 100%; border-radius: inherit; background: light-dark(#8a8478, #6c675c); }
+    .x-lane.win .x-fill { background: var(--accent); }
+    .x-verdict { min-height: 1.4em; font: 700 0.92rem var(--mono); color: var(--accent); }
+
+    .x-vs { margin-top: 2rem; width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); font-size: 0.95rem; }
+    .x-vs caption { text-align: left; padding: 0 0 0.8rem; color: var(--muted); font-size: 0.9rem; caption-side: top; }
+    .x-vs th, .x-vs td { padding: 0.8rem 1rem; text-align: left; border-bottom: 1px solid var(--line); }
+    .x-vs tr:last-child td { border-bottom: 0; }
+    .x-vs thead th { font: 700 0.74rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .x-vs td.num, .x-vs th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .x-vs td.win { color: var(--accent); font-weight: 700; }
+    .x-vs small { color: var(--muted); }
+    .x-vs-wrap { overflow-x: auto; }
+
+    /* Sections */
+    .x-section { padding: clamp(3.5rem, 8vw, 6.5rem) 0 0; }
+    .x-eyebrow { font: 700 0.78rem var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+    .x-eyebrow::before { content: "// "; opacity: 0.6; }
+    .x-h2 { margin: 0.5rem 0 0; font-size: clamp(2rem, 4.6vw, 3.4rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 850; max-width: 20ch; text-wrap: balance; }
+    .x-lead { margin: 1rem 0 0; max-width: 70ch; color: var(--muted); font-size: 1.05rem; }
+    .x-lead a, .x-fine a { color: var(--accent); text-underline-offset: 3px; }
+    .x-fine { margin: 1.4rem 0 0; max-width: 78ch; color: var(--muted); font-size: 0.9rem; }
+    @supports (animation-timeline: view()) {
+      .x-reveal { animation: x-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+      @keyframes x-reveal { from { opacity: 0; transform: translateY(40px); } }
+    }
+
+    /* Stats */
+    .x-stats { margin-top: 2.2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+    .x-stat { position: relative; padding: 1.6rem 1.5rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); overflow: hidden; transition: transform 0.25s, border-color 0.25s; }
+        .x-stat:hover { transform: translate(-3px, -3px); border-color: var(--accent); box-shadow: 4px 4px 0 0 var(--accent); }
+    .x-stat b { display: block; font-size: clamp(1.7rem, 3.3vw, 2.7rem); white-space: nowrap; line-height: 1.1; letter-spacing: -0.04em; font-weight: 800; font-family: var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+    .x-stat > span { display: block; margin-top: 0.5rem; color: var(--muted); font-size: 0.92rem; position: relative; z-index: 1; }
+
+    /* Marquee */
+    .x-marquee { margin-top: 2rem; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+    .x-track-m { display: flex; width: max-content; gap: 0.8rem; animation: x-scroll 38s linear infinite; }
+    .x-marquee:hover .x-track-m { animation-play-state: paused; }
+    @keyframes x-scroll { to { transform: translateX(calc(-50% - 0.4rem)); } }
+    .x-chip { display: inline-flex; align-items: baseline; gap: 0.5rem; white-space: nowrap; padding: 0.7rem 1.15rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); text-decoration: none; font-weight: 600; transition: transform 0.2s, border-color 0.2s; }
+    .x-chip:hover { transform: translateY(-3px); border-color: var(--accent); }
+    .x-chip code { font-size: 0.74rem; color: var(--muted); background: none; padding: 0; }
+    .x-chips-static { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    /* Bento */
+    .x-bento { margin-top: 2.2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .x-card { position: relative; padding: 1.8rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); overflow: hidden; transition: transform 0.25s, border-color 0.25s; }
+    .x-card:hover { transform: translate(-4px, -4px); border-color: var(--accent); box-shadow: 6px 6px 0 0 var(--accent); }
+    .x-card > * { position: relative; }
+    .x-icon { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 10px; background: var(--accent); color: var(--on-accent); transition: transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+    .x-card:hover .x-icon { transform: rotate(-8deg) scale(1.12); }
+    .x-card h3 { margin: 1.2rem 0 0.5rem; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .x-card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .x-card p code, .x-lead code { font-size: 0.85em; padding: 0.1em 0.4em; border-radius: 6px; background: light-dark(rgb(10 10 30 / 0.06), rgb(255 255 255 / 0.08)); }
+    .x-card a.more { display: inline-block; margin-top: 1.1rem; color: var(--accent); font-weight: 600; text-decoration: none; }
+    .x-card a.more:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+    /* Migration tabs (the shared script drives them) */
+    .x-migrate .ek-tabs-shell { margin-top: 1.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+    .x-migrate .ek-panel-inner pre { background: #0d0c0a; color: #f2eee4; border-radius: 8px; }
+    .x-migrate .ek-panel-inner a { color: var(--accent); }
+
+    /* Final call */
+    .x-final { margin: clamp(4rem, 9vw, 7rem) 0 0; padding: clamp(2.5rem, 6vw, 4.5rem) 1.5rem; text-align: center; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); box-shadow: 10px 10px 0 0 var(--text); }
+    .x-final h2 { margin: 0 auto; max-width: 18ch; font-size: clamp(2rem, 5vw, 3.6rem); letter-spacing: -0.04em; line-height: 1.04; font-weight: 900; text-wrap: balance; color: var(--on-accent); }
+    .x-final .x-btn.primary { background: #0d0c0a; color: #f2eee4; box-shadow: 4px 4px 0 0 #f2eee4; }
+    .x-final .x-btn.ghost { border-color: #0d0c0a; color: #0d0c0a; }
+    .x-final .x-btn.ghost:hover { background: #0d0c0a; color: #f2eee4; }
+    .x-final .x-cta { animation: none; margin-top: 1.8rem; }
+    .x-final .ek-install-pill { margin: 1.6rem auto 0; width: fit-content; }
+    .x-final .ek-install-pill, .x-final .ek-install-pill code { color: #f2eee4; }
+    .x-final .ek-install-pill { background: #0d0c0a; border-color: #0d0c0a; }
+
+    .x-footer { margin-top: 4rem; padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+    .x-footer .x-wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.8rem; }
+    .x-footer a { text-underline-offset: 3px; }
+
+    @media (max-width: 900px) {
+      .x-stage { grid-template-columns: 1fr; }
+      .x-bento { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .x-links a:not(.x-gh) { display: none; }
+      .x-links { gap: 0.8rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      html { scroll-behavior: auto; }
+      .x-progress { display: none; }
+      .x-track-m { flex-wrap: wrap; width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="x-progress" aria-hidden="true"></div>
+  <header class="x-header">
+    <nav class="x-wrap x-nav" aria-label="Main navigation">
+      <a class="x-brand" href="/"><img src="/hero-logo.svg" alt="" width="28" height="28"><span>ExtKitJS</span></a>
+      <div class="x-links">
+        <a href="https://docs.extkitjs.dev/guide/installation">Docs</a>
+        <a href="https://docs.extkitjs.dev/api/">API</a>
+        <a href="https://docs.extkitjs.dev/guide/benchmarks">Benchmarks</a>
+        <a href="https://docs.extkitjs.dev/examples">Examples</a>
+        <a class="x-gh" href="https://github.com/unarchivetech/extkitjs">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="x-hero" aria-labelledby="x-hero-heading">
+      <div class="x-grid" aria-hidden="true"></div>
+      <div class="x-wrap">
+        <div class="x-badge">ExtKitJS by UnarchiveTech · Built for Bun 1.5+ &amp; oxc-parser</div>
+        <h1 id="x-hero-heading" class="x-title">
+          <span class="w" style="--i:0">Build</span> <span class="w" style="--i:1">browser</span> <span class="w" style="--i:2">extensions</span> <span class="w hot" style="--i:3">16x</span> <span class="w hot" style="--i:4">faster.</span>
+        </h1>
+        <p class="x-sub">Created at UnarchiveTech because building our extensions (Temp Mail &amp; Form Autofill, HideIt, and WebMCP) was too slow. Build your first browser extension in 2 minutes, or move over a project from WXT, Plasmo, Extension.js, CRXJS, or six other tools in 3 commands, for Chrome, Firefox, Safari, Android, and HarmonyOS.</p>
+        <div class="x-cta">
+          <a class="x-btn primary" href="https://docs.extkitjs.dev/guide/installation">2-Minute Quickstart &rarr;</a>
+          <a class="x-btn ghost" href="https://docs.extkitjs.dev/guide/migration-overview">3-Step Migration</a>
+        </div>
+        <div class="ek-install-pill">
+          <code id="ek-install-cmd">bunx extkit init my-extension</code>
+          <span class="ek-copy-wrap">
+            <button type="button" class="ek-copy-btn" command="--copy" commandfor="ek-install-cmd" aria-label="Copy install command">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <span class="ek-copy-tip" role="status"></span>
+          </span>
+        </div>
+        <div class="x-targets" aria-label="Target browsers"><span>Chrome</span><span>Firefox</span><span>Safari</span><span>Android</span><span>HarmonyOS</span></div>
+
+        <div class="x-stage">
+          <div class="x-term" id="x-term" aria-label="Example extkit multi-target build output">
+            <div class="x-term-bar"><span class="x-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>extkit build --targets chrome-mv3,firefox-mv2,safari-mv3</span></div>
+            <pre><code><span class="ek-t-prompt">$</span> extkit build --targets chrome-mv3,firefox-mv2,safari-mv3
+<span class="ek-t-ok">✓</span> chrome-mv3   dist/chrome-mv3   <span class="ek-t-dim">78ms</span>
+<span class="ek-t-ok">✓</span> firefox-mv2  dist/firefox-mv2  <span class="ek-t-dim">81ms</span>
+<span class="ek-t-ok">✓</span> safari-mv3   dist/safari-mv3   <span class="ek-t-dim">84ms</span>
+
+<span class="ek-t-prompt">$</span> extkit audit --json
+<span class="ek-t-ok">✓</span> 0 blockers · 0 permission escalations · MV3 CSP clean</code></pre>
+          </div>
+
+          <div class="x-race" id="x-race" aria-labelledby="x-race-title">
+            <div class="x-race-head"><span id="x-race-title">Cold build, real time</span><button type="button" class="x-replay" id="x-replay" hidden>Run it again</button></div>
+            <div class="x-lane win" data-ms="101"><div class="x-lane-top"><span>ExtKitJS</span><span class="x-time">101 ms</span></div><div class="x-track"><div class="x-fill" style="width: 1.9%"></div></div></div>
+            <div class="x-lane" data-ms="2258"><div class="x-lane-top"><span>WXT <small>0.21.5 (Vite)</small></span><span class="x-time">2,258 ms</span></div><div class="x-track"><div class="x-fill" style="width: 43%"></div></div></div>
+            <div class="x-lane" data-ms="5249"><div class="x-lane-top"><span>Plasmo <small>0.90.5 (Parcel)</small></span><span class="x-time">5,249 ms</span></div><div class="x-track"><div class="x-fill" style="width: 100%"></div></div></div>
+            <div class="x-verdict" id="x-verdict">22.3x faster than WXT</div>
+          </div>
+        </div>
+        <p class="x-fine" style="margin-inline:auto;text-align:center">A small test project, cold builds on Bun 1.4.6, wall time with CLI start-up. Plasmo took 5,249-6,524 ms across runs; the clock above runs at real speed. 3 installed packages instead of 127 for WXT (42x fewer). <a href="https://docs.extkitjs.dev/guide/benchmarks">Methodology and raw numbers</a>.</p>
+      </div>
+    </section>
+
+    <div class="x-wrap">
+      <section class="x-section x-reveal" aria-labelledby="x-bench-heading">
+        <div class="x-eyebrow">Speed</div>
+        <h2 id="x-bench-heading" class="x-h2">Faster to build. The same speed in the browser.</h2>
+        <p class="x-fine">This is the best case: a tiny project, where tool start-up dominates. Real projects show smaller gaps, below. Once the extension is built, it runs the same: with the same React panel, extkit and WXT load equally fast in Chrome and in Firefox.</p>
+      </section>
+
+<section class="x-section x-reveal" aria-labelledby="x-vs-heading">
+        <div class="x-eyebrow">Every tool</div>
+        <h2 id="x-vs-heading" class="x-h2">Against seven other tools</h2>
+        <p class="x-lead">Each tool builds its own starter project with its own command. extkit builds the same project, migrated where the tool is not one it reads directly.</p>
+        <div class="x-vs-wrap">
+          <table class="x-vs">
+            <caption>Cold build, fastest sample (range of 5 runs), wall time with CLI start-up. Latest release of every tool, measured 22 and 24 December 2026.</caption>
+            <thead><tr><th>Tool</th><th class="num">That tool</th><th class="num">extkit, same project</th><th class="num">Faster by</th></tr></thead>
+            <tbody>
+              <tr><td>WXT <small>0.21.5</small></td><td class="num">458 ms <small>(458&ndash;679)</small></td><td class="num">58 ms</td><td class="num win">8.0&times;</td></tr>
+              <tr><td>Extension.js <small>4.5.1</small></td><td class="num">396 ms <small>(396&ndash;1,763)</small></td><td class="num">58 ms</td><td class="num win">6.9&times;</td></tr>
+              <tr><td>Plasmo <small>0.90.5</small></td><td class="num">1,513 ms <small>(1,513&ndash;1,692)</small></td><td class="num">78 ms</td><td class="num win">19.4&times;</td></tr>
+              <tr><td>CRXJS <small>3.0.0</small></td><td class="num">247 ms <small>(247&ndash;576)</small></td><td class="num">54 ms</td><td class="num win">4.6&times;</td></tr>
+              <tr><td>vite-plugin-web-extension <small>4.5.1</small></td><td class="num">783 ms <small>(783&ndash;2,574)</small></td><td class="num">54 ms</td><td class="num win">14.6&times;</td></tr>
+              <tr><td>webextension-toolbox <small>7.1.1</small> <a href="#x-vs-note" aria-label="Note about webextension-toolbox">*</a></td><td class="num">851 ms <small>(851&ndash;1,031)</small></td><td class="num">68 ms</td><td class="num win">12.5&times;</td></tr>
+              <tr><td>Bedframe</td><td class="num">167 ms <small>(167&ndash;630)</small></td><td class="num">54 ms</td><td class="num win">3.1&times;</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="x-fine" id="x-vs-note">* The toolbox also writes a zip on every build, so its row is compared with <code>extkit pack</code> (build and zip). Its latest release does not build with the latest webpack (5.114.2); it was measured with webpack 5.105.4.</p>
+        <p class="x-fine">These starter projects have a few files each, so tool start-up is most of the time and this is the best case for extkit. On a 1.1 MB project with 150 components the gap against WXT is about 1.9&times; (1.4&times; when WXT runs on Bun). The tools were measured on different projects (each its own), so compare each row with its own extkit number, not the rows with each other. The wide upper ranges are first-run outliers. One machine, macOS arm64. <a href="https://docs.extkitjs.dev/guide/benchmarks">Method, versions and the commands to repeat it →</a></p>
+      </section>
+
+      <section class="x-section" aria-labelledby="x-proof-heading">
+        <div class="x-reveal">
+          <div class="x-eyebrow">Proof</div>
+          <h2 id="x-proof-heading" class="x-h2">Tested on 43 real example projects</h2>
+          <p class="x-lead">We built 43 projects from WXT, CRXJS, Plasmo and Extension.js with their own tool, migrated them with no hand edits, and built them again. 39 could be compared.</p>
+        </div>
+        <div class="x-stats x-reveal">
+          <div class="x-stat"><b><span data-count="16.5" data-dec="1">16.5</span>&times;</b><span>median build speed-up, range 2.4&times;&ndash;33.9&times;</span></div>
+          <div class="x-stat"><b><span data-count="37">37</span> of 39</b><span>kept identical permissions and match patterns</span></div>
+          <div class="x-stat"><b><span data-count="43">43</span></b><span>projects migrated with no hand edits</span></div>
+          <div class="x-stat"><b><span data-count="10">10</span></b><span>tools supported, one command</span></div>
+        </div>
+        <p class="x-fine">Per tool: WXT 4.1&times;&ndash;9.9&times;, CRXJS 2.4&times;&ndash;9.4&times;, Plasmo 6.3&times;&ndash;33.9&times;, Extension.js 4.9&times;&ndash;21.6&times;. These are starter-sized projects, so the gap on a large one is smaller. <a href="https://docs.extkitjs.dev/guide/case-studies">Every project and the two exceptions →</a></p>
+        <div class="x-stats x-reveal">
+          <div class="x-stat"><b>3.3&times;&ndash;26&times;</b><span>on 5 public WXT repositories (2 more failed with <code>wxt build</code> and built with extkit)</span></div>
+          <div class="x-stat"><b><span data-count="2.7" data-dec="1">2.7</span>&times;</b><span>on one production Svelte 5 and Tailwind app: 4,476 ms to 1,665 ms</span></div>
+          <div class="x-stat"><b>+<span data-count="5">5</span>%</b><span>gzipped output on that app, because Bun's minifier writes larger code than Rolldown's</span></div>
+        </div>
+        <p class="x-fine">Measured on one machine on 22 December 2026. <a href="https://docs.extkitjs.dev/guide/benchmarks">Full results, caveats and the weekly CI runs →</a></p>
+      </section>
+
+      <section class="x-section x-migrate" aria-labelledby="x-migrate-heading">
+        <div class="x-reveal">
+          <div class="x-eyebrow">Migrate</div>
+          <h2 id="x-migrate-heading" class="x-h2">Start fresh or migrate in one command</h2>
+          <p class="x-lead">Automated migration from ten tools: WXT, Plasmo, Extension.js, CRXJS, Vite Web Extension, Bedframe, webextension-toolbox, rollup-plugin-chrome-extension, Parcel, and chrome-extension-boilerplate. Preview first, then write.</p>
+        </div>
+        <div class="x-marquee x-reveal"><div class="x-track-m" aria-label="Supported source tools"><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-wxt">WXT <code>wxt</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-plasmo">Plasmo <code>plasmo</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-extensionjs">Extension.js <code>extension</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs">CRXJS <code>crxjs</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs">Vite Web Extension <code>vite-web-extension</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs">Bedframe <code>bedframe</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs">webextension-toolbox <code>webextension-toolbox</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs">rollup-plugin-chrome-extension <code>rollup</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs">Parcel <code>parcel</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs">chrome-extension-boilerplate <code>boilerplate</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-wxt" aria-hidden="true" tabindex="-1">WXT <code>wxt</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-plasmo" aria-hidden="true" tabindex="-1">Plasmo <code>plasmo</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-extensionjs" aria-hidden="true" tabindex="-1">Extension.js <code>extension</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs" aria-hidden="true" tabindex="-1">CRXJS <code>crxjs</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs" aria-hidden="true" tabindex="-1">Vite Web Extension <code>vite-web-extension</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs" aria-hidden="true" tabindex="-1">Bedframe <code>bedframe</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs" aria-hidden="true" tabindex="-1">webextension-toolbox <code>webextension-toolbox</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs" aria-hidden="true" tabindex="-1">rollup-plugin-chrome-extension <code>rollup</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs" aria-hidden="true" tabindex="-1">Parcel <code>parcel</code></a><a class="x-chip" href="https://docs.extkitjs.dev/guide/migration-from-crxjs" aria-hidden="true" tabindex="-1">chrome-extension-boilerplate <code>boilerplate</code></a></div></div>
+      <div class="ek-tabs-shell">
+        <div class="ek-tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Project setup options">
+          <button type="button" id="ek-tab-fresh" aria-selected="true" focusgroupstart>Fresh Project</button>
+          <button type="button" id="ek-tab-wxt">From WXT</button>
+          <button type="button" id="ek-tab-plasmo">From Plasmo</button>
+          <button type="button" id="ek-tab-extjs">From Extension.js</button>
+          <button type="button" id="ek-tab-other">From CRXJS &amp; others</button>
+        </div>
+        <div class="ek-panels">
+          <div role="tabpanel" aria-labelledby="ek-tab-fresh" tabindex="0">
+            <div class="ek-panel-inner">
+              <pre><code>bunx extkit init my-ext --template react-ts
+cd my-ext &amp;&amp; bun run dev</code></pre>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="ek-tab-wxt" hidden="until-found">
+            <div class="ek-panel-inner">
+              <pre><code>bunx extkit migrate --from wxt --write
+bunx extkit prepare &amp;&amp; bunx extkit build</code></pre>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="ek-tab-plasmo" hidden="until-found">
+            <div class="ek-panel-inner">
+              <pre><code># Zero-move Plasmo CSUI, @plasmohq/storage, @plasmohq/messaging &amp; targets
+bunx extkit migrate --from plasmo --write</code></pre>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="ek-tab-extjs" hidden="until-found">
+            <div class="ek-panel-inner">
+              <pre><code>bunx extkit migrate --from extension --write
+bunx extkit dev --open &amp;&amp; bunx extkit logs</code></pre>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="ek-tab-other" hidden="until-found">
+            <div class="ek-panel-inner">
+              <pre><code># crxjs, vite-web-extension, bedframe, webextension-toolbox,
+# rollup-chrome-extension, parcel, chrome-extension-boilerplate
+bunx extkit migrate --from crxjs --dry-run   # read the changes first
+bunx extkit migrate --from crxjs --write
+bunx extkit prepare &amp;&amp; bunx extkit build</code></pre>
+              <p><a href="https://docs.extkitjs.dev/guide/migration-overview">Find your tool and its flag →</a></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      </section>
+
+      <section class="x-section" aria-labelledby="x-pillars-heading">
+        <div class="x-reveal">
+          <div class="x-eyebrow">Everything in one place</div>
+          <h2 id="x-pillars-heading" class="x-h2">Everything needed to build and ship</h2>
+          <p class="x-lead">A single toolchain replacing separate bundlers, polyfills, test runners, and store upload scripts.</p>
+        </div>
+        <div class="x-bento x-reveal">
+          <article class="x-card"><div class="x-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><h3>Entrypoints &amp; Frameworks</h3><p>File-based <code>entrypoints/</code> with static <code>oxc-parser</code> extraction, React 19 Compiler, Svelte 5, Vue, Solid, Tailwind v4, and UnoCSS.</p><a class="more" href="https://docs.extkitjs.dev/guide/essentials/entrypoints">Explore entrypoints →</a></article>
+          <article class="x-card"><div class="x-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>Live Control Bridge &amp; Testing</h3><p>Drive running sessions with <code>extkit reload</code>, <code>logs</code>, <code>eval</code>, and <code>navigate</code>, plus <code>fakeBrowser</code> and WebDriver BiDi fixtures.</p><a class="more" href="https://docs.extkitjs.dev/guide/essentials/control-bridge">Control bridge docs →</a></article>
+          <article class="x-card"><div class="x-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><h3>Audit, Pack &amp; Ship Everywhere</h3><p>Catch permission escalation and CSP blockers with <code>extkit audit</code>, build deterministic <code>.zip</code>/<code>.xpi</code> bundles, and target Safari, Android, and HarmonyOS.</p><a class="more" href="https://docs.extkitjs.dev/guide/essentials/target-browsers">Target browsers →</a></article>
+        </div>
+      </section>
+
+      <section class="x-final x-reveal" aria-labelledby="x-final-heading">
+        <h2 id="x-final-heading">Tiny projects build in 101&nbsp;ms. Real ones, 16x&nbsp;faster.</h2>
+        <div class="x-cta">
+          <a class="x-btn primary" href="https://docs.extkitjs.dev/guide/installation">2-Minute Quickstart &rarr;</a>
+          <a class="x-btn ghost" href="https://docs.extkitjs.dev/guide/migration-overview">3-Step Migration</a>
+        </div>
+        <div class="ek-install-pill">
+          <code id="x-install-cmd2">bunx extkit init my-extension</code>
+          <span class="ek-copy-wrap">
+            <button type="button" class="ek-copy-btn" command="--copy" commandfor="x-install-cmd2" aria-label="Copy install command">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <span class="ek-copy-tip" role="status"></span>
+          </span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="x-footer">
+    <div class="x-wrap">
+      <span>MIT Licensed · Built by <a href="https://github.com/unarchivetech">UnarchiveTech</a></span>
+      <span><a href="https://docs.extkitjs.dev/">docs.extkitjs.dev</a> · <a href="https://github.com/unarchivetech/extkitjs">GitHub</a></span>
+    </div>
+  </footer>
+
+  <script type="module">
+    // Everything here only replays what the HTML already says. Without JavaScript, or with reduced motion,
+    // the page shows the final text, numbers and bar widths.
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    // Cursor light on the hero grid; the terminal tilts toward the pointer.
+    const hero = document.querySelector(".x-hero");
+    const stage = document.querySelector(".x-term");
+    if (!reduce) {
+      hero.addEventListener("pointermove", (e) => {
+        const r = hero.getBoundingClientRect();
+        hero.style.setProperty("--mx", e.clientX - r.left + "px");
+        hero.style.setProperty("--my", e.clientY - r.top + "px");
+      });
+      stage.addEventListener("pointermove", (e) => {
+        const r = stage.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        stage.style.transform = `rotateY(${x * 7}deg) rotateX(${-y * 7}deg)`;
+      });
+      stage.addEventListener("pointerleave", () => (stage.style.transform = ""));
+    }
+
+    if (!reduce) {
+      // The terminal types its command and prints the build lines one by one.
+      const code = document.querySelector(".x-term pre code");
+      const lines = code.innerHTML.split("\n");
+      const pre = code.parentElement;
+      pre.style.minHeight = pre.offsetHeight + "px";
+      const cursor = '<span class="ek-cursor" aria-hidden="true"></span>';
+      const typed = (html, upto) => {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = html;
+        const prompt = tmp.querySelector(".ek-t-prompt");
+        return (prompt ? prompt.outerHTML + " " : "") + tmp.textContent.replace(/^\$\s*/, "").slice(0, upto);
+      };
+      (async () => {
+        code.setAttribute("aria-label", code.textContent);
+        const shown = [];
+        code.innerHTML = cursor;
+        await wait(900);
+        for (const [i, html] of lines.entries()) {
+          if (html.startsWith('<span class="ek-t-prompt">')) {
+            const length = typed(html, 1e3).replace(/<[^>]*>/g, "").length;
+            for (let n = 0; n <= length; n++) {
+              code.innerHTML = [...shown, typed(html, n)].join("\n") + cursor;
+              await wait(n === 0 ? 300 : 20);
+            }
+            shown.push(html);
+            if (i > 0) await wait(250);
+          } else {
+            await wait(html ? 190 : 90);
+            shown.push(html ? `<span class="ek-t-line">${html}</span>` : html);
+          }
+          code.innerHTML = shown.join("\n") + cursor;
+        }
+        code.innerHTML = shown.join("\n");
+        pre.style.minHeight = "";
+      })();
+
+      // The race runs on a real clock: ExtKitJS stops at 101 ms, WXT at 2,258 ms, Plasmo at 5,249 ms.
+      const race = document.getElementById("x-race");
+      const lanes = [...race.querySelectorAll(".x-lane")].map((el) => ({
+        el,
+        ms: Number(el.dataset.ms),
+        fill: el.querySelector(".x-fill"),
+        time: el.querySelector(".x-time"),
+        final: el.querySelector(".x-time").textContent,
+      }));
+      const longest = Math.max(...lanes.map((l) => l.ms));
+      const verdict = document.getElementById("x-verdict");
+      const finalVerdict = verdict.textContent;
+      const again = document.getElementById("x-replay");
+      let running = false;
+      const run = () => {
+        if (running) return;
+        running = true;
+        again.hidden = true;
+        verdict.textContent = "";
+        for (const l of lanes) {
+          l.fill.style.width = "0%";
+          l.time.textContent = "0 ms";
+        }
+        const start = performance.now();
+        const tick = (now) => {
+          const t = now - start;
+          let done = true;
+          for (const l of lanes) {
+            const at = Math.min(t, l.ms);
+            l.fill.style.width = (at / longest) * 100 + "%";
+            l.time.textContent = at >= l.ms ? l.final : Math.round(at).toLocaleString("en-US") + " ms";
+            if (t < l.ms) done = false;
+            else if (!l.el.dataset.done) {
+              l.el.dataset.done = "1";
+              if (l.el.classList.contains("win")) verdict.textContent = finalVerdict;
+            }
+          }
+          if (!done) return requestAnimationFrame(tick);
+          running = false;
+          again.hidden = false;
+          for (const l of lanes) delete l.el.dataset.done;
+        };
+        requestAnimationFrame(tick);
+      };
+      for (const l of lanes) {
+        l.fill.style.width = "0%";
+        l.time.textContent = "0 ms";
+      }
+      verdict.textContent = "";
+      again.addEventListener("click", run);
+      new IntersectionObserver((entries, observer) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        setTimeout(run, 400);
+      }, { threshold: 0.5 }).observe(race);
+
+      // Numbers count up when they come into view.
+      const counters = [...document.querySelectorAll("[data-count]")];
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          io.unobserve(e.target);
+          const el = e.target;
+          const to = Number(el.dataset.count);
+          const dec = Number(el.dataset.dec || 0);
+          const began = performance.now();
+          const step = (now) => {
+            const p = Math.min((now - began) / 1400, 1);
+            const eased = 1 - Math.pow(1 - p, 4);
+            el.textContent = (to * eased).toFixed(dec);
+            if (p < 1) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }
+      }, { threshold: 0.6 });
+      for (const el of counters) {
+        el.textContent = (0).toFixed(Number(el.dataset.dec || 0));
+        io.observe(el);
+      }
+    }
+  </script>
+</body>
+</html>

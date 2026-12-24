@@ -1,0 +1,21 @@
+{
+  "added": [
+    "entrypoints/background.js",
+    "extkit.config.ts",
+    "public/images/icon-main-128.png",
+    "public/images/icon-main-16.png",
+    "public/images/icon-main-48.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.js": "import { x } from '../imported'\n\nconsole.log(x)\n\nconsole.log('service_worker.js')\n\nchrome.storage.local.clear()\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"description\": \"test example for options.extendManifest as object\",\n  \"icons\": {\n    \"16\": \"images/icon-main-16.png\",\n    \"48\": \"images/icon-main-48.png\",\n    \"128\": \"images/icon-main-128.png\"\n  },\n  \"name\": \"options.extendManifest as object\",\n  \"version\": \"1.0.0\",\n  \"permissions\": [\n    \"contextMenus\",\n    \"storage\"\n  ]\n},\n});\n",
+    "package.json": "{\n  \"name\": \"mv3-extend-manifest-as-object\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"extkit build\",\n    \"watch\": \"extkit dev\",\n    \"dev\": \"extkit dev\"\n  },\n  \"devDependencies\": {\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"rollup\": \"^4.0.0\",\n    \"rollup-plugin-chrome-extension\": \"^3.6.16\"\n  }\n}\n"
+  },
+  "warnings": [
+    "rollup-plugin-chrome-extension added permissions by scanning the code; they are now listed in the manifest: contextMenus, storage. Review them (the scan covers every source file, so a permission only an unused file mentions is included); prefix a name with \"!\" in the old manifest to see how it was excluded.",
+    "rollup.config.js sets chromeExtension() options that ExtKitJS does not read: `extendManifest` (move what it changed into `manifest` in extkit.config.ts).",
+    "The rollup config's other plugins (@rollup/plugin-commonjs, @rollup/plugin-node-resolve, @rollup/plugin-typescript) are not run. ExtKitJS bundles TypeScript, JSX, CommonJS, node_modules and CSS itself; port anything else to `plugins` in extkit.config.ts.",
+    "rollup.config.js and the rollup dependencies are no longer used and can be removed once the build works."
+  ]
+}

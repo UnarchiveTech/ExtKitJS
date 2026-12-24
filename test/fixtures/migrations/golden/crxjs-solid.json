@@ -1,0 +1,14 @@
+{
+  "added": [
+    "entrypoints/main.content.ts",
+    "entrypoints/popup.html",
+    "extkit.config.ts"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/main.content.ts": "import { defineContentScript } from \"extkitjs/client\";\nimport { createComponent } from 'solid-js'\nimport { render } from 'solid-js/web'\nimport App from '../src/content/views/App.tsx'\n\nexport default defineContentScript({\n  matches: [\"https://*/*\"],\n  main() {\n    \n    console.log('[CRXJS] Hello world from content script!')\n    \n    /**\n     * Mount the Solid app to the DOM.\n     */\n    function mountApp() {\n      const container = document.createElement('div')\n      container.id = 'crxjs-app'\n      document.body.appendChild(container)\n      render(() => createComponent(App, {}), container)\n    }\n    \n    mountApp()\n    \n  },\n});\n",
+    "entrypoints/popup.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"../src/popup/index.tsx\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"name\": \"play-solid\",\n  \"version\": \"1.0.0\",\n  \"icons\": {\n    \"48\": \"public/logo.png\"\n  },\n  \"action\": {\n    \"default_icon\": {\n      \"48\": \"public/logo.png\"\n    }\n  }\n},\n});\n",
+    "package.json": "{\n  \"name\": \"play-solid\",\n  \"type\": \"module\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"tsc -b && extkit build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"solid-js\": \"^1.9.5\"\n  },\n  \"devDependencies\": {\n    \"@babel/core\": \"^7.29.0\",\n    \"@babel/preset-typescript\": \"^7.29.0\",\n    \"@crxjs/vite-plugin\": \"workspace:*\",\n    \"@types/chrome\": \"^0.0.313\",\n    \"@types/node\": \"^22.13.14\",\n    \"babel-preset-solid\": \"^1.9.0\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"~5.7.2\",\n    \"vite\": \"^6.2.0\",\n    \"vite-plugin-solid\": \"^2.11.2\",\n    \"vite-plugin-zip-pack\": \"^1.2.4\"\n  }\n}\n"
+  }
+}

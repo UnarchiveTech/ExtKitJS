@@ -1,0 +1,15 @@
+{
+  "added": [
+    "entrypoints/content.content.tsx",
+    "entrypoints/popup.tsx",
+    "extkit.config.ts",
+    "public/icon.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/content.content.tsx": "import * as __PlasmoMod from \"../src/content.tsx\";\nimport { defineContentScript, mountPlasmoCsui } from \"extkitjs/client\";\nimport { createElement } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nexport default defineContentScript({\n  matches: [\"<all_urls>\"],\n  async main(ctx) {\n    const cleanup = await mountPlasmoCsui(__PlasmoMod as any, { createElement, createRoot });\n    ctx?.onInvalidated?.(cleanup);\n  },\n});\n",
+    "entrypoints/popup.tsx": "import { CountButton } from \"~features/count-button\"\n\nimport \"~style.css\"\n\nfunction IndexPopup() {\n  return (\n    <div className=\"plasmo-flex plasmo-items-center plasmo-justify-center plasmo-h-16 plasmo-w-40\">\n      <CountButton />\n    </div>\n  )\n}\n\nexport default IndexPopup\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"name\": \"With tailwindcss\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-tailwindcss\",\n  \"displayName\": \"With tailwindcss\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"louisgv\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"workspace:*\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\",\n    \"tailwindcss\": \"3.4.1\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/node\": \"20.11.5\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"postcss\": \"8.4.33\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\"\n    ]\n  }\n}\n"
+  }
+}

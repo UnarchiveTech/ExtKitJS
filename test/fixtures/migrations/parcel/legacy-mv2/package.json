@@ -1,0 +1,26 @@
+{
+  "name": "parcel-legacy-mv2",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "parcel serve src/manifest.json --config @parcel/config-webextension --port 1234 --dist-dir build",
+    "build": "rimraf build && parcel build src/manifest.json --config @parcel/config-webextension --no-source-maps --public-url ./ && echo done",
+    "build:firefox": "TARGET=firefox parcel build src/manifest.json --target firefox"
+  },
+  "alias": {
+    "~": "./src"
+  },
+  "targets": {
+    "firefox": {
+      "distDir": "dist-firefox"
+    }
+  },
+  "browserslist": [
+    "last 2 Chrome versions"
+  ],
+  "devDependencies": {
+    "@parcel/config-webextension": "^2.13.0",
+    "@parcel/transformer-sass": "^2.13.0",
+    "parcel": "^2.13.0",
+    "rimraf": "^6.0.0"
+  }
+}

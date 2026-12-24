@@ -1,0 +1,94 @@
+// How long `extkit dev` takes to rebuild after one file is saved, on the heavy fixture (~1 MB of output).
+// Starts a dev session with no browser, saves a small component repeatedly and times each edit until the
+// next rebuild line. Setup: `cd bench/fixture-heavy && bun install`. Run: `bun run bench:rebuild`.
+// WXT is not compared: its dev mode did not rebuild on a saved file when started without a browser.
+import { existsSync } from "node:fs";
+import { appendFile, cp, mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import { join } from "node:path";
+
+const FIXTURE = join(import.meta.dir, "fixture-heavy");
+const DIST_CLI = join(import.meta.dir, "..", "dist", "cli.js");
+const SRC_CLI = join(import.meta.dir, "..", "src", "cli.ts");
+const EXTKIT_CLI = existsSync(DIST_CLI) ? DIST_CLI : SRC_CLI;
+const EDITS = Number(process.env.EXTKIT_BENCH_ITERS ?? 10);
+
+if (!existsSync(join(FIXTURE, "node_modules"))) {
+  console.error("Run `cd bench/fixture-heavy && bun install` first.");
+  process.exit(1);
+}
+await Bun.spawn([process.execPath, join(FIXTURE, "generate.ts")], { cwd: FIXTURE }).exited;
+
+// Work in a copy so the fixture is never touched.
+const work = await mkdtemp(join(os.tmpdir(), "extkit-rebuild-bench-"));
+const dir = join(work, "app");
+await cp(FIXTURE, dir, { recursive: true, filter: (src) => !/[\\/](dist-wxt|dist-extkit|\.extkit|\.extension|\.wxt)([\\/]|$)/.test(src) });
+
+const proc = Bun.spawn([process.execPath, EXTKIT_CLI, "dev", dir], { cwd: dir, stdout: "pipe", stderr: "pipe", env: process.env });
+const builds: Array<{ at: number; internalMs: number }> = [];
+let log = "";
+const reader = (async () => {
+  const decoder = new TextDecoder();
+  let pending = "";
+  for await (const chunk of proc.stdout as unknown as AsyncIterable<Uint8Array>) {
+    pending += decoder.decode(chunk, { stream: true });
+    let nl: number;
+    while ((nl = pending.indexOf("\n")) !== -1) {
+      const line = pending.slice(0, nl);
+      pending = pending.slice(nl + 1);
+      log += line + "\n";
+      // The first build prints "built in 466ms"; later ones "extension updated · 201.78ms · ...".
+      const m = /\[extkit dev\] (?:built in ([\d.]+)ms|[a-z ]+ · ([\d.]+)ms)/.exec(line);
+      if (m) builds.push({ at: performance.now(), internalMs: Number(m[1] ?? m[2]) });
+    }
+  }
+})();
+
+async function waitForBuilds(count: number, timeoutMs: number): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (builds.length < count && performance.now() < deadline) await Bun.sleep(5);
+  if (builds.length < count) throw new Error(`no rebuild within ${timeoutMs} ms. Output so far:\n${log}`);
+}
+
+try {
+  await waitForBuilds(1, 30_000);
+  const first = builds[0]!.internalMs;
+  const target = join(dir, "src", "components", "C7.tsx");
+  const wall: number[] = [];
+  const internal: number[] = [];
+  for (let i = 0; i < EDITS + 2; i++) {
+    await Bun.sleep(300); // let the watcher settle between saves
+    const before = builds.length;
+    const t0 = performance.now();
+    await appendFile(target, `// edit ${i}\n`);
+    await waitForBuilds(before + 1, 15_000);
+    if (i >= 2) {
+      wall.push(builds[before]!.at - t0);
+      internal.push(builds[before]!.internalMs);
+    }
+  }
+  const stats = (v: number[]) => {
+    const s = [...v].sort((a, b) => a - b);
+    const r = (n: number) => Math.round(n * 10) / 10;
+    return { medianMs: r(s[Math.floor(s.length / 2)]!), minMs: r(s[0]!), maxMs: r(s.at(-1)!) };
+  };
+  console.log(
+    JSON.stringify(
+      {
+        fixture: "bench/fixture-heavy (edit one of 150 small components; popup and options import them all)",
+        edits: EDITS,
+        extkitRunner: EXTKIT_CLI === DIST_CLI ? "dist/cli.js" : "src/cli.ts",
+        environment: { platform: process.platform, arch: process.arch, cpus: os.cpus().length, bunVersion: Bun.version },
+        firstBuildMs: first,
+        saveToRebuilt: stats(wall),
+        rebuildInternal: stats(internal),
+      },
+      null,
+      2,
+    ),
+  );
+} finally {
+  proc.kill("SIGKILL");
+  await reader.catch(() => {});
+  await rm(work, { recursive: true, force: true });
+}

@@ -1,0 +1,15 @@
+{
+  "added": [
+    "entrypoints/background.js",
+    "entrypoints/popup.html",
+    "extkit.config.ts"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.js": "import browser from \"webextension-polyfill\";\n\nconsole.log(\"Hello from the background!\");\n\nbrowser.runtime.onInstalled.addListener((details) => {\n  console.log(\"Extension installed:\", details);\n});\n",
+    "entrypoints/popup.html": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <link rel=\"stylesheet\" href=\"../popup.css\" />\n    <script type=\"module\" src=\"../popup.js\"></script>\n    <title>Popup</title>\n  </head>\n  <body>\n    <img src=\"/icon-with-shadow.svg\" />\n    <h1>vite-plugin-web-extension</h1>\n    <p>Template: <code>${{ template.templateName }}</code></p>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"icons\": {\n    \"16\": \"icon/16.png\",\n    \"32\": \"icon/32.png\",\n    \"48\": \"icon/48.png\",\n    \"96\": \"icon/96.png\",\n    \"128\": \"icon/128.png\"\n  },\n  \"name\": \"${{ template.projectName }}\",\n  \"version\": \"1.0.0\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"${{ template.projectName }}\",\n  \"private\": true,\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\"\n  },\n  \"devDependencies\": {\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"vite\": \"^5.0.0\",\n    \"vite-plugin-web-extension\": \"^4.0.0\",\n    \"webextension-polyfill\": \"^0.10.0\"\n  }\n}\n"
+  },
+  "warnings": []
+}

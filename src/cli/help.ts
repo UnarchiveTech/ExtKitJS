@@ -1,0 +1,337 @@
+import pkg from "../../package.json";
+
+interface HelpCommand {
+  /** Usage text after the `extkit` binary name. */
+  usage: string;
+  summary: string;
+}
+
+/**
+ * Command inventory for `extkit help`. Keep in sync with the dispatcher in `cli.ts`:
+ * every `case` label there should appear here (aliases noted in the summary).
+ */
+export const HELP_SECTIONS: Array<{ title: string; commands: HelpCommand[] }> = [
+  {
+    title: "Project setup",
+    commands: [
+      { usage: "init [dir] [--template <name>]", summary: "Scaffold a project from a template" },
+      { usage: "prepare [dir]", summary: "Generate #imports types and .extkit/tsconfig.json" },
+      { usage: "migrate [dir] [--from <framework>]", summary: "Migrate from wxt, plasmo, extension.js, crxjs, and six more tools" },
+      { usage: "check-wxt [dir]", summary: "Check a WXT project's migration readiness" },
+    ],
+  },
+  {
+    title: "Development",
+    commands: [
+      { usage: "dev [dir] [--open [page|url]]", summary: "Start the dev server and control bridge" },
+      { usage: "build [dir] [--all|--matrix]", summary: "Build one target, --all, or a matrix" },
+      { usage: "preview [dir]", summary: "Serve a production build over HTTP" },
+      { usage: "start [dir]", summary: "Build, then launch in a browser" },
+      { usage: "env [dir]", summary: "Print resolved paths and entrypoints (JSON)" },
+      { usage: "clean [dir] [--profile]", summary: "Remove build output and dev profiles" },
+      { usage: "doctor [dir] [--json]", summary: "Check toolchain and project health" },
+    ],
+  },
+  {
+    title: "Dev session control",
+    commands: [
+      { usage: "reload [dir] [-b <browser>[,<browser>]|--all] [--json]", summary: "Rebuild and reload the running dev session (with several browsers: pick one, a list, or --all)" },
+      { usage: "navigate <url> [dir] [--json]", summary: "Navigate the first browsing context" },
+      { usage: "open <url> [dir] [--json]", summary: "Navigate (same behaviour as navigate)" },
+      { usage: "eval <expression> [dir] [--json]", summary: "Evaluate an expression in the active tab" },
+      { usage: "act [dir] [--json]", summary: "Open the action popup in the running runtime" },
+      { usage: "logs [dir] [--level <lvl>]", summary: "Read the dev session's console ring buffer" },
+      { usage: "storage [op] [key] [value] [dir]", summary: "Read or write extension storage in the running runtime" },
+    ],
+  },
+  {
+    title: "Quality & verification",
+    commands: [
+      { usage: "test [dir] [bun-test-args...]", summary: "Run tests with the extension harness" },
+      { usage: "smoke [dir] [--headed] [--json]", summary: "Load the built extension in a headless browser (--headed shows the window)" },
+      { usage: "audit [dir] [--fix] [--shrink] [--json]", summary: "Audit permissions and store-readiness" },
+      { usage: "inspect <entrypoint> [dir]", summary: "Inspect a resolved entrypoint (JSON)" },
+      { usage: "parity <expected> [actual] [--json]", summary: "Compare two build output directories" },
+      { usage: "rehearse <expected> <actual>", summary: "Replay a migration against reference output" },
+      { usage: "upgrade-rehearse <prev> <next>", summary: "Compare state across an upgrade" },
+      { usage: "loop [dir] [--no-smoke] [--no-tests] [--json]", summary: "Build, audit, load in a browser and run tests; one report of what to fix" },
+      { usage: "verify-determinism [dir] [--json]", summary: "Rebuild and compare output hashes" },
+      { usage: "capabilities [target]", summary: "Print version, adapters, action list (JSON)" },
+    ],
+  },
+  {
+    title: "Packaging & release",
+    commands: [
+      { usage: "pack [dir] [--all] [--from-build <dir>]", summary: "Build and zip a store-ready package" },
+      { usage: "bundle [dir] [--zip <path>]", summary: "Create a reproducible submission bundle" },
+      { usage: "publish --target <store> [--poll]", summary: "Upload to Chrome Web Store, AMO, Edge, or App Store Connect (safari)" },
+      { usage: "listing [dir] [--write]", summary: "Generate store listing copy" },
+      { usage: "safari [dir] [--bundle-id <id>]", summary: "Convert a Safari build into an Xcode project" },
+    ],
+  },
+  {
+    title: "Devices & tooling",
+    commands: [
+      { usage: "install-browser chrome|firefox[@version]", summary: "Download a browser into extkit's cache (used automatically)" },
+      { usage: "install-device [dir] [--device [id]]", summary: "Install a build on a connected device" },
+      { usage: "devices [--platform <p>]", summary: "List Android, iOS, and HarmonyOS devices" },
+      { usage: "compat [target] [--tier <n>]", summary: "Print the adapter compatibility matrix" },
+      { usage: "mcp [dir] [--serve]", summary: "List WebMCP tools, or serve MCP over stdio" },
+      { usage: "telemetry [status|enable|disable|clear]", summary: "Show or change local telemetry state" },
+    ],
+  },
+  {
+    title: "General",
+    commands: [
+      { usage: "version", summary: "Print the CLI version" },
+      { usage: "help", summary: "Print this command list" },
+    ],
+  },
+];
+
+/** What each common command takes, shown by `extkit <command> --help`. Only flags the parser accepts belong here. */
+export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, what: string]>; examples: string[]; notes?: string }> = {
+  init: {
+    options: [
+      ["-t, --template <name>", "vanilla-ts (default), react-ts, vue-ts, svelte-ts, solid-ts, webmcp or workflow"],
+      ["-f, --force", "Overwrite an existing project's files"],
+      ["--native-host", "Add the nativeMessaging permission and a native host stub"],
+    ],
+    examples: ["extkit init my-ext", "extkit init my-ext --template react-ts"],
+    notes: "With no folder and a terminal, init asks what to create.",
+  },
+  dev: {
+    options: [
+      ["-o, --open [page|url]", "Open the browser with the extension loaded (and a page such as popup, or a web address)"],
+      ["-p, --port <n>", "Port for the dev server"],
+      ["-b, --browser <target>", "chrome (default), firefox, edge, opera, safari or firefox-android; a comma list (chrome,firefox) runs several"],
+      ["--all", "Run every browser in the project's targets (chrome and firefox if none are set)"],
+      ["--chromium-binary <path>", "Use this Chrome, Edge or Opera executable"],
+      ["--gecko-binary <path>", "Use this Firefox executable"],
+    ],
+    examples: ["extkit dev --open", "extkit dev --open popup --browser firefox", "extkit dev --open -b chrome,firefox"],
+    notes: "Saving a file reloads only what changed: a content script, a page, a stylesheet, or the whole extension.",
+  },
+  build: {
+    options: [
+      ["-b, --browser <target>", "Browser to build for (default: the one in extkit.config)"],
+      ["--mv <2|3>", "Manifest version for that browser"],
+      ["--all", "Build every browser the project targets"],
+      ["--matrix", "Build every browser and manifest version combination"],
+      ["--analyze", "Print what is in each bundle and how big it is"],
+      ["--drop-console", "Remove console.* calls from the output"],
+    ],
+    examples: ["extkit build", "extkit build --browser firefox", "extkit build --all --analyze"],
+    notes: "The output goes to .extension/<browser>-mv<version>. A build stops on an error-level finding (for example a missing permission).",
+  },
+  pack: {
+    options: [
+      ["--from-build <dir>", "Zip a folder you already built, without building again"],
+      ["--filename <template>", "Name of the zip"],
+      ["-b, --browser <target>", "Browser to build and zip for"],
+      ["--all", "Zip every browser in the project's targets (chrome and firefox if none are set)"],
+    ],
+    examples: ["extkit pack", "extkit pack --all", "extkit pack --from-build .extension/chrome-mv3"],
+  },
+  loop: {
+    options: [
+      ["--smoke / --no-smoke", "Load the build in a real browser. By default only when a browser is installed"],
+      ["--headed", "Show the browser window for that step (default: headless)"],
+      ["--tests / --no-tests", "Run the project's test files with bun test (default: on, when there are any)"],
+      ["-b, --browser <name>", "Which browser to build and load (default chrome)"],
+      ["--json", "Print the report as JSON (the default when the output is not a terminal)"],
+    ],
+    examples: ["extkit loop", "extkit loop --no-tests --json"],
+    notes: "One pass: build, audit, browser load, tests. Every problem is an entry in issues with a code, a message, a file and a one-line fix. Exits 1 if any step failed, so run it again after each change.",
+  },
+  publish: {
+    options: [
+      ["--target <store>", "chrome, firefox, edge or safari"],
+      ["--targets <list>", "Several stores in one run, for example chrome,firefox,edge. A store that fails does not stop the others"],
+      ["--all", "Every store whose credentials are set in the environment"],
+      ["--zip <path>", "The package to upload"],
+      ["--dry-run", "Check everything and upload nothing"],
+      ["--poll", "Wait until the store finishes reviewing the upload"],
+      ["--channel <name>", "listed, unlisted or beta (Firefox)"],
+    ],
+    examples: ["extkit publish --target chrome --zip .extension/chrome-mv3.zip --dry-run", "extkit publish --targets chrome,firefox,edge --dry-run", "extkit publish --all"],
+    notes: "Store credentials are read from environment variables, never from a file.",
+  },
+  audit: {
+    options: [
+      ["--fix", "Add the permissions the code needs to the config"],
+      ["--shrink", "List permissions that look unused; with --fix, remove them from the config"],
+      ["--strict", "Fail on warnings too"],
+      ["--json", "Print JSON (this is the default when the output is piped)"],
+      ["--reviewer-notes", "Write notes for the store reviewer"],
+    ],
+    examples: ["extkit audit", "extkit audit --fix", "extkit audit --shrink"],
+  },
+  doctor: {
+    options: [
+      ["--fix", "Repair what is safe to repair"],
+      ["--json", "Print JSON (this is the default when the output is piped)"],
+    ],
+    examples: ["extkit doctor"],
+  },
+  migrate: {
+    options: [
+      ["--from <framework>", "wxt, plasmo, extension.js, crxjs, vite-web-extension, bedframe, webextension-toolbox, rollup-chrome-extension, parcel or chrome-extension-boilerplate (found automatically when omitted)"],
+      ["--write", "Apply the changes (without it, migrate only shows what it would do)"],
+      ["--keep-output-dir", "Keep building into the old tool's folder (.output, build or dist) instead of .extension"],
+      ["--mv2-to-mv3", "Also convert a Manifest V2 project to V3"],
+    ],
+    examples: ["extkit migrate --from wxt", "extkit migrate --from plasmo --write"],
+  },
+  test: {
+    options: [["[bun-test-args...]", "Everything else is passed to bun test"]],
+    examples: ["extkit test", "extkit test --watch"],
+  },
+};
+
+const DOCS_URL = "https://unarchivetech.github.io/ExtKitJS/";
+
+/** What `extkit`, `extkit help` and `extkit --help` print: how to start, not every command. */
+export function formatShortHelp(): string {
+  const total = HELP_SECTIONS.reduce((n, section) => n + section.commands.length, 0);
+  return [
+    `extkit v${pkg.version} - build browser extensions for Chrome, Firefox, Edge, Safari and more`,
+    "",
+    "Get started",
+    "  extkit init my-ext      Create a project (then: cd my-ext && bun install)",
+    "  extkit dev --open       Run it in a browser; saving a file updates it",
+    "  extkit build            Build it into .extension/",
+    "  extkit pack             Zip it for a store",
+    "",
+    "Also useful",
+    "  extkit audit            Check permissions and store readiness",
+    "  extkit doctor           Check your setup",
+    "  extkit migrate          Move over a WXT, Plasmo, Extension.js or CRXJS project",
+    "  extkit publish          Upload to Chrome Web Store, AMO, Edge or App Store Connect",
+    "",
+    "More",
+    "  extkit <command> --help   Options and examples for one command",
+    `  extkit help --all         All ${total} commands`,
+    `  ${DOCS_URL}`,
+  ].join("\n");
+}
+
+/** Help for one command, or undefined when there is no such command. */
+export function formatCommandHelp(command: string): string | undefined {
+  const entries = HELP_SECTIONS.flatMap((section) => section.commands).filter((cmd) => cmd.usage.split(" ")[0] === command);
+  if (entries.length === 0) return undefined;
+  const details = COMMAND_DETAILS[command];
+  const lines: string[] = [];
+  for (const entry of entries) lines.push(`extkit ${entry.usage}`, `  ${entry.summary}`, "");
+  if (details) {
+    const width = Math.max(...details.options.map(([flag]) => flag.length));
+    lines.push("Options");
+    for (const [flag, what] of details.options) lines.push(`  ${flag.padEnd(width)}  ${what}`);
+    lines.push("");
+    if (details.notes) lines.push(details.notes, "");
+    lines.push("Examples");
+    for (const example of details.examples) lines.push(`  ${example}`);
+    lines.push("");
+  } else {
+    lines.push("Options shared by every command: --browser <target>, --mv <2|3>, --json. See `extkit help --all`.", "");
+  }
+  lines.push(`More: ${DOCS_URL}`);
+  return lines.join("\n");
+}
+
+export function formatHelp(): string {
+  const commands = HELP_SECTIONS.flatMap((section) => section.commands);
+  const usageWidth = Math.max(...commands.map((cmd) => cmd.usage.length));
+  const lines: string[] = [
+    `extkit v${pkg.version} (Bun ${Bun.version}) - Bun-native cross-browser extension development framework`,
+    "",
+    "Usage:",
+    "  extkit <command> [dir] [options]",
+    "",
+  ];
+  for (const section of HELP_SECTIONS) {
+    lines.push(section.title);
+    for (const cmd of section.commands) {
+      lines.push(`  extkit ${cmd.usage.padEnd(usageWidth)}  ${cmd.summary}`);
+    }
+    lines.push("");
+  }
+  lines.push(
+    "Options:",
+    "  --browser <target>  chrome, firefox, firefox-android, safari, edge, or opera",
+    "  --mv <2|3>          Manifest version for the selected target",
+    "  --chromium-binary <path>  Chrome/Edge/Opera executable for dev, start and test",
+    "  --gecko-binary <path>     Firefox executable for dev, start and test",
+    "  --json              Machine-readable output where supported",
+    "  -h, --help          Print this command list",
+    "  -v, --version       Print the CLI version",
+    "",
+    "Examples:",
+    "  extkit init my-ext --template react-ts",
+    "  extkit dev --open popup",
+    "  extkit build --analyze",
+    "  extkit logs --level error --limit 50",
+    "  extkit pack --from-build .extension/chrome-mv3",
+    "  extkit publish --target chrome --zip .extension/chrome-mv3.zip --dry-run",
+    "",
+    `${commands.length} commands.`,
+  );
+  return lines.join("\n");
+}
+
+interface BuildMessageLike {
+  message?: string;
+  position?: { file?: string; line?: number; column?: number; lineText?: string } | null;
+}
+
+/**
+ * What to print for a failure. A bundler error (Bun's AggregateError, `errors` holding one entry per problem) carries
+ * the real reason (file, line, column, the code) and the top-level message is only "Bundle failed", so list each.
+ */
+export function describeError(err: unknown, cwd = process.cwd()): string {
+  if (!(err instanceof Error)) return String(err);
+  const children = (err as { errors?: unknown }).errors;
+  if (!Array.isArray(children) || children.length === 0) return err.message;
+  const lines = [err.message];
+  for (const child of (children as BuildMessageLike[]).slice(0, 10)) {
+    const pos = child?.position;
+    if (pos?.file && pos.line !== undefined) {
+      const file = pos.file.startsWith(cwd) ? pos.file.slice(cwd.length).replace(/^[\\/]/, "") : pos.file;
+      lines.push(`  ${file}:${pos.line}:${pos.column ?? 0}  ${child.message ?? ""}`);
+      if (pos.lineText) lines.push(`    ${pos.lineText.trim()}`);
+    } else {
+      lines.push(`  ${child?.message ?? String(child)}`);
+    }
+  }
+  if (children.length > 10) lines.push(`  ... and ${children.length - 10} more`);
+  return lines.join("\n");
+}
+
+/** The command a mistyped one is nearest to (one or two letters off), or undefined when nothing is close. */
+export function closestCommand(typed: string, commands: string[]): string | undefined {
+  // A command typed short (`install` for `install-browser`): offer every command that starts with it.
+  const lower = typed.toLowerCase();
+  if (lower.length >= 3) {
+    const starts = commands.filter((name) => name.length > lower.length && name.startsWith(lower));
+    if (starts.length > 0 && starts.length <= 3) return starts.join('" or "');
+  }
+  const distance = (a: string, b: string): number => {
+    const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = row[0]!;
+      row[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const tmp = row[j]!;
+        row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = tmp;
+      }
+    }
+    return row[b.length]!;
+  };
+  let best: { name: string; d: number } | undefined;
+  for (const name of commands) {
+    const d = distance(typed.toLowerCase(), name);
+    if (!best || d < best.d) best = { name, d };
+  }
+  return best && best.d <= (typed.length <= 4 ? 1 : 2) ? best.name : undefined;
+}

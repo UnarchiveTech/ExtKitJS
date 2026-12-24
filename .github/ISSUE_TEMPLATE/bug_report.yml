@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work as the docs say
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest project or command that shows it. A link to a repository is best.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `extkit --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Target browser
+      options: [chrome, firefox, edge, safari, opera, other, not browser specific]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Bun version
+      description: For example, macOS 15, Bun 1.5.0
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or logs
+      description: Remove tokens and passwords first.
+      render: shell

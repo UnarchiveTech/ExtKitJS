@@ -1,0 +1,120 @@
+// Where a migrated project's build output goes: keep the old tool's folder, or move to ExtKit's `.extension`.
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { DEFAULT_OUT_ROOT } from "../build/out-dir";
+
+export type OutputDirChoice = "keep" | "switch";
+
+/** The folder each tool builds into. Anything not listed builds into `dist`. */
+const SOURCE_OUTPUT_DIR: Record<string, string> = { wxt: ".output", plasmo: "build" };
+
+export function sourceOutputDir(framework: string): string {
+  return SOURCE_OUTPUT_DIR[framework] ?? "dist";
+}
+
+/** Asks in a terminal; pressing Enter takes ExtKit's own folder. */
+export async function askOutputDirChoice(oldDir: string): Promise<OutputDirChoice> {
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    const answer = (
+      await rl.question(
+        `Your builds went to ${oldDir}/. ExtKit builds into ${DEFAULT_OUT_ROOT}/.\nKeep ${oldDir}/ so your scripts and CI keep working, or switch to ${DEFAULT_OUT_ROOT}/? [k]eep / [S]witch: `,
+      )
+    )
+      .trim()
+      .toLowerCase();
+    return answer === "k" || answer === "keep" ? "keep" : "switch";
+  } finally {
+    rl.close();
+  }
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const BROWSER_FOLDER = "(?:chrome|firefox|edge|opera|safari)-mv\\d";
+
+export interface OutputDirResult {
+  changedFiles: string[];
+  manualSteps: string[];
+  warnings: string[];
+}
+
+/**
+ * Applies the choice after a migration. "keep" writes `outDir` into extkit.config; "switch" rewrites
+ * `<old>/<browser>-mvN` paths in package.json scripts (WXT's own migration already did that) and reports
+ * the other files that still name the old folder.
+ */
+export async function applyOutputDirChoice(
+  rootDir: string,
+  framework: string,
+  choice: OutputDirChoice,
+  dryRun: boolean,
+): Promise<OutputDirResult> {
+  const oldDir = sourceOutputDir(framework);
+  const out: OutputDirResult = { changedFiles: [], manualSteps: [], warnings: [] };
+  const verb = dryRun ? "Would" : "Did";
+
+  if (choice === "keep") {
+    const outDir = `${oldDir}/{{browser}}-mv{{manifestVersion}}`;
+    const configPath = ["extkit.config.ts", "extkit.config.mts", "extkit.config.js", "extkit.config.mjs"].map((f) => join(rootDir, f)).find((p) => existsSync(p));
+    const text = configPath ? await readFile(configPath, "utf8") : undefined;
+    if (configPath && text !== undefined && /\boutDir(Template)?\s*:/.test(text)) {
+      out.manualSteps.push(`${configPath} already sets its own output folder; left as it is.`);
+    } else if (configPath && text !== undefined) {
+      const next = text.replace(/(export default\s+(?:defineConfig\(\s*)?\{)/, `$1\n  outDir: ${JSON.stringify(outDir)},`);
+      if (next === text) {
+        out.manualSteps.push(`Add outDir: ${JSON.stringify(outDir)} to extkit.config to keep building into ${oldDir}/.`);
+      } else {
+        if (!dryRun) await writeFile(configPath, next, "utf8");
+        out.changedFiles.push(configPath);
+        out.manualSteps.push(`${verb === "Did" ? "Set" : "Would set"} outDir: ${JSON.stringify(outDir)}, so builds keep going to ${oldDir}/.`);
+      }
+    } else {
+      out.manualSteps.push(`Add outDir: ${JSON.stringify(outDir)} to extkit.config to keep building into ${oldDir}/.`);
+    }
+    return out;
+  }
+
+  // switch
+  const ref = new RegExp(`(?<![\\w./-])${escapeRe(oldDir)}/(${BROWSER_FOLDER})(?:-(?:prod|dev))?`, "g");
+  const pkgPath = join(rootDir, "package.json");
+  if (framework !== "wxt" && existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as { scripts?: Record<string, string> };
+      let changed = false;
+      for (const [name, cmd] of Object.entries(pkg.scripts ?? {})) {
+        if (typeof cmd !== "string") continue;
+        const next = cmd.replace(ref, `${DEFAULT_OUT_ROOT}/$1`);
+        if (next !== cmd) {
+          pkg.scripts![name] = next;
+          changed = true;
+        }
+      }
+      if (changed) {
+        if (!dryRun) await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
+        out.changedFiles.push(pkgPath);
+        out.manualSteps.push(`${verb === "Did" ? "Pointed" : "Would point"} package.json scripts at ${DEFAULT_OUT_ROOT}/ instead of ${oldDir}/.`);
+      }
+    } catch { /* an unreadable package.json is reported by the migration itself */ }
+  }
+  const gitignore = join(rootDir, ".gitignore");
+  if (existsSync(gitignore)) {
+    const text = await readFile(gitignore, "utf8");
+    if (!text.split(/\r?\n/).some((l) => /^\/?\.extension\/?(\*\*?)?$/.test(l.trim()))) {
+      if (!dryRun) await writeFile(gitignore, `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${DEFAULT_OUT_ROOT}/\n`, "utf8");
+      out.changedFiles.push(gitignore);
+    }
+  }
+  // CI and scripts that still name the old folder.
+  const leftovers: string[] = [];
+  const glob = new Bun.Glob(".github/workflows/*.{yml,yaml}");
+  for await (const rel of glob.scan({ cwd: rootDir, onlyFiles: true, dot: true })) {
+    const lines = (await readFile(join(rootDir, rel), "utf8")).split(/\r?\n/);
+    lines.forEach((line, i) => {
+      if (new RegExp(`(?<![\\w./-])${escapeRe(oldDir)}/`).test(line)) leftovers.push(`${rel.replaceAll("\\", "/")}:${i + 1}`);
+    });
+  }
+  if (leftovers.length > 0) out.warnings.push(`These still name ${oldDir}/ (ExtKit now builds into ${DEFAULT_OUT_ROOT}/): ${leftovers.join(", ")}`);
+  return out;
+}

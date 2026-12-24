@@ -1,0 +1,83 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GIT_DEFAULT_HASH: sha256
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Setup Node (npm CLI)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Verify & build
+        run: |
+          bun run typecheck
+          bun test --timeout 30000
+          bun run build:cli
+
+      - name: Pack tarball, checksum and SBOM
+        run: |
+          npm pack --silent
+          sha256sum extkitjs-*.tgz | tee SHA256SUMS
+          npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+          {
+            echo "### Release artifacts"
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-artifacts
+          path: |
+            extkitjs-*.tgz
+            SHA256SUMS
+            sbom.cdx.json
+
+      - name: Publish to npm (OIDC)
+        run: |
+          TAG="latest"
+          case "${GITHUB_REF_NAME}" in
+            *canary*) TAG="canary" ;;
+            *next*|*alpha*|*beta*|*rc*) TAG="next" ;;
+          esac
+          if [ "${{ github.event.repository.private }}" = "true" ]; then
+            npm publish --access public --tag "$TAG"
+          else
+            npm publish --access public --provenance --tag "$TAG"
+          fi
+
+      # Scans the published tarball with VirusTotal. It looks the file up by hash first and uploads only a file VirusTotal
+      # has never seen, which is the public npm tarball. A missing VT_API_KEY secret skips it; an engine that calls the
+      # tarball malicious fails this step (the package is already published, so it is a warning to act on, not a gate).
+      - name: Scan the tarball with VirusTotal
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          bun scripts/virustotal-scan.ts extkitjs-*.tgz | tee vt.txt
+          { echo '### VirusTotal'; echo '```'; cat vt.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

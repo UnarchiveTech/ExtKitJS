@@ -1,0 +1,10 @@
+{
+  // Manual test for createShadowRootUi's constructed-stylesheet path. See README.md.
+  "browser": "chrome",
+  "manifestVersion": 3,
+  "manifest": {
+    "name": "Shadow CSS CSP Probe",
+    "version": "0.1.0",
+    "description": "Checks that Shadow DOM UI styles survive a strict page CSP"
+  }
+}

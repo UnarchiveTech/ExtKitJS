@@ -1,0 +1,21 @@
+{
+  "name": "parcel-react-ts",
+  "version": "1.0.0",
+  "scripts": {
+    "clean": "rimraf dist",
+    "start": "npm run clean && parcel watch src/manifest.json --host localhost --config @parcel/config-webextension",
+    "build": "npm run clean && parcel build src/manifest.json --config @parcel/config-webextension --no-source-maps"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@parcel/config-webextension": "^2.13.0",
+    "@types/chrome": "^0.0.300",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "parcel": "^2.13.0",
+    "rimraf": "^6.0.0"
+  }
+}

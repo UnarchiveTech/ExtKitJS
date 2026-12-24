@@ -1,0 +1,22 @@
+{
+  "added": [
+    "entrypoints/background.ts",
+    "entrypoints/options.html",
+    "extkit.config.ts",
+    "public/images/icon-128.png",
+    "public/images/icon-48.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.ts": "import { saveNote } from \"../src/scripts/storage\";\n\nchrome.runtime.onInstalled.addListener(() => {\n  void saveNote(\"\");\n  console.log(\"installed on\", import.meta.env.BROWSER);\n});\n",
+    "entrypoints/options.html": "<!DOCTYPE html>\n<html>\n  <head><meta charset=\"utf-8\" /><title>Notes</title></head>\n  <body>\n    <textarea id=\"note\"></textarea>\n    <script type=\"module\" src=\"../src/scripts/options.ts\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"version\": \"0.3.1\",\n  \"icons\": {\n    \"48\": \"images/icon-48.png\",\n    \"128\": \"images/icon-128.png\"\n  },\n  \"permissions\": [\n    \"storage\",\n    \"activeTab\"\n  ],\n  \"name\": \"note-taker\",\n  \"description\": \"Take notes on any page\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"note-taker\",\n  \"version\": \"0.3.1\",\n  \"description\": \"Take notes on any page\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"extkit dev\",\n    \"build\": \"extkit build && extkit build -b firefox\",\n    \"dev\": \"extkit dev\"\n  },\n  \"devDependencies\": {\n    \"@types/chrome\": \"^0.0.270\",\n    \"@webextension-toolbox/webextension-toolbox\": \"^7.1.1\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n",
+    "src/scripts/background.ts": "import { saveNote } from \"./storage\";\n\nchrome.runtime.onInstalled.addListener(() => {\n  void saveNote(\"\");\n  console.log(\"installed on\", import.meta.env.BROWSER);\n});\n"
+  },
+  "warnings": [
+    "src/manifest.json has firefox-only keys (sidebar_action). ExtKitJS builds every browser from one config; port them with `manifest: ({ browser }) => ...` in extkit.config.ts if they matter.",
+    "Dropped webextension-toolbox flags from scripts (--swc): ExtKitJS handles minification, source maps, the compiler and auto-reload itself.",
+    "webextension-toolbox.config.js customises the webpack build, which ExtKitJS does not run. Port loaders and plugins to extkit.config.ts, or set `bundler: \"vite\"` if you need a plugin pipeline."
+  ]
+}

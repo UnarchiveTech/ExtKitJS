@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// Runtime-agnostic launcher for the `extkit` / `extkitjs` commands.
+//
+// The toolchain itself is Bun-native. This tiny file runs on plain Node (so `npx extkitjs ...`
+// works from npm scripts and CI images that only ship Node) and hands over to Bun, or explains
+// how to install it.
+import { spawn } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { NO_BUN_MESSAGE, resolveBun } from "./resolve-bun.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const cliPath = join(here, "..", "dist", "cli.js");
+const runningOnBun = typeof globalThis.Bun !== "undefined";
+
+if (runningOnBun && process.env.EXTKIT_LAUNCHER_FORCE_SPAWN !== "1") {
+  // Already on Bun: no extra process.
+  await import(pathToFileURL(cliPath).href);
+} else {
+  const bun = resolveBun();
+  if (!bun) {
+    process.stderr.write(NO_BUN_MESSAGE);
+    process.exit(127);
+  }
+  const child = spawn(bun, [cliPath, ...process.argv.slice(2)], { stdio: "inherit" });
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(sig, () => child.kill(sig));
+  }
+  child.on("error", (err) => {
+    process.stderr.write(`extkit: failed to start Bun (${err.message})\n`);
+    process.exit(1);
+  });
+  child.on("exit", (code, signal) => {
+    if (signal) process.kill(process.pid, signal);
+    else process.exit(code ?? 1);
+  });
+}

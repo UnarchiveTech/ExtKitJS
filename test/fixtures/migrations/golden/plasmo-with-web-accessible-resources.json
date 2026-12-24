@@ -1,0 +1,23 @@
+{
+  "added": [
+    "entrypoints/popup.tsx",
+    "extkit.config.ts",
+    "public/icon.png",
+    "public/logo.svg",
+    "public/pic0.png",
+    "public/pic1.png",
+    "public/pic2.png",
+    "public/raw.js"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/popup.tsx": "import { useEffect, useState } from \"react\"\nimport Logo from \"react:~assets/logo.svg\"\n\nconst srcList = Array.from({\n  length: 3\n}).map((_, i) => chrome.runtime.getURL(`assets/pic${i}.png`))\n\nfunction IndexPopup() {\n  const [test, setTest] = useState()\n  useEffect(() => {\n    fetch(chrome.runtime.getURL(\"resources/test.json\"))\n      .then((r) => r.json())\n      .then(setTest)\n  }, [])\n  return (\n    <div\n      style={{\n        display: \"flex\",\n        flexDirection: \"column\",\n        padding: 16\n      }}>\n      <h1>\n        Welcome to your <a href=\"https://www.plasmo.com\">Plasmo</a> Extension!\n      </h1>\n      <Logo\n        style={{\n          color: \"blue\"\n        }}\n      />\n      <div\n        style={{\n          display: \"flex\"\n        }}>\n        {srcList.map((src, i) => (\n          <img key={i} src={src} style={{ width: 44, height: 44 }} />\n        ))}\n      </div>\n      <code>{JSON.stringify(test, null, 2)}</code>\n    </div>\n  )\n}\n\nexport default IndexPopup\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"web_accessible_resources\": [\n    {\n      \"resources\": [\n        \"_favicon/*\"\n      ],\n      \"matches\": [\n        \"http://localhost:3000/*\",\n        \"https://*.plasmo.com/*\"\n      ]\n    },\n    {\n      \"resources\": [\n        \"raw.js\",\n        \"assets/pic*.png\",\n        \"resources/test.json\"\n      ],\n      \"matches\": [\n        \"https://www.plasmo.com/*\"\n      ]\n    }\n  ],\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"name\": \"With web accessible resources\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-web-accessible-resources\",\n  \"displayName\": \"With web accessible resources\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"louisgv\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"workspace:*\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/node\": \"20.11.5\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"web_accessible_resources\": [\n      {\n        \"resources\": [\n          \"_favicon/*\"\n        ],\n        \"matches\": [\n          \"http://localhost:3000/*\",\n          \"https://*.plasmo.com/*\"\n        ]\n      },\n      {\n        \"resources\": [\n          \"~raw.js\",\n          \"assets/pic*.png\",\n          \"resources/test.json\"\n        ],\n        \"matches\": [\n          \"https://www.plasmo.com/*\"\n        ]\n      }\n    ],\n    \"host_permissions\": [\n      \"https://*/*\"\n    ]\n  }\n}\n",
+    "public/logo.svg": "<svg viewBox=\"0 0 100 100\" stroke=\"black\" xmlns=\"http://www.w3.org/2000/svg\">\n  <path d=\"M 0 100 Q 25 0 75 100 z\" style=\"fill:red;\" />\n  <path d=\"M 0 100 Q 50 0 100 100 z\" fill=\"green\" />\n  <path d=\"M 50 100 Q 80 0 100 100 z\" fill=\"currentcolor\" />\n</svg>",
+    "public/raw.js": "const v = 47\n"
+  },
+  "warnings": [
+    "[extkit/plasmo] `react:` imports (in popup.tsx) are not supported: Plasmo turns an SVG into a React component. Use an SVG plugin, or import the file as a URL and render it with <img>."
+  ]
+}

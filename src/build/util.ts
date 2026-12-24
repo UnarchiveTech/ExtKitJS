@@ -1,0 +1,82 @@
+// Small helpers shared by the build passes. Split out of build.ts.
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import type { BuildPassKind, ExtkitPlugin } from "../types";
+
+export function formatBuildLogs(logs: Array<{ level: string; message: string }>) {
+  return logs.map((l) => `${l.level}: ${l.message}`).join("\n");
+}
+
+/** Drops plugins that do not apply to this output format or pass. */
+export function filterPluginsForFormat(
+  plugins: ExtkitPlugin[],
+  format: "esm" | "iife",
+  pass?: BuildPassKind,
+): import("bun").BunPlugin[] {
+  return plugins.filter((p) => {
+    if (format === "iife" && p.name === "extkit-packed-locales") return false;
+    if (pass && p.passes && !p.passes.includes(pass)) return false;
+    return true;
+  });
+}
+
+export async function sanitizeIifeImportMeta(jsPaths: string[], envObj: Record<string, unknown>) {
+  const envJson = JSON.stringify(envObj);
+  const urlExpr =
+    '((typeof chrome!=="undefined"&&chrome.runtime?.getURL)?chrome.runtime.getURL(""):(typeof location!=="undefined"?location.href:""))';
+  for (const jsPath of jsPaths) {
+    const code = await Bun.file(jsPath).text();
+    if (!code.includes("import.meta")) continue;
+    const sanitized = code
+      .replaceAll("import.meta.env", `(${envJson})`)
+      .replaceAll("import.meta.url", urlExpr)
+      .replaceAll("import.meta", `({env:${envJson},url:${urlExpr}})`);
+    await Bun.write(jsPath, sanitized);
+  }
+}
+
+/**
+ * Guards destructive `rm(outDir)` operations so an accidental root/src/ancestor `outDir`
+ * cannot wipe project source files.
+ */
+
+/** Records every file a pass reads into `deps`, so the pass cache knows when to rebuild it. */
+export function createDepTrackerPlugin(deps: Set<string>): import("bun").BunPlugin {
+  const recordPath = (rawPath: string) => {
+    if (!rawPath || rawPath.startsWith("extkitjs")) return;
+    const clean = rawPath.replace(/\?(ext-url|raw|inline|url|worker)$/, "");
+    if (existsSync(clean)) deps.add(resolve(clean));
+  };
+  return {
+    name: "extkit-dep-tracker",
+    setup(builder) {
+      builder.onResolve({ filter: /^\./ }, (args) => {
+        if (args.resolveDir) {
+          recordPath(resolve(args.resolveDir, args.path));
+        }
+        return undefined;
+      });
+      builder.onLoad({ filter: /.*/ }, (args) => {
+        recordPath(args.path);
+        return undefined;
+      });
+    },
+  };
+}
+
+/** True when sources branch on `import.meta.env.BROWSER`, so HTML output cannot be shared across browsers. */
+export async function detectBrowserEnvBranching(srcDir: string): Promise<boolean> {
+  if (!existsSync(srcDir)) return false;
+  const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,vue,svelte}");
+  for await (const rel of glob.scan({ cwd: srcDir, onlyFiles: true })) {
+    const norm = rel.replaceAll("\\", "/");
+    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".extension/") || norm.startsWith(".extkit/")) continue;
+    try {
+      const txt = await Bun.file(join(srcDir, rel)).text();
+      if (/\bimport\.meta\.env\.(?:BROWSER|CHROME|FIREFOX|SAFARI|EDGE|OPERA)\b/.test(txt)) {
+        return true;
+      }
+    } catch { /* ignore */ }
+  }
+  return false;
+}

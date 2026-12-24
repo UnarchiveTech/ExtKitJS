@@ -1,0 +1,4 @@
+{
+  "src": "app",
+  "target": "dist/[vendor]"
+}
