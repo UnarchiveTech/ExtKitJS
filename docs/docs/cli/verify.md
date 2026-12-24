@@ -59,7 +59,7 @@ Builds twice and compares every output file. Prints `"deterministic": true` when
 extkit parity .output/chrome-mv3 dist/chrome-mv3
 ```
 
-Compares two build folders: permissions and host permissions added or removed, and whether the result is compatible. It is how you check a migration against the old tool's output.
+Compares two build folders: permissions and host permissions added or removed, and whether the result is compatible. It is how you check a migration against the old tool's output. Content scripts are compared whatever their order. A file that only has another folder or hash (`popup.html` and `popup/index.html`, `assets/popup-AbC123.css` and `chunks/index-xyz789.css`) is listed as "Same files under another name or hash", not as missing. Only files with no counterpart show as "Only in expected" or "Only in actual".
 
 ## `extkit smoke`
 

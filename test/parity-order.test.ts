@@ -35,3 +35,17 @@ test("parity still reports a real difference in a content script", async () => {
   const report = await compareBuildOutputs(a, b);
   expect(report.contentScripts.scopeDiffs.map((d) => d.field)).toContain("run_at");
 });
+
+test("files that only moved or got another hash are paired, not reported as missing", async () => {
+  const { pairMovedFiles } = await import("../src/quality/parity");
+  const r = pairMovedFiles(
+    ["popup.html", "assets/popup-CLEPphX6.css", "background.js", "only-here.png"],
+    ["popup/index.html", "chunks/index-205mneb3.css", "background.js2", "extra/other.svg"],
+  );
+  expect(r.movedFiles).toEqual([
+    { expected: "assets/popup-CLEPphX6.css", actual: "chunks/index-205mneb3.css" },
+    { expected: "popup.html", actual: "popup/index.html" },
+  ]);
+  expect(r.onlyInExpected).toEqual(["background.js", "only-here.png"]);
+  expect(r.onlyInActual).toEqual(["background.js2", "extra/other.svg"]);
+});

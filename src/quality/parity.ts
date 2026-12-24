@@ -43,6 +43,8 @@ export interface BuildParityReport {
   files: {
     onlyInExpected: string[];
     onlyInActual: string[];
+    /** Files present on both sides under another path or hash (WXT "popup.html" and "assets/popup-AbC123.css" against "popup/index.html" and "chunks/index-xyz789.css"). */
+    movedFiles: Array<{ expected: string; actual: string }>;
     sharedCount: number;
   };
   sizeBreakdown: {
@@ -226,8 +228,10 @@ export async function compareBuildOutputs(
 
   const expFiles = await listDirFiles(absExpected);
   const actFiles = await listDirFiles(absActual);
-  const onlyInExpected = [...expFiles].filter((f) => !actFiles.has(f)).sort();
-  const onlyInActual = [...actFiles].filter((f) => !expFiles.has(f)).sort();
+  const { onlyInExpected, onlyInActual, movedFiles } = pairMovedFiles(
+    [...expFiles].filter((f) => !actFiles.has(f)).sort(),
+    [...actFiles].filter((f) => !expFiles.has(f)).sort(),
+  );
   const sharedCount = [...expFiles].filter((f) => actFiles.has(f)).length;
 
   const referencedFiles = new Set<string>();
@@ -364,7 +368,7 @@ async function computeSizeBuckets(dir: string, files: Set<string>) {
       scopeDiffs: warScopeDiffs,
     },
     missingReferencedFiles,
-    files: { onlyInExpected, onlyInActual, sharedCount },
+    files: { onlyInExpected, onlyInActual, movedFiles, sharedCount },
     sizeBreakdown,
     summary,
   };
@@ -525,4 +529,48 @@ export async function verifyDeterministicBuild(
     onlyInBuild2,
     changedFiles,
   };
+}
+
+/** "assets/popup-CLEPphX6.css" -> "popup.css"; "popup/index.html" -> "popup.html": a name without folder, hash or "index". */
+function looseFileKey(path: string): string {
+  const parts = path.split("/");
+  const file = parts.pop() ?? path;
+  const dot = file.lastIndexOf(".");
+  const ext = dot > 0 ? file.slice(dot) : "";
+  let stem = (dot > 0 ? file.slice(0, dot) : file).replace(/[-.][A-Za-z0-9_]{8}$/, "");
+  if (stem === "index" && parts.length > 0) stem = parts[parts.length - 1]!;
+  return `${stem}${ext}`;
+}
+
+/**
+ * Files that exist on one side only often are the same file under a name a bundler chose differently. Two files pair
+ * up when their names agree once the folder, the content hash and a trailing "index" are ignored; of the rest, a lone
+ * file of an extension on each side pairs too. What does not pair stays listed as missing.
+ */
+export function pairMovedFiles(
+  onlyExpected: string[],
+  onlyActual: string[],
+): { onlyInExpected: string[]; onlyInActual: string[]; movedFiles: Array<{ expected: string; actual: string }> } {
+  const moved: Array<{ expected: string; actual: string }> = [];
+  const exp = new Set(onlyExpected);
+  const act = new Set(onlyActual);
+  const take = (e: string, a: string) => {
+    moved.push({ expected: e, actual: a });
+    exp.delete(e);
+    act.delete(a);
+  };
+  const group = (files: Set<string>, keyOf: (f: string) => string) => {
+    const m = new Map<string, string[]>();
+    for (const f of files) m.set(keyOf(f), [...(m.get(keyOf(f)) ?? []), f]);
+    return m;
+  };
+  for (const keyOf of [looseFileKey, (f: string) => (f.lastIndexOf(".") > 0 ? f.slice(f.lastIndexOf(".")) : "")]) {
+    const e = group(exp, keyOf);
+    const a = group(act, keyOf);
+    for (const [key, list] of e) {
+      const other = a.get(key);
+      if (list.length === 1 && other?.length === 1) take(list[0]!, other[0]!);
+    }
+  }
+  return { onlyInExpected: [...exp].sort(), onlyInActual: [...act].sort(), movedFiles: moved.sort((x, y) => x.expected.localeCompare(y.expected)) };
 }
