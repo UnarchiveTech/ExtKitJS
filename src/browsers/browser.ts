@@ -620,6 +620,7 @@ export async function launchExtensionBrowser(
           `--load-extension=${loadExtValue}`,
           "--no-first-run",
           "--no-default-browser-check",
+          ...chromiumKeychainArgs(process.platform),
           ...(webExt?.openDevtools ? ["--auto-open-devtools-for-tabs"] : []),
           ...(options?.headless ? ["--headless=new"] : []),
           ...(webExt?.chromiumArgs ?? []),
@@ -706,4 +707,16 @@ export async function runExtension(
     debugPort: launched?.debugPort,
     stop: () => launched?.kill(),
   };
+}
+
+/**
+ * Chrome encrypts cookies and saved passwords with a key it keeps in the system keychain. On macOS, a Chrome for Testing
+ * started with a new profile asks for the keychain password ("Chrome for Testing Safe Storage"), once per helper process,
+ * so several dialogs can stack up. The profile extkit starts is a throwaway test profile, so use a stand-in key store and
+ * never ask.
+ */
+export function chromiumKeychainArgs(platform: string): string[] {
+  if (platform === "darwin") return ["--use-mock-keychain"];
+  if (platform === "linux") return ["--password-store=basic"];
+  return [];
 }
