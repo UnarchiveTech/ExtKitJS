@@ -243,10 +243,12 @@ export async function loadUnpackedViaCdp(
   debugPort: number,
   extensionPath: string,
   timeoutMs = 3000,
+  /** Returns false once the browser has exited: there is nothing left to wait for. */
+  isAlive: () => boolean = () => true,
 ): Promise<{ id?: string | undefined; loaded: boolean; /** Why the browser did not take the extension. */ error?: string }> {
   const deadline = Date.now() + timeoutMs;
   let wsUrl: string | undefined;
-  while (Date.now() < deadline) {
+  while (Date.now() < deadline && isAlive()) {
     try {
       const res = await fetch(`http://127.0.0.1:${debugPort}/json/version`);
       if (res.ok) {
@@ -664,7 +666,12 @@ export async function launchExtensionBrowser(
       }
     } else if (browserFamily(browser) === "chromium") {
       // A browser that has only just started (a cold Edge on a CI runner) can take a while to answer on its DevTools port.
-      const res = await loadUnpackedViaCdp(debugPort, outDir, 10_000);
+      // Not at all when the browser has quit or never wrote its port (port 0 is nothing to connect to): that used to cost the full 10 s.
+      const res =
+        debugPort > 0 && proc.exitCode === null
+          ? await loadUnpackedViaCdp(debugPort, outDir, 10_000, () => proc.exitCode === null)
+          : { loaded: false, error: proc.exitCode !== null ? describeBrowserExit(exe, proc.exitCode) : "the browser did not report a DevTools port" };
+      if (!res.loaded && proc.exitCode !== null) console.warn(describeBrowserExit(exe, proc.exitCode));
       extensionId = res.id;
       if (!res.loaded && process.env.EXTKIT_DEBUG) console.warn(`[extkit] ${browser} did not take the extension: ${res.error ?? "unknown reason"}`);
       // A profile from an earlier session starts the extension's old service worker script (see refreshUnpackedExtension).

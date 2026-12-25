@@ -105,3 +105,21 @@ test.skipIf(process.platform === "win32")("Ladybird is started with its own prof
     else process.env.EXTKIT_LADYBIRD_BINARY = before;
   }
 }, 60000);
+
+test.skipIf(process.platform === "win32")("a browser that quits at once is reported straight away, not after waiting for a DevTools port", async () => {
+  for (const browser of ["chrome", "firefox"] as const) {
+    const { dir, exe } = await recorder();
+    const t0 = Date.now();
+    const warnings: string[] = [];
+    const realWarn = console.warn;
+    console.warn = (...a: unknown[]) => void warnings.push(a.join(" "));
+    try {
+      await launchExtensionBrowser(dir, dir, browser, undefined, { binary: exe });
+    } finally {
+      console.warn = realWarn;
+    }
+    // It used to take 10 s for Chromium, which polled a port the browser never opened.
+    expect(Date.now() - t0, browser).toBeLessThan(3000);
+    expect(warnings.join("\n"), browser).toContain("quit as soon as it started");
+  }
+}, 20000);
