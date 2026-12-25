@@ -7,14 +7,24 @@ import type { DiscoveredEntrypoint, ExtkitPlugin } from "../types";
 
 export async function runBackgroundPass(
   ctx: BuildPassContext,
-  input: { entries: DiscoveredEntrypoint[]; plugins: ExtkitPlugin[]; format: "esm" | "iife" },
+  input: {
+    entries: DiscoveredEntrypoint[];
+    plugins: ExtkitPlugin[];
+    /**
+     * "classic": an IIFE, or the build fails (Manifest V2, or `background.type: "classic"`).
+     * "module": an ES module with `"type": "module"`.
+     * "auto": an IIFE, which starts faster, unless the script needs a module; then a module.
+     */
+    type: "auto" | "classic" | "module";
+  },
 ): Promise<void> {
   const { config, state, envDefine, envObj, buildRootDir } = ctx;
-  const { entries, plugins, format } = input;
+  const { entries, plugins } = input;
   if (entries.length === 0) return;
   const cached = await ctx.tryRestorePass("background");
   if (cached) {
     if (cached.backgroundRel) state.backgroundFile = join(config.outDir, cached.backgroundRel);
+    state.backgroundModule = cached.backgroundModule ?? true;
     return;
   }
   const t0 = performance.now();
@@ -28,7 +38,7 @@ export async function runBackgroundPass(
   const bgRoot = entries[0]!.inputPath.replaceAll("\\", "/").endsWith("/.extkit/background.ts")
     ? dirname(entries[0]!.inputPath)
     : buildRootDir;
-  const bgResult = await Bun.build({
+  const buildAs = (format: "esm" | "iife") => Bun.build({
     metafile: true,
     entrypoints: entries.map((e) => e.inputPath),
     root: bgRoot,
@@ -53,11 +63,39 @@ export async function runBackgroundPass(
     },
   });
 
+  // The locale packer is an ES module plugin, so a project that uses it keeps a module background.
+  let format: "esm" | "iife" =
+    input.type === "module" || (input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales")) ? "esm" : "iife";
+  // Bun throws when a build has errors (top-level await in an IIFE is one); only the first, classic attempt of "auto" may fall back.
+  let bgResult: Awaited<ReturnType<typeof buildAs>> | undefined;
+  let classicFailed = false;
+  try {
+    bgResult = await buildAs(format);
+  } catch (err) {
+    if (!(input.type === "auto" && format === "iife")) throw err;
+    classicFailed = true;
+  }
+  if (input.type === "auto" && format === "iife") {
+    // Top-level await cannot be an IIFE (the build fails), and a classic service worker cannot call import().
+    let needsModule = classicFailed || !bgResult?.success;
+    if (bgResult?.success) {
+      for (const out of bgResult.outputs) {
+        if (out.path.endsWith(".js") && /(?:^|[^.\w$])import\s*\(/.test(await Bun.file(out.path).text())) needsModule = true;
+      }
+    }
+    if (needsModule) {
+      format = "esm";
+      bgResult = await buildAs("esm");
+    }
+  }
+  state.backgroundModule = format === "esm";
+  if (!bgResult) throw new Error("Background build failed");
+
   if (!bgResult.success) {
     const details = formatBuildLogs(bgResult.logs);
     const hint =
       format === "iife"
-        ? "\nNote: Chrome/Edge MV2 background scripts are classic IIFE scripts and cannot use top-level await."
+        ? "\nNote: a classic background script cannot use top-level await or import(). Remove `background: { type: \"classic\" }` from the config, or use `type: \"module\"` (Manifest V3), to build a module."
         : "";
     throw new Error(`Background build failed:\n${details}${hint}`);
   }
@@ -86,6 +124,7 @@ export async function runBackgroundPass(
     deps,
     relOutputs,
     backgroundRel: state.backgroundFile ? relative(config.outDir, state.backgroundFile).replaceAll("\\", "/") : undefined,
+    backgroundModule: state.backgroundModule,
     hasWasm: bgWasm,
   });
 }

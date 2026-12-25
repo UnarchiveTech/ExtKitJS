@@ -284,6 +284,7 @@ export async function loadConfig(
     ...(resolvedLocalesDir || pruneUnusedLocales
       ? { i18n: { ...(resolvedLocalesDir ? { localesDir: resolvedLocalesDir } : {}), ...(pruneUnusedLocales ? { pruneUnused: true } : {}) } }
       : {}),
+    ...(userConfig.background ? { background: userConfig.background } : {}),
     ...(userConfig.keepPreviousBuild ? { keepPreviousBuild: true } : {}),
     ...(userConfig.performance ? { performance: userConfig.performance } : {}),
     ...(userConfig.checks ? { checks: userConfig.checks } : {}),

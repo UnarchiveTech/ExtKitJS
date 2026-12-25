@@ -42,7 +42,6 @@ test("builds Chrome MV3 fixture with ESM background, popup HTML, and IIFE conten
   expect(manifest.permissions).toEqual(["storage"]);
   expect(manifest.background).toEqual({
     service_worker: "background.js",
-    type: "module",
   });
   expect(manifest.action).toEqual({
     default_popup: "popup.html",
@@ -75,7 +74,6 @@ test("builds Firefox MV3 with background.scripts and gecko settings", async () =
 
   expect(manifest.background).toEqual({
     scripts: ["background.js"],
-    type: "module",
   });
   expect(manifest.browser_specific_settings?.gecko?.id).toContain("@extkit.local");
   expect(manifest.browser_specific_settings?.gecko?.strict_min_version).toBe("128.0");

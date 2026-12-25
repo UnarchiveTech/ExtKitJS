@@ -42,7 +42,7 @@ Sources: MDN [`host_permissions`](https://developer.mozilla.org/en-US/docs/Mozil
 
 | Feature / Field | Chrome / Edge MV3 | Firefox MV3 | Chrome / Firefox MV2 |
 | :--- | :--- | :--- | :--- |
-| **`background`** | `{ service_worker: "background.js", type: "module" }` | `{ scripts: ["background.js"], type: "module" }` (no `service_worker`) | `{ scripts: ["background.js"], persistent: false }` (IIFE on Chrome) |
+| **`background`** | `{ service_worker: "background.js" }` | `{ scripts: ["background.js"] }` (no `service_worker`) | `{ scripts: ["background.js"], persistent: false }` (IIFE on Chrome) |
 | **`content_scripts[].world`** | Supported (`"ISOLATED"` \| `"MAIN"`) | Supported (`"ISOLATED"` \| `"MAIN"`) | **Stripped** (MV3-only) |
 | **`match_origin_as_fallback`** | Supported | Supported | **Stripped** (MV3-only) |
 | **WASM CSP (`'wasm-unsafe-eval'`)** | Object CSP: `{ extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }` | Object CSP: `{ extension_pages: ... }` | String CSP: `"script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"` |

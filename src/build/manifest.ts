@@ -88,6 +88,8 @@ export interface BuiltContentOutput {
 export interface ManifestBuildInputs {
   config: ResolvedExtkitConfig;
   backgroundFile?: string | undefined;
+  /** The background is an ES module, so the manifest says `"type": "module"`. A classic script (an IIFE) leaves it out. Default: true. */
+  backgroundModule?: boolean | undefined;
   htmlFiles: Partial<
     Record<"popup" | "options" | "sidepanel" | "newtab" | "devtools" | "sandbox" | "offscreen", string>
   >;
@@ -111,6 +113,7 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
   const {
     config,
     backgroundFile,
+    backgroundModule = true,
     htmlFiles,
     unlistedHtmlFiles = [],
     unlistedJsFiles = [],
@@ -147,12 +150,12 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
     } else if (isFirefox) {
       manifest.background = {
         scripts: [toRel(config.outDir, backgroundFile)],
-        type: "module",
+        ...(backgroundModule ? { type: "module" } : {}),
       };
     } else {
       manifest.background = {
         service_worker: toRel(config.outDir, backgroundFile),
-        type: "module",
+        ...(backgroundModule ? { type: "module" } : {}),
       };
     }
   }

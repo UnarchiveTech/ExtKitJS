@@ -116,6 +116,7 @@ export async function writeAssetsAndManifest(input: {
   const manifest = generateManifest({
     config,
     backgroundFile: state.backgroundFile,
+    backgroundModule: state.backgroundModule,
     htmlFiles: state.htmlFiles,
     unlistedHtmlFiles: state.unlistedHtmlFiles,
     unlistedJsFiles: state.unlistedJsFiles,

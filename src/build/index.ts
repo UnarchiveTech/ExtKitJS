@@ -94,6 +94,8 @@ export interface CachedPassRecord {
   deps: Set<string>;
   relOutputs: string[];
   backgroundRel?: string | undefined;
+  /** The background was built as an ES module; absent in records from before this was kept (treated as a module). */
+  backgroundModule?: boolean | undefined;
   htmlFiles?: Record<string, string>;
   unlistedHtmlRels?: string[];
   unlistedJsRel?: string;
@@ -286,7 +288,7 @@ export async function buildExtension(
   const { envObj, envDefine } = createBuildDefines(config, options.devReloadPort ? "development" : (options.mode ?? "production"));
 
   // Pass 1A / 1B / 2 / 3: Run independent Bun.build() passes in parallel
-  const bgFormat = config.manifestVersion === 2 ? "iife" : "esm";
+  const bgType = config.manifestVersion === 2 ? "classic" : (config.background?.type ?? "auto");
   const buildRootDir = existsSync(config.entrypointsDir) ? config.entrypointsDir : config.srcDir;
 
   const passCtx: BuildPassContext = {
@@ -299,7 +301,7 @@ export async function buildExtension(
     tryRestorePass,
     passCache,
   };
-  const runBgPass = () => runBackgroundPass(passCtx, { entries: bgEntries, plugins: bgPlugins, format: bgFormat });
+  const runBgPass = () => runBackgroundPass(passCtx, { entries: bgEntries, plugins: bgPlugins, type: bgType });
 
   const isWxtCompat =
     ["wxt.config.ts", "wxt.config.mts", "wxt.config.js", "wxt.config.mjs"].some((f) =>

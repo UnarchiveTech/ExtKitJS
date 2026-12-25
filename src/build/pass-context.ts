@@ -19,6 +19,8 @@ export interface BuildPassState {
   /** Passes an earlier build had cached whose inputs include a changed file: known to be affected by this change. */
   affectedPasses: string[];
   backgroundFile: string | undefined;
+  /** Whether the background is an ES module (manifest "type": "module"). False when it was built as a classic script. */
+  backgroundModule: boolean;
   hasWasm: boolean;
   contentOutputs: BuiltContentOutput[];
   /** What went into each content script file, for the size advice. */
@@ -39,6 +41,7 @@ export function createBuildPassState(): BuildPassState {
     skippedPasses: [],
     affectedPasses: [],
     backgroundFile: undefined,
+    backgroundModule: true,
     hasWasm: false,
     contentOutputs: [],
     contentSizes: [],

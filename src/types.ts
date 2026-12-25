@@ -175,6 +175,12 @@ export interface ExtkitConfig {
   alias?: Record<string, string>;
   /** i18n options (e.g., custom `localesDir` or `pruneUnused` dead key pruning) */
   i18n?: { localesDir?: string; pruneUnused?: boolean };
+  /**
+   * How the MV3 background is built. By default it is a classic script (an IIFE, like WXT), which starts faster than an ES
+   * module, and becomes a module only when it has to (top-level await, `import()`, or a plugin that needs it).
+   * "module" always builds a module and writes `"type": "module"`; "classic" always builds a classic script and fails if it cannot.
+   */
+  background?: { type?: "module" | "classic" };
   /** Keep the build before this one as "<outDir>-backup" (for example "dist/chrome-mv3-backup"). Off by default; one build back. */
   keepPreviousBuild?: boolean;
   /** Performance byte budgets for production builds (skipped in dev mode) */
@@ -246,6 +252,7 @@ export interface ResolvedExtkitConfig {
   hooks: ExtkitHooks;
   alias: Record<string, string>;
   i18n?: { localesDir?: string; pruneUnused?: boolean };
+  background?: { type?: "module" | "classic" };
   keepPreviousBuild?: boolean;
   performance?: { budgets?: PerformanceBudgetsConfig };
   checks?: ChecksConfig;

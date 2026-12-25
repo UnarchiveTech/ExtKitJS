@@ -141,7 +141,7 @@ test("unlisted scripts are emitted and exposed as web-accessible resources, not 
   const manifest = await Bun.file(result.manifestPath).json();
   expect(manifest.content_scripts).toBeUndefined();
   expect(manifest.action).toBeUndefined();
-  expect(manifest.background).toEqual({ service_worker: "background.js", type: "module" });
+  expect(manifest.background).toEqual({ service_worker: "background.js" });
   // Current behaviour: unlisted outputs become web_accessible_resources matching every URL.
   expect(manifest.web_accessible_resources).toEqual([{ resources: ["helper.js"], matches: ["<all_urls>"] }]);
 });

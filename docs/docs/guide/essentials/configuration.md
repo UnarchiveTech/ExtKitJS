@@ -11,6 +11,7 @@ export default defineConfig({
   srcDir: "src",
   outDir: "build/{{browser}}", // default: dist/<browser>-mv<n>
   keepPreviousBuild: true, // optional: keep the build before this one as dist/<browser>-mv<n>-backup
+  background: { type: "module" }, // optional: "module" or "classic"; by default a classic script unless it needs a module
   browser: "chrome",
   manifestVersion: 3,
   bundler: "bun", // or "vite" escape hatch
@@ -35,6 +36,12 @@ export default defineConfig({
   }),
 });
 ```
+
+## Background script: classic or module
+
+A Manifest V3 background (a service worker in Chrome, `scripts` in Firefox) is built as a **classic script**, with no `export` and no `"type": "module"` in the manifest. A classic script starts faster than an ES module, so the background wakes sooner after it has been stopped.
+
+It becomes a module on its own when it has to: it uses top-level `await`, calls `import()` that the bundle cannot include, or your project uses the locale packer plugin. The manifest then says `"type": "module"`. To decide yourself, set `background: { type: "module" }` (always a module) or `background: { type: "classic" }` (always a classic script; the build fails if the code needs a module). Manifest V2 is always classic.
 
 ## Smaller output with the Oxc minifier
 
