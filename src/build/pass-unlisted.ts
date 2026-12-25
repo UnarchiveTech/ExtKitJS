@@ -1,7 +1,7 @@
 // Unlisted script pass: standalone classic scripts built from `*.unlisted.ts` entrypoints.
 // Split out of build.ts.
 import type { BuildPassContext } from "./pass-context";
-import { filterPluginsForFormat, formatBuildLogs, sanitizeIifeImportMeta } from "./util";
+import { filterPluginsForFormat, formatBuildLogs, sanitizeIifeImportMeta, svelteConditions } from "./util";
 import type { DiscoveredEntrypoint, ExtkitPlugin } from "../types";
 
 export async function runUnlistedPass(
@@ -22,6 +22,7 @@ export async function runUnlistedPass(
     ...(config.dropConsole ? { drop: ["console"] } : {}),
     sourcemap: config.sourcemap,
     external: config.external,
+    ...svelteConditions(config.rootDir),
     reactCompiler: config.reactCompiler,
     plugins: filterPluginsForFormat(clientPlugins, "iife", "unlisted"),
     naming: { entry: `${entry.name}.[ext]` },

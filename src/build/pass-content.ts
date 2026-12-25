@@ -5,7 +5,7 @@ import { rename } from "node:fs/promises";
 import { createExtensionAssetsPlugin } from "./bundler-plugins";
 import type { BuildPassContext } from "./pass-context";
 import { outputsFromMetafile } from "./size";
-import { createDepTrackerPlugin, filterPluginsForFormat, formatBuildLogs, sanitizeIifeImportMeta } from "./util";
+import { createDepTrackerPlugin, filterPluginsForFormat, formatBuildLogs, sanitizeIifeImportMeta, svelteConditions } from "./util";
 import type { BuiltContentOutput } from "./manifest";
 import { createRpcPlugin } from "./rpc-plugin";
 import type { DiscoveredEntrypoint, ExtkitPlugin } from "../types";
@@ -72,6 +72,7 @@ export async function runContentPass(
     ...(config.dropConsole ? { drop: ["console"] } : {}),
     sourcemap: config.sourcemap,
     external: config.external,
+    ...svelteConditions(config.rootDir),
     reactCompiler: config.reactCompiler,
     plugins: filterPluginsForFormat(
       [createDepTrackerPlugin(deps), ...contentPassPlugins],
@@ -184,6 +185,7 @@ export async function runBatchedClassicContentPass(
     ...(config.dropConsole ? { drop: ["console"] } : {}),
     sourcemap: config.sourcemap,
     external: config.external,
+    ...svelteConditions(config.rootDir),
     reactCompiler: config.reactCompiler,
     plugins: filterPluginsForFormat(batchPlugins, "iife", "content"),
     naming: {

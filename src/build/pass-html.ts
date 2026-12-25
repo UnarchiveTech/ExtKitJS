@@ -14,6 +14,7 @@ import {
   detectBrowserEnvBranching,
   filterPluginsForFormat,
   formatBuildLogs,
+  svelteConditions,
 } from "./util";
 import type { DiscoveredEntrypoint, ExtkitPlugin } from "../types";
 
@@ -108,6 +109,7 @@ export async function runHtmlPass(ctx: BuildPassContext, input: HtmlPassInput): 
       ...(config.dropConsole ? { drop: ["console"] } : {}),
       sourcemap: config.sourcemap,
       external: config.external,
+      ...svelteConditions(config.rootDir),
       reactCompiler: config.reactCompiler,
       plugins: filterPluginsForFormat([createDepTrackerPlugin(deps), ...clientPlugins], "esm", "html"),
       naming: {

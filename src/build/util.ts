@@ -86,3 +86,11 @@ export async function detectBrowserEnvBranching(srcDir: string): Promise<boolean
   }
   return false;
 }
+
+/**
+ * Packages that ship Svelte components often list them under the `svelte` export condition only (`"exports": { ".": { "svelte": "./dist/index.js" } }`),
+ * which Bun does not use unless asked. A project that has Svelte installed asks for it, like Vite's Svelte plugin does.
+ */
+export function svelteConditions(rootDir: string): { conditions: string[] } | Record<string, never> {
+  return existsSync(join(rootDir, "node_modules", "svelte", "package.json")) ? { conditions: ["svelte"] } : {};
+}

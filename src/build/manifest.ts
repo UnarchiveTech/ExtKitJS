@@ -160,9 +160,11 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
     }
   }
 
-  if (htmlFiles.popup) {
+  // A toolbar button without a popup: Plasmo always adds one, and a config can ask for one with `action: {}` (it needs no popup page).
+  const declaredAction = typeof userManifest.action === "object" && userManifest.action !== null;
+  if (htmlFiles.popup || declaredAction) {
     const popupPayload = {
-      default_popup: toRel(config.outDir, htmlFiles.popup),
+      ...(htmlFiles.popup ? { default_popup: toRel(config.outDir, htmlFiles.popup) } : {}),
       ...(icons ? { default_icon: icons } : {}),
       ...(typeof userManifest.action === "object" && userManifest.action ? userManifest.action : {}),
     };

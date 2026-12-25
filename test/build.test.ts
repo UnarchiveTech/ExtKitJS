@@ -682,3 +682,40 @@ test("browser-api wraps MV2 chrome callbacks into Promises and preserves lastErr
     else delete (globalThis as any).chrome;
   }
 });
+
+test("a config that declares `action: {}` gets a toolbar button even without a popup", async () => {
+  const dir = join(import.meta.dir, ".tmp-action-no-popup");
+  await rm(dir, { recursive: true, force: true });
+  try {
+    await Bun.write(join(dir, "entrypoints", "background.ts"), "export default defineBackground(() => {});\n");
+    await Bun.write(join(dir, "extkit.config.ts"), "export default { manifest: { name: 'a', version: '1.0.0', action: {} } };\n");
+    const result = await buildExtension(dir);
+    const manifest = await Bun.file(result.manifestPath).json();
+    expect(manifest.action).toEqual({});
+    expect(manifest.action.default_popup).toBeUndefined();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a package that exports its Svelte components only under the `svelte` condition resolves in a Svelte project", async () => {
+  const dir = join(import.meta.dir, ".tmp-svelte-condition");
+  await rm(dir, { recursive: true, force: true });
+  try {
+    await Bun.write(join(dir, "node_modules", "svelte", "package.json"), JSON.stringify({ name: "svelte", version: "5.0.0" }));
+    await Bun.write(
+      join(dir, "node_modules", "svelte-only-lib", "package.json"),
+      JSON.stringify({ name: "svelte-only-lib", version: "1.0.0", type: "module", exports: { ".": { svelte: "./index.js" } } }),
+    );
+    await Bun.write(join(dir, "node_modules", "svelte-only-lib", "index.js"), "export const hello = 'from-svelte-condition';\n");
+    await Bun.write(join(dir, "entrypoints", "popup", "index.html"), '<!doctype html><html><body><script type="module" src="./main.ts"></script></body></html>\n');
+    await Bun.write(join(dir, "entrypoints", "popup", "main.ts"), "import { hello } from 'svelte-only-lib';\ndocument.title = hello;\n");
+    await Bun.write(join(dir, "extkit.config.ts"), "export default { manifest: { name: 'a', version: '1.0.0' } };\n");
+    const result = await buildExtension(dir);
+    const files = [...new Bun.Glob("**/*.js").scanSync(result.outDir)].map((f) => join(result.outDir, f));
+    const text = (await Promise.all(files.map((f) => Bun.file(f).text()))).join("\n");
+    expect(text).toContain("from-svelte-condition");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

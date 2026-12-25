@@ -989,6 +989,8 @@ export async function migratePlasmoProject(
 
   const tildeFiles: Array<{ from: string; rel: string }> = [];
   const manifest = rewritePlasmoManifestPaths(readPlasmoPackageManifest(absRoot, { keepEnv: true }), absRoot, tildeFiles);
+  // Plasmo always gives the extension a toolbar button, with or without a popup page; keep it.
+  if (!(await discoverPlasmoEntrypoints(absRoot, { writeAutoBg: false })).some((e) => e.kind === "popup") && !("action" in manifest) && !("browser_action" in manifest)) manifest["action"] = {};
   const configOut = join(absRoot, "extkit.config.ts");
   if (!existsSync(configOut)) {
     const hasLocalExtkit = existsSync(join(absRoot, "node_modules", "extkitjs"));

@@ -563,6 +563,11 @@ export async function migrateExtensionJsProject(
     }
   }
 
+  // Only `newtab` has an entrypoint kind. A history or bookmarks page override stays in the config manifest, and its page
+  // is copied as an unlisted page of the same name so the file the manifest names exists in the build.
+  const otherOverrides = Object.entries(cleanManifest.chrome_url_overrides ?? {}).filter(([k, v]) => k !== "newtab" && typeof v === "string");
+  if (otherOverrides.length > 0) configManifest["chrome_url_overrides"] = Object.fromEntries(otherOverrides.map(([k]) => [k, `${k}.html`]));
+
   const configOut = join(absRoot, "extkit.config.ts");
   if (!existsSync(configOut)) {
     const hasLocalExtkit = existsSync(join(absRoot, "node_modules", "extkitjs"));
@@ -618,6 +623,7 @@ export async function migrateExtensionJsProject(
     const ext = rawPath.slice(rawPath.lastIndexOf("."));
     await copyEntry(rawPath, `${kind}${ext}`, `Migrate ${kind} entrypoint -> entrypoints/${kind}${ext}`);
   }
+  for (const [k, v] of otherOverrides) await copyEntry(v as string, `${k}.html`, `Migrate ${k} page override -> entrypoints/${k}.html`);
 
   if (Array.isArray(cleanManifest.content_scripts)) {
     let idx = 0;

@@ -298,3 +298,19 @@ test("a ~ file named twice in the manifest is copied once", async () => {
   expect(out).toEqual({ a: "rules/a.json", b: ["rules/a.json"] });
   expect(files).toHaveLength(1);
 });
+
+test("a Plasmo project without a popup keeps the toolbar button Plasmo gives every extension", async () => {
+  const dir = join(TMP, "no-popup-action");
+  await mkdir(dir, { recursive: true });
+  await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "x", version: "1.0.0", dependencies: { plasmo: "0.90.5" } }));
+  await Bun.write(join(dir, "background.ts"), "export {};\n");
+  await migratePlasmoProject(dir, { dryRun: false });
+  expect(await Bun.file(join(dir, "extkit.config.ts")).text()).toContain('"action": {}');
+  // ...but not when there is a popup (the popup page makes the action) or the project already says what it wants.
+  const withPopup = join(TMP, "popup-action");
+  await mkdir(withPopup, { recursive: true });
+  await Bun.write(join(withPopup, "package.json"), JSON.stringify({ name: "x", version: "1.0.0", dependencies: { plasmo: "0.90.5" } }));
+  await Bun.write(join(withPopup, "popup.tsx"), "export default function P() { return null }\n");
+  await migratePlasmoProject(withPopup, { dryRun: false });
+  expect(await Bun.file(join(withPopup, "extkit.config.ts")).text()).not.toContain('"action"');
+});

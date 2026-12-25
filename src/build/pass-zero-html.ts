@@ -3,7 +3,7 @@
 import { mkdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { BuildPassContext } from "./pass-context";
-import { filterPluginsForFormat, formatBuildLogs } from "./util";
+import { filterPluginsForFormat, formatBuildLogs, svelteConditions } from "./util";
 import type { DiscoveredEntrypoint, ExtkitPlugin } from "../types";
 
 export async function runZeroHtmlPass(
@@ -82,6 +82,7 @@ if (typeof (Mod as any).default === "function") {
     ...(config.dropConsole ? { drop: ["console"] } : {}),
     sourcemap: config.sourcemap,
     external: config.external,
+    ...svelteConditions(config.rootDir),
     reactCompiler: config.reactCompiler,
     plugins: filterPluginsForFormat(clientPlugins, "iife", "html"),
     naming: {

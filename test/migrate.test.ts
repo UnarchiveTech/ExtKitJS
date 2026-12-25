@@ -2572,3 +2572,26 @@ test("extension.js parity: define, polyfill, folders, hashContentScripts, Rspack
     await rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("migrate keeps a history page override, and the build writes it into the manifest", async () => {
+  const dir = join(import.meta.dir, ".tmp-migrate-history-override");
+  await rm(dir, { recursive: true, force: true });
+  try {
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "h", version: "1.0.0", devDependencies: { extension: "*" } }));
+    await Bun.write(
+      join(dir, "manifest.json"),
+      JSON.stringify({ manifest_version: 3, name: "H", version: "1.0.0", chrome_url_overrides: { history: "history.html" } }),
+    );
+    await Bun.write(join(dir, "history.html"), '<!doctype html><html><body><script type="module" src="./history.js"></script></body></html>\n');
+    await Bun.write(join(dir, "history.js"), "document.title = 'history';\n");
+    const { migrateExtensionJsProject } = await import("../src");
+    await migrateExtensionJsProject(dir, { dryRun: false });
+    expect(await Bun.file(join(dir, "extkit.config.ts")).text()).toContain('"history": "history.html"');
+    expect(existsSync(join(dir, "entrypoints", "history.html"))).toBe(true);
+    const built = await buildExtension(dir, { browser: "chrome" });
+    expect((await Bun.file(built.manifestPath).json()).chrome_url_overrides).toEqual({ history: "history.html" });
+    expect(existsSync(join(built.outDir, "history.html"))).toBe(true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
