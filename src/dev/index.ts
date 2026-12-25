@@ -59,6 +59,12 @@ export interface DevModeChange {
   target?: string | undefined;
 }
 
+/**
+ * How long the watcher waits for more changes before it rebuilds. One save can touch several files a few milliseconds
+ * apart (a formatter, a code generator), and they should be one build; anything longer is time added to every save.
+ */
+export const DEV_DEBOUNCE_MS = 20;
+
 /** How often the dev server speaks to its clients so an idle extension service worker is not stopped (Chrome: ~30 s). */
 export const DEV_KEEPALIVE_MS = 15_000;
 
@@ -674,7 +680,7 @@ export async function startDevServer(
       const batch = [...pendingChangedFiles];
       pendingChangedFiles.clear();
       void rebuild(batch);
-    }, 60);
+    }, DEV_DEBOUNCE_MS);
   });
 
   return {

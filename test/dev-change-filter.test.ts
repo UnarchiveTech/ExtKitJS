@@ -57,3 +57,10 @@ test("the save line says which file was saved and which passes were rebuilt", as
   expect(none).toContain("nothing rebuilt (reused 1)");
   expect(formatDevSaveSummary(undefined, result as never, change as never)).toContain("built in 21ms");
 });
+
+test("the watcher waits long enough to join one save's files, and no longer", async () => {
+  const { DEV_DEBOUNCE_MS } = await import("../src/dev");
+  // Shorter than ~10 ms splits a formatter's writes into two builds; every millisecond beyond ~30 is added to each save.
+  expect(DEV_DEBOUNCE_MS).toBeGreaterThanOrEqual(10);
+  expect(DEV_DEBOUNCE_MS).toBeLessThanOrEqual(30);
+});
