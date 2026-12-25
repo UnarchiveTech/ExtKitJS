@@ -848,12 +848,10 @@ test("Bundle-size: compactDirCssSelectors collapses RTL lowering and packedLocal
 
     const jsChunks = built.outputs.filter((p) => p.endsWith(".js") && p.includes("chunks"));
     expect(jsChunks.length).toBeGreaterThan(0);
-    // The packed locale is a chunk of its own that imports the shared decoder: the chunk to find is the one that
-    // evaluates to the locale.
+    // The packed locale is a chunk of its own (the decoder is inlined in it when nothing else shares it): the chunk
+    // to find is the one that evaluates to the locale.
     let found = false;
     for (const c of jsChunks) {
-      const text = await Bun.file(c).text();
-      if (text.includes("bad packed locale")) continue; // the decoder itself
       const mod = await import(`${c}?t=${Date.now()}`).catch(() => undefined);
       if (mod?.default?.key_0 === bigLocale.key_0) {
         found = true;

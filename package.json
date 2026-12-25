@@ -100,7 +100,7 @@
   },
   "scripts": {
     "dev": "bun run src/cli.ts",
-    "build:cli": "bun build src/cli.ts src/index.ts src/client.ts src/frameworks.ts src/react.ts src/storage.ts src/analytics.ts src/testing.ts src/svelte-test.ts src/modules.ts src/modules/auto-icons.ts src/modules/analytics.ts src/modules/i18n.ts --root src --outdir dist --target bun --splitting --sourcemap=linked --external oxc-parser --external react && bun build src/playwright.ts --outdir dist --target node --sourcemap=linked && tsc -p tsconfig.build.json --noEmit false --rootDir src --declaration --emitDeclarationOnly --outDir dist",
+    "build:cli": "rm -rf dist && bun build src/cli.ts src/index.ts src/client.ts src/frameworks.ts src/react.ts src/storage.ts src/analytics.ts src/testing.ts src/svelte-test.ts src/modules.ts src/modules/auto-icons.ts src/modules/analytics.ts src/modules/i18n.ts --root src --outdir dist --target bun --splitting --sourcemap=linked --external oxc-parser --external react && bun build src/playwright.ts --outdir dist --target node --sourcemap=linked && tsc -p tsconfig.build.json --noEmit false --rootDir src --declaration --emitDeclarationOnly --outDir dist",
     "build:aot": "bun build src/cli.ts --compile --aot --aot-allow-code-from-disk --external oxc-parser --external react --outfile dist/extkit",
     "build": "bun run build:cli",
     "prepublishOnly": "bun run typecheck && bun run build:cli",
