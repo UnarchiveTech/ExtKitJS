@@ -53,7 +53,7 @@ extkit init [dir] [--template vanilla-ts|react-ts|vue-ts|svelte-ts|solid-ts|webm
 extkit dev [dir] [--browser chrome|firefox|safari] [--open [popup|options|sidepanel]]
 extkit build [dir] [--browser chrome|firefox|safari] [--mv 2|3] [--analyze] [--drop-console]
 extkit pack [dir] [--browser chrome|firefox|safari] [--from-build <dir>] [--prev old-manifest.json]
-extkit pack --all   # one package per browser in `targets` (Chrome and Firefox if none are set); Firefox gets an .xpi
+extkit pack --all   # one package per browser in `targets` (Chrome and Firefox if none are set); Firefox gets an .xpi; Safari is skipped, use `extkit safari`
 extkit inspect <entrypoint> [dir]
 extkit parity <expectedOutDir> [actualOutDir]
 extkit audit [dir] [--fix]

@@ -42,7 +42,7 @@ Bun has its own type checker. It reports the same errors as `tsc`, uses every CP
 bun run typecheck
 ```
 
-`bun check` reads the nearest `tsconfig.json`. Pass `-p ./tsconfig.json` to choose one, `-i` to check only what changed since last time, and `--no-script` to run it even when the project has a `check` script. If you prefer `tsc`, run `bun add -d typescript` and use `"typecheck": "tsc --noEmit"`.
+`bun check` reads the nearest `tsconfig.json`. Pass `-p ./tsconfig.json` (or `--project ./tsconfig.json`) to choose one, `-i` to check only what changed since last time, and `--no-script` to run it even when the project has a `check` script. If you prefer `tsc`, run `bun add -d typescript` and use `"typecheck": "tsc --noEmit"`.
 
 ## Types for the `chrome` global
 

@@ -26,6 +26,17 @@ The app is signed ad hoc, which is why step 2 is needed. With `--team <id>` (or 
 
 `extkit doctor` checks the toolchain for you on a Mac when the project targets Safari (`browser: "safari"`, a `safari` config block, or `doctor -b safari`). `safari-xcode` warns when only the command line tools are selected, which hides `xcodebuild` and the converter, and gives the `sudo xcode-select -s` fix. `safari-converter` warns when `safari-web-extension-converter` can't be found. Doctor can't see whether you ticked "Allow Unsigned Extensions", because Safari keeps that setting private.
 
+## On Windows or Linux
+
+Safari extensions can only be wrapped, signed and run on a Mac with Xcode, so there is no way around that on another system. What still works anywhere:
+
+- `extkit build -b safari` builds the extension files to `dist/safari-mv3`, and `extkit audit` checks them.
+- `extkit safari` and `extkit publish` check that the build is there, then stop with "Xcode wrapping requires macOS with Xcode". They do not create an Xcode project, and nothing breaks for the other browsers.
+- `extkit pack --all` skips Safari on every system and tells you to run `extkit safari`; the other browsers are packed as usual.
+- `extkit doctor` runs the Xcode check only on a Mac, so it reports nothing about it elsewhere.
+
+To ship to Safari from Windows or Linux, run `extkit safari` on a Mac: a colleague's, or a macOS runner in your CI (GitHub Actions has `macos-latest`). Commit nothing generated; the Mac builds from the same source.
+
 ## What `extkit audit` already reports
 
 For a Safari build, the audit warns about these manifest problems. See [Finding codes](/guide/essentials/finding-codes#browser-targets) for each.
