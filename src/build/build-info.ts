@@ -1,7 +1,7 @@
 // A record of each build, kept next to the build folder (never inside it, so it does not end up in a store zip).
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 export interface BuildChange {
   added: string[];
@@ -79,7 +79,18 @@ export function describeChange(c: BuildChange): string {
   return `since the last build: ${parts.join(", ")} (${kb(c.bytesDelta)})`;
 }
 
-function gitCommit(rootDir: string): string | undefined {
+/**
+ * The short commit id of the project's git checkout, read from `.git` without starting a process (starting `git`
+ * took about 9 ms of a 55 ms build). Handles a branch ref, a packed ref, a detached HEAD and a linked worktree
+ * (where `.git` is a file); anything it does not recognise falls back to `git rev-parse`.
+ */
+export function gitCommit(rootDir: string): string | undefined {
+  try {
+    const fromFiles = readGitHead(rootDir);
+    if (fromFiles !== "unknown") return fromFiles;
+  } catch {
+    // fall through to git itself
+  }
   try {
     const r = Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: rootDir, stdout: "pipe", stderr: "ignore" });
     const text = r.exitCode === 0 ? r.stdout.toString().trim() : "";
@@ -87,6 +98,62 @@ function gitCommit(rootDir: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+const SHA = /^[0-9a-f]{40}$|^[0-9a-f]{64}$/;
+
+/** The id, undefined when this is not a git checkout (or has no commit yet), or "unknown" when the layout is not one we read. */
+function readGitHead(rootDir: string): string | undefined | "unknown" {
+  let dir = resolve(rootDir);
+  let gitDir: string | undefined;
+  for (;;) {
+    const candidate = join(dir, ".git");
+    if (existsSync(candidate)) {
+      if (statSync(candidate).isDirectory()) gitDir = candidate;
+      else {
+        // A linked worktree or submodule: ".git" holds "gitdir: <path>".
+        const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(candidate, "utf8"));
+        if (!m) return "unknown";
+        gitDir = resolve(dir, m[1]!.trim());
+      }
+      break;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+  const head = readFileSync(join(gitDir, "HEAD"), "utf8").trim();
+  let sha: string | undefined;
+  if (SHA.test(head)) sha = head;
+  else {
+    const m = /^ref:\s*(\S+)$/.exec(head);
+    if (!m) return "unknown";
+    const ref = m[1]!;
+    // A linked worktree keeps its refs in the main repository (the "commondir").
+    let common = gitDir;
+    const commonFile = join(gitDir, "commondir");
+    if (existsSync(commonFile)) common = resolve(gitDir, readFileSync(commonFile, "utf8").trim());
+    for (const base of [gitDir, common]) {
+      const loose = join(base, ref);
+      if (existsSync(loose)) {
+        const v = readFileSync(loose, "utf8").trim();
+        if (SHA.test(v)) sha = v;
+        else return "unknown";
+        break;
+      }
+    }
+    if (!sha) {
+      const packed = join(common, "packed-refs");
+      if (existsSync(packed)) {
+        for (const line of readFileSync(packed, "utf8").split("\n")) {
+          const [id, name] = line.trim().split(" ");
+          if (name === ref && id && SHA.test(id)) sha = id;
+        }
+      }
+    }
+    if (!sha) return existsSync(join(common, "refs")) ? undefined : "unknown"; // a branch with no commit yet
+  }
+  return sha.slice(0, 7);
 }
 
 export async function createBuildInfo(args: {
