@@ -20,7 +20,8 @@ if (wantsHelp || command === "help") {
   // `extkit help build` and `extkit build --help` both mean the help for build.
   const topic = command === "help" ? rawArgs.slice(1).find((a) => !a.startsWith("-")) : rawArgs.find((a, i) => i === 0 && !a.startsWith("-"));
   const detail = topic ? formatCommandHelp(topic) : undefined;
-  if (topic && !detail && command === "help") {
+  // `extkit check --help` for a command that does not exist is an error with a suggestion, not the main help screen.
+  if (topic && !detail) {
     const near = closestCommand(topic, Object.keys(commandHandlers));
     console.error(`No command "${topic}".${near ? ` Did you mean "${near}"?` : ""} Run \`extkit help --all\` for the list.`);
     process.exit(2);

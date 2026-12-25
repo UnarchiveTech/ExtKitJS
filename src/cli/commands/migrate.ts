@@ -94,7 +94,7 @@ export async function runMigrate(ctx: CliContext): Promise<void> {
     manualSteps: [...((res as { manualSteps?: string[] }).manualSteps ?? []), ...outputDir.manualSteps, ...typecheck.manualSteps],
   };
   // The package install prints progress without a final newline; start the report on a line of its own.
-  if (!json && !cliDryRun && process.stdout.isTTY) console.log("");
+  if (!json && process.stdout.isTTY) console.log("");
   printReport({ framework: sourceFramework, ...merged }, json, (data, ansi) =>
     formatMigrateReport(sourceFramework!, data, ansi),
   );

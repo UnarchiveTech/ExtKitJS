@@ -219,3 +219,14 @@ test("the troubleshooting page quotes messages the tool still prints, and both n
   const config = await Bun.file(join(root, "docs", "bunpress.config.ts")).text();
   for (const name of ["first-extension", "troubleshooting"]) expect(config).toContain(`/guide/${name}`);
 });
+
+test("--help on a command that does not exist suggests the real one instead of printing the main help", async () => {
+  const res = await run(["check", "--help"]);
+  expect(res.code).toBe(2);
+  expect(res.err).toContain('No command "check". Did you mean "check-wxt"?');
+  expect(res.out).not.toContain("build browser extensions");
+  // A real command still shows its own help.
+  const ok = await run(["build", "--help"]);
+  expect(ok.code).toBe(0);
+  expect(ok.out).toContain("extkit build");
+});
