@@ -346,3 +346,20 @@ describe("deferred checks (extkit dev)", () => {
     }
   });
 });
+
+describe("a failing check keeps the last good build", () => {
+  test("the folder holds the earlier build, with no leftovers, after a rejected one", async () => {
+    const dir = await project({ "entrypoints/background.ts": `export default () => {};\n` });
+    const first = await buildExtension(dir, { browser: "chrome" });
+    const before = await Bun.file(first.manifestPath).text();
+    await Bun.write(join(dir, "entrypoints/background.ts"), `chrome.cookies.getAll({});\nexport default () => {};\n`);
+    const err = await buildExtension(dir, { browser: "chrome" }).then(() => "", (e: Error) => e.message);
+    expect(err).toContain("MISSING_PERMISSION");
+    expect(await Bun.file(first.manifestPath).text()).toBe(before);
+    const background = await Bun.file(join(first.outDir, "background.js")).text();
+    expect(background).not.toContain("cookies");
+    const { readdirSync } = await import("node:fs");
+    const siblings = readdirSync(join(first.outDir, ".."));
+    expect(siblings.filter((n) => n.includes("__extkit"))).toEqual([]);
+  });
+});

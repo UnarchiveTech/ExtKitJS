@@ -36,7 +36,24 @@ export function projectDirFromPositionals(command: string, positionals: string[]
   return undefined;
 }
 
-export function parseFlags(command: string, args: string[], allowUnknown = false) {
+/**
+ * `--name=value` becomes `--name value`, and what follows a bare `--` is kept as it is (never read as a flag), so
+ * `extkit eval -- -1` works. The flags that already read `=` themselves (the browser binaries) are left alone.
+ */
+export function normalizeFlagArgs(argv: string[]): { args: string[]; afterDoubleDash: string[] } {
+  const args: string[] = [];
+  const end = argv.indexOf("--");
+  const head = end === -1 ? argv : argv.slice(0, end);
+  for (const arg of head) {
+    const eq = arg.indexOf("=");
+    if (arg.startsWith("--") && eq > 2 && !/^--(chromium|gecko)-binary=/.test(arg)) args.push(arg.slice(0, eq), arg.slice(eq + 1));
+    else args.push(arg);
+  }
+  return { args, afterDoubleDash: end === -1 ? [] : argv.slice(end + 1) };
+}
+
+export function parseFlags(command: string, argv: string[], allowUnknown = false) {
+  const { args, afterDoubleDash } = normalizeFlagArgs(argv);
   let targetDir = process.cwd();
   const positionals: string[] = [];
   let browser: BrowserTarget | undefined;
@@ -118,7 +135,8 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
 
   const requireValue = (flag: string, idx: number): string => {
     const val = args[idx + 1];
-    if (!val || val.startsWith("-")) {
+    // A value may start with a dash when it is a number (`-1`, `-0.5`).
+    if (!val || (val.startsWith("-") && !/^-\d/.test(val))) {
       console.error(`Missing value for ${flag}`);
       process.exit(2);
     }
@@ -387,7 +405,7 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
         console.error(`Invalid --from "${f}". Expected: wxt, plasmo, extension, crxjs, vite-web-extension, bedframe, webextension-toolbox, chrome-extension-boilerplate, parcel, rollup-chrome-extension`);
         process.exit(2);
       }
-    } else if (arg.startsWith("-")) {
+    } else if (arg.startsWith("-") && !/^-\d/.test(arg)) {
       if (!allowUnknown) {
         console.error(`Unknown flag: ${arg}`);
         process.exit(2);
@@ -397,6 +415,7 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
       targetDir = resolve(arg);
     }
   }
+  positionals.push(...afterDoubleDash);
   if (command in LEADING_ARGS || OPEN_ENDED_ARGS.has(command)) {
     const dir = projectDirFromPositionals(command, positionals);
     if (dir) positionals.pop(); // the folder is not one of the command's own arguments

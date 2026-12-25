@@ -70,19 +70,45 @@ export async function testCommand(rootDir: string): Promise<string[]> {
 }
 
 export async function spawnBunTest(rootDir: string, timeoutMs: number): Promise<{ code: number; output: string; timedOut: boolean }> {
-  const proc = Bun.spawn(await testCommand(rootDir), { cwd: rootDir, stdout: "pipe", stderr: "pipe", env: { ...process.env, CI: "1", NODE_ENV: "test" } });
+  // Its own process group on macOS and Linux, so a timeout can stop `bun run test` and the test runner it started,
+  // not only the first of them (the runner would keep the output pipes open and the wait below would never end).
+  const grouped = process.platform !== "win32";
+  const proc = Bun.spawn(await testCommand(rootDir), {
+    cwd: rootDir,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, CI: "1", NODE_ENV: "test" },
+    ...(grouped ? { detached: true } : {}),
+  });
   let timedOut = false;
+  const stop = () => {
+    try {
+      if (grouped) process.kill(-proc.pid, "SIGKILL");
+      else proc.kill();
+    } catch {
+      proc.kill();
+    }
+  };
   const timer = setTimeout(() => {
     timedOut = true;
-    proc.kill();
+    stop();
   }, timeoutMs);
-  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  let out = "";
+  let err = "";
+  const reading = Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]).then(([o, e]) => {
+    out = o;
+    err = e;
+  });
+  const code = await proc.exited;
+  // After a timeout, give the pipes a moment to drain, then move on whatever still holds them.
+  await Promise.race([reading, Bun.sleep(timedOut ? 1000 : 60_000 * 60)]);
   clearTimeout(timer);
   return { code, output: `${out}\n${err}`, timedOut };
 }
 
 async function hasTestFiles(rootDir: string): Promise<boolean> {
-  const glob = new Bun.Glob("**/*.{test,spec}.{ts,tsx,js,jsx,mts,mjs}");
+  // Bun's runner finds `.test`, `_test`, `.spec` and `_spec` files, in every module flavour.
+  const glob = new Bun.Glob("**/*{.test,_test,.spec,_spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}");
   for await (const rel of glob.scan({ cwd: rootDir, onlyFiles: true })) {
     const norm = rel.replaceAll("\\", "/");
     if (!norm.includes("node_modules/") && !norm.startsWith(".extension/") && !norm.startsWith("dist/") && !norm.startsWith(".extkit/")) return true;

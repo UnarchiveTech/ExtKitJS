@@ -61,7 +61,7 @@ bunx extkitjs publish --all --poll   # every store whose credentials are set
 
 Each store is built, checked and uploaded in turn. A store that fails (an audit error, a rejected upload, missing credentials) does not stop the others; the run ends with a summary and exits with `1` if any store failed. `--zip` cannot be combined with several stores, and Safari is published on its own with `--target safari`.
 
-Without `--zip`, `publish` builds and packs for you. `--poll` waits for the store to finish validating the package. The store's own review follows, and you cannot speed that up from here. `--channel unlisted` or `beta` uploads to a testers-only track where the store has one.
+Without `--zip`, `publish` builds and packs for you. `--poll` waits for the store to finish validating the package. The store's own review follows, and you cannot speed that up from here. `--channel unlisted` or `beta` uploads to a testers-only track where the store has one (Chrome: trusted testers). Firefox has only listed and unlisted, so `--channel beta` stops there with an error instead of publishing to everyone.
 
 Two things stop an upload before it starts: any error-level audit finding, and any new permission or site. If the new permission is intended, pass `--allow-escalation`.
 

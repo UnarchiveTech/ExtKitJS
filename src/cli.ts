@@ -37,7 +37,9 @@ if (wantsHelp || command === "help") {
     process.exit(2);
   }
   try {
-    const ctx: CliContext = { ...parseFlags(command, rawArgs.slice(1), isPassthrough), command, rawArgs };
+    // `extkit test` hands its arguments to bun test (its `-t` is a name filter, not --template) and reads the few of
+    // its own itself, so the shared flag parser does not see them.
+    const ctx: CliContext = { ...parseFlags(command, command === "test" && !wantsHelp ? [] : rawArgs.slice(1), isPassthrough), command, rawArgs };
     await (await load())(ctx);
   } catch (err) {
     // An expected failure (a missing folder, a bad flag, a refused overwrite) is one line, not a stack with Bun's

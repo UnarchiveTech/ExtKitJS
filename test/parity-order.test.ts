@@ -134,3 +134,28 @@ test("parity --why shows output that no mapping points at, so the rows add up to
     await rm(act, { recursive: true, force: true });
   }
 });
+
+test("a default spelled out is not a difference; a real one in match_about_blank or all_frames is", async () => {
+  const a = await build([one]);
+  const same = await build([{ ...one, run_at: "document_idle", all_frames: false, world: "ISOLATED", match_about_blank: false }]);
+  expect((await compareBuildOutputs(a, same)).contentScripts.scopeDiffs).toEqual([]);
+  const other = await build([{ ...one, all_frames: true, match_about_blank: true }]);
+  const fields = (await compareBuildOutputs(a, other)).contentScripts.scopeDiffs.map((d) => d.field);
+  expect(fields).toContain("all_frames");
+  expect(fields).toContain("match_about_blank");
+});
+
+test("optional permissions are compared", async () => {
+  const withManifest = async (extra: Record<string, unknown>) => {
+    const dir = await mkdtemp(join(tmpdir(), "extkit-parity-"));
+    dirs.push(dir);
+    await Bun.write(join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "P", version: "1.0.0", ...extra }));
+    return dir;
+  };
+  const a = await withManifest({ optional_permissions: ["tabs"], optional_host_permissions: ["https://a.com/*"] });
+  const b = await withManifest({ permissions: ["tabs"] });
+  const report = await compareBuildOutputs(a, b);
+  expect(report.permissions.added).toEqual(["tabs"]);
+  expect(report.permissions.removed).toEqual(["(optional) tabs"]);
+  expect(report.hostPermissions.removed).toEqual(["(optional) https://a.com/*"]);
+});

@@ -58,6 +58,7 @@ ExtKitJS is a developer tool. It runs on a developer's machine and in CI, builds
 | --- | --- |
 | A web page reading dev state or triggering reloads | State endpoints accept only loopback and extension origins (`isAllowedDevOrigin`); other origins get `403` |
 | Path traversal when serving built files | Requested paths are resolved and must stay inside the output folder; tested in `test/dev-server.test.ts` |
+| DNS rebinding (a web page whose name points at `127.0.0.1`) | While bound to a loopback address, every request needs a loopback `Host` header (`isLoopbackHostHeader`); others get `403` |
 | Exposure beyond the machine | Binds `127.0.0.1` unless `dev.server.host` is changed on purpose; HTTPS is available with your own certificate |
 
 **Residual risk:** if you set `dev.server.host` to a non-loopback address, anyone on that network can read your unbuilt output and trigger reloads. Do not do this on an untrusted network.

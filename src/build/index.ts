@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { readDirSorted } from "../util/sorted-fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { loadConfig, createExtkitLogger, type LoadConfigOverrides } from "../config";
 import { discoverEntrypoints } from "./entrypoints";
@@ -412,7 +412,9 @@ export async function buildExtension(
   const keepRecord = !options.devReloadPort;
   const filesBefore = keepRecord ? await listBuildFiles(finalOutDir) : {};
   const infoBefore = keepRecord ? await readBuildInfo(finalOutDir) : undefined;
-  await swapStagedOutDir(stageDir, finalOutDir, config.keepPreviousBuild && keepRecord ? backupDirFor(finalOutDir) : undefined);
+  // The build that was there stays on hand until the checks pass: a failing check puts it back instead of leaving a rejected build in place.
+  const previousAs = keepRecord ? (config.keepPreviousBuild ? backupDirFor(finalOutDir) : `${finalOutDir}.__extkit_good_${process.pid}`) : undefined;
+  await swapStagedOutDir(stageDir, finalOutDir, previousAs);
   let sincePrevious: BuildChange | undefined;
   if (keepRecord) {
     try {
@@ -479,7 +481,19 @@ export async function buildExtension(
     return { findings: found, checksMs: ms };
   };
   const deferred = Boolean(options.deferChecks && options.devReloadPort);
-  const checked = deferred ? undefined : await runChecks();
+  let checked: Awaited<ReturnType<typeof runChecks>> | undefined;
+  if (!deferred) {
+    try {
+      checked = await runChecks();
+    } catch (err) {
+      if (previousAs && existsSync(previousAs)) {
+        await rm(finalOutDir, { recursive: true, force: true }).catch(() => {});
+        await rename(previousAs, finalOutDir).catch(() => {});
+      }
+      throw err;
+    }
+    if (previousAs && !config.keepPreviousBuild) await rm(previousAs, { recursive: true, force: true }).catch(() => {});
+  }
   const findings = checked?.findings ?? [];
   const checksMs = checked?.checksMs ?? 0;
 

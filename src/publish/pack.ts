@@ -22,6 +22,15 @@ function resolveDosTimestamp(): { time: number; date: number } {
   return { time, date };
 }
 
+/** Key and credential files that must never end up in a package: `.env` (not the `.example` kinds), npm and netrc credentials, private keys, certificates. */
+export function isSecretFile(base: string): boolean {
+  if (base === "key.pem" || base === ".npmrc" || base === ".netrc" || base === ".pypirc") return true;
+  if (base === ".env" || (base.startsWith(".env.") && !/\.(example|sample|template|dist)$/i.test(base))) return true;
+  if (/^id_(rsa|dsa|ecdsa|ed25519)$/.test(base)) return true;
+  if (/^AuthKey_.+\.p8$/.test(base)) return true;
+  return /\.(pfx|p12)$/i.test(base);
+}
+
 function isExcludedFromPack(rel: string): boolean {
   const base = basename(rel);
   if (
@@ -34,7 +43,7 @@ function isExcludedFromPack(rel: string): boolean {
   ) {
     return true;
   }
-  if (rel.endsWith(".map") || base === ".DS_Store" || base === "Thumbs.db") {
+  if (/\.(js|mjs|cjs|css)\.map$/.test(rel) || base === ".DS_Store" || base === "Thumbs.db") {
     return true;
   }
   return false;
@@ -72,7 +81,7 @@ export function formatPackFilename(
 export async function zipDirectory(
   sourceDir: string,
   outZipPath: string,
-  options: { excludePrefixes?: string[] } = {},
+  options: { excludePrefixes?: string[]; secrets?: "throw" | "skip" } = {},
 ): Promise<string> {
   const glob = new Bun.Glob("**/*");
   const files: string[] = [];
@@ -80,10 +89,13 @@ export async function zipDirectory(
   for await (const rawRel of glob.scan({ cwd: sourceDir, onlyFiles: true, dot: true })) {
     const rel = rawRel.replaceAll("\\", "/");
     const base = basename(rel);
-    if (base === "key.pem" || base === ".env" || base.startsWith(".env.")) {
+    // Files that are left out anyway (node_modules, .git, the excluded folders) are not secrets to refuse.
+    if (isExcludedFromPack(rel) || extraExcluded.some((p) => rel.startsWith(p))) continue;
+    if (isSecretFile(base)) {
+      // A source archive for review leaves secrets out; an extension package that contains one is a mistake to stop on.
+      if (options.secrets === "skip") continue;
       throw new Error(`Refusing to pack sensitive file "${rel}" into ${outZipPath}.`);
     }
-    if (isExcludedFromPack(rel) || extraExcluded.some((p) => rel.startsWith(p))) continue;
     files.push(rel);
   }
   files.sort();
@@ -301,6 +313,7 @@ export async function createSubmissionBundle(
   if (shouldIncludeSource) {
     sourceArchivePath = join(bundleDir, "source.zip");
     await zipDirectory(absRoot, sourceArchivePath, {
+      secrets: "skip",
       excludePrefixes: [".extension/", "dist/", ".output/", "test/", "tests/", "bench/"],
     });
   }

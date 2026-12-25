@@ -24,6 +24,18 @@ export async function runDev(ctx: CliContext): Promise<void> {
   }
   const browsers = await devBrowsers(targetDir, browsersList, all, browser);
   const servers: Array<{ stop: () => void }> = [];
+  // Registered before the browsers start (starting one can take a while): Ctrl-C, `kill` and a closed terminal all stop
+  // what has started so far. Waiting for the stops matters: they remove .extkit/control-session.json, which would
+  // otherwise stay behind with a live token, pointing at a dead port.
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    const stopped = Promise.allSettled(servers.map(async (dev) => dev.stop()));
+    const giveUp = new Promise((resolve) => setTimeout(resolve, 3000));
+    void Promise.race([stopped, giveUp]).then(() => process.exit(0));
+  };
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, shutdown);
   for (const [index, name] of browsers.entries()) {
     const dev = await startDevServer(targetDir, {
       browser: name,
@@ -42,12 +54,6 @@ export async function runDev(ctx: CliContext): Promise<void> {
       }`,
     );
   }
-  process.on("SIGINT", () => {
-    // Wait for the stops: they remove .extkit/control-session.json, which would otherwise stay behind pointing at a dead port.
-    const stopped = Promise.allSettled(servers.map(async (dev) => dev.stop()));
-    const giveUp = new Promise((resolve) => setTimeout(resolve, 3000));
-    void Promise.race([stopped, giveUp]).then(() => process.exit(0));
-  });
   return;
 }
 

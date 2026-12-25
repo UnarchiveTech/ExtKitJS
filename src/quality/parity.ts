@@ -136,8 +136,11 @@ export async function compareBuildOutputs(
   const expM = (await Bun.file(expManifestPath).json()) as ParityManifest;
   const actM = (await Bun.file(actManifestPath).json()) as ParityManifest;
 
-  const expPerms = new Set<string>(Array.isArray(expM.permissions) ? expM.permissions : []);
-  const actPerms = new Set<string>(Array.isArray(actM.permissions) ? actM.permissions : []);
+  // Optional permissions are listed with the others, marked, so asking for one at install time instead of on demand shows up.
+  const permList = (m: ParityManifest, key: string, mark: string): string[] =>
+    (Array.isArray(m[key]) ? (m[key] as unknown[]) : []).filter((p): p is string => typeof p === "string").map((p) => `${mark}${p}`);
+  const expPerms = new Set<string>([...permList(expM, "permissions", ""), ...permList(expM, "optional_permissions", "(optional) ")]);
+  const actPerms = new Set<string>([...permList(actM, "permissions", ""), ...permList(actM, "optional_permissions", "(optional) ")]);
   const permissions = {
     added: [...actPerms].filter((p) => !expPerms.has(p)).sort(),
     removed: [...expPerms].filter((p) => !actPerms.has(p)).sort(),
@@ -147,8 +150,8 @@ export async function compareBuildOutputs(
     hasDnr: Boolean(actM.declarative_net_request),
   });
 
-  const expHosts = new Set<string>(Array.isArray(expM.host_permissions) ? expM.host_permissions : []);
-  const actHosts = new Set<string>(Array.isArray(actM.host_permissions) ? actM.host_permissions : []);
+  const expHosts = new Set<string>([...permList(expM, "host_permissions", ""), ...permList(expM, "optional_host_permissions", "(optional) ")]);
+  const actHosts = new Set<string>([...permList(actM, "host_permissions", ""), ...permList(actM, "optional_host_permissions", "(optional) ")]);
   const hostPermissions = {
     added: [...actHosts].filter((h) => !expHosts.has(h)).sort(),
     removed: [...expHosts].filter((h) => !actHosts.has(h)).sort(),
@@ -174,7 +177,8 @@ export async function compareBuildOutputs(
   const sortedList = (v: unknown): unknown => (Array.isArray(v) ? [...v].map(String).sort() : v);
   const orderCs = (list: unknown): ManifestContentScript[] => {
     const scripts = Array.isArray(list) ? (list as ManifestContentScript[]) : [];
-    const key = (s: ManifestContentScript) => JSON.stringify([sortedList(s.matches), s.world ?? null, s.run_at ?? null, sortedList(s.exclude_matches)]);
+    const key = (s: ManifestContentScript) =>
+      JSON.stringify([sortedList(s.matches), s.world ?? "ISOLATED", s.run_at ?? "document_idle", s.all_frames ?? false, sortedList(s.exclude_matches)]);
     return [...scripts].sort((a, b) => key(a).localeCompare(key(b)));
   };
   const expCs = orderCs(expM.content_scripts);
@@ -188,8 +192,10 @@ export async function compareBuildOutputs(
       scopeDiffs.push({ index: i, field: "entry", expected: e ?? null, actual: a ?? null });
       continue;
     }
-    for (const field of ["matches", "exclude_matches", "run_at", "world", "all_frames"]) {
-      const same = (v: unknown) => JSON.stringify(sortedList(v) ?? null);
+    // A value spelled out as its default is the same as leaving it out.
+    const defaults: Record<string, unknown> = { run_at: "document_idle", world: "ISOLATED", all_frames: false, match_about_blank: false, match_origin_as_fallback: false };
+    for (const field of ["matches", "exclude_matches", "include_globs", "exclude_globs", "run_at", "world", "all_frames", "match_about_blank", "match_origin_as_fallback"]) {
+      const same = (v: unknown) => JSON.stringify(sortedList(v ?? defaults[field]) ?? null);
       if (same(e[field]) !== same(a[field])) {
         scopeDiffs.push({ index: i, field, expected: e[field], actual: a[field] });
       }

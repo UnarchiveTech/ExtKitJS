@@ -206,7 +206,8 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
       const detail = uploadBody.itemError?.map((e) => e.error_detail ?? e.error_code).join("; ") || "unknown error";
       throw new Error(`Chrome Web Store upload failed: ${detail}`);
     }
-    const publishTarget = options.channel === "unlisted" ? "trustedTesters" : "default";
+    // `beta` is a testers-only release too: only `listed` (or none) goes to everyone.
+    const publishTarget = chromePublishTarget(options.channel);
     const pubRes = await fetch(
       `https://www.googleapis.com/chromewebstore/v1.1/items/${c.extensionId}/publish?publishTarget=${publishTarget}`,
       {
@@ -319,6 +320,9 @@ export async function publishExtension(options: PublishOptions): Promise<Publish
     const jwt = await signAmoJwt(f.jwtIssuer, f.jwtSecret);
     const form = new FormData();
     form.append("upload", Bun.file(options.archivePath));
+    if (options.channel === "beta") {
+      throw new Error("Firefox add-ons have a listed and an unlisted channel only. Use --channel unlisted, or publish beta builds to Chrome only.");
+    }
     form.append("channel", options.channel ?? "listed");
     const amoRes = await fetch("https://addons.mozilla.org/api/v5/addons/upload/", {
       method: "POST",
@@ -599,7 +603,7 @@ ${jobEnv.join("\n")}
 
       - name: Build, pack & audit
         run: |
-          bunx extkit pack --targets chrome-mv3,firefox-mv3
+          bunx extkit pack --all
           bunx extkit audit
 
       - name: Upload preview bundles
@@ -621,4 +625,9 @@ ${publishSteps.join("\n\n")}
   }
 
   return { path: outPath, yaml, written: Boolean(options.write) };
+}
+
+/** Chrome Web Store publish target: testers only for `unlisted` and `beta`, everyone otherwise. */
+export function chromePublishTarget(channel: string | undefined): "trustedTesters" | "default" {
+  return channel === "unlisted" || channel === "beta" ? "trustedTesters" : "default";
 }

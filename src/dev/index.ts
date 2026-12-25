@@ -1,3 +1,4 @@
+import { describeError } from "../cli/help";
 import { existsSync, statSync, watch } from "node:fs";
 import { planDevReload } from "./plan";
 import { join, resolve, sep } from "node:path";
@@ -127,8 +128,10 @@ export function shouldIgnoreDevFile(normalizedPath: string): boolean {
   );
 }
 
-function formatBuildErrorSummary(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+/** The failure of a rebuild as the terminal and the dashboard show it: the pass, then every file, line and column the bundler named. */
+export function formatBuildErrorSummary(err: unknown): string {
+  // A bundler error carries its messages in `errors`; `message` alone is only "Bundle failed".
+  const raw = describeError(err);
   const passMatch = raw.match(/^([A-Za-z0-9_ .-]+?\bbuild\b[^:\n]*):/i);
   const locMatch = raw.match(/([A-Za-z0-9_./\\-]+\.[cm]?[tj]sx?:\d+(?::\d+)?)/);
   const parts: string[] = [];
@@ -201,6 +204,11 @@ export async function startDevServer(
     ...(tlsOption ? { tls: tlsOption } : {}),
     async fetch(req, srv) {
       const url = new URL(req.url);
+      // Bound to this computer only: answer only to a loopback Host header, so a web page that rebinds its DNS name to
+      // 127.0.0.1 cannot read the bundles (which contain the bridge token) or the build state.
+      if (/^(127\.0\.0\.1|localhost|::1|\[::1\])$/i.test(serverHost) && !isLoopbackHostHeader(req.headers.get("host"))) {
+        return new Response("Forbidden", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+      }
       const isAllowedDevOrigin = () => {
         const origin = req.headers.get("origin");
         if (!origin) return true;
@@ -656,4 +664,10 @@ export async function startDevServer(
     rebuild,
     stop: stopServer,
   };
+}
+
+/** `127.0.0.1`, `localhost` or `[::1]`, with or without a port. A missing Host header (HTTP/1.0) is let through. */
+export function isLoopbackHostHeader(host: string | null): boolean {
+  if (host === null) return true;
+  return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host.trim());
 }

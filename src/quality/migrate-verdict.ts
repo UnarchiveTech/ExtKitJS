@@ -34,12 +34,13 @@ export function summarizeVerification(verification: VerifyMigrationResult, loop?
   }
 
   for (const step of loop?.steps ?? []) {
-    if (step.name === "build") continue;
-    const name = step.name === "smoke" ? "browser smoke test" : step.name === "test" ? "project tests" : step.name;
+    // The build line above is the verification build; the loop's own build is listed only when it failed.
+    if (step.name === "build" && step.status !== "fail") continue;
+    const name = step.name === "smoke" ? "browser smoke test" : step.name === "test" ? "project tests" : step.name === "build" ? "build in the check loop" : step.name;
     checks.push({ name, status: step.status, ...(step.note ? { note: step.note } : {}) });
   }
   for (const issue of loop?.issues ?? []) {
-    if (issue.level === "error" && issue.step !== "build") problems.push(`${issue.step}: ${issue.message}`);
+    if (issue.level === "error") problems.push(`${issue.step}: ${issue.message}`);
   }
   // Parity errors are already listed above; a build error from the loop is the same as the build line.
   const failed = checks.some((c) => c.status === "fail");

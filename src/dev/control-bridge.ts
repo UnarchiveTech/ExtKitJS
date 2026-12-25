@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, readdir, rm } from "node:fs/promises";
+import { chmod, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { ServerWebSocket } from "bun";
 
@@ -155,7 +155,8 @@ export function isAllowedBridgeOrigin(origin: string | null): boolean {
 export async function writeFileRetrying(
   path: string,
   text: string,
-  write: (path: string, text: string) => Promise<unknown> = (p, t) => Bun.write(p, t),
+  // The session file holds the bridge token: it is created readable by the owner only, not made so afterwards.
+  write: (path: string, text: string) => Promise<unknown> = (p, t) => writeFile(p, t, { mode: 0o600 }),
   attempts = 6,
   delayMs = 50,
 ): Promise<void> {
@@ -177,6 +178,8 @@ export async function writeFileRetrying(
  * with it, the one `extkit dev` wrote for that browser, so `dev -b chrome,firefox` can be told apart.
  */
 export function getControlSessionPath(rootDir: string, browser?: string): string {
+  // The name goes into a file path: letters, digits, dot, dash and underscore only, so it cannot climb out of .extkit.
+  if (browser !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(browser)) throw new Error(`Invalid browser name "${browser}".`);
   return join(resolve(rootDir), ".extkit", browser ? `control-session-${browser}.json` : "control-session.json");
 }
 
@@ -284,7 +287,8 @@ export async function startControlBridge(options: ControlBridgeOptions): Promise
         if (!safeTokenEqual(auth, `Bearer ${token}`)) {
           return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
         }
-        const body = (await req.json().catch(() => ({}))) as {
+        const parsedBody: unknown = await req.json().catch(() => ({}));
+        const body = (parsedBody && typeof parsedBody === "object" && !Array.isArray(parsedBody) ? parsedBody : {}) as {
           action?: ControlAction;
           payload?: Record<string, unknown>;
         };

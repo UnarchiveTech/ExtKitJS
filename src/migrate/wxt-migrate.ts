@@ -140,8 +140,16 @@ async function readWxtConfigAndModules(
     try {
       process.chdir(rootDir);
       const mod = await import(`${pathToFileURL(fullPath).href}?t=${Date.now()}`);
-      const raw = (mod?.default ?? mod) as Partial<ExtkitConfig> | undefined;
-      if (!raw || typeof raw !== "object") continue;
+      let loaded: unknown = mod?.default ?? mod;
+      // `defineConfig(async () => ({ ... }))`: WXT calls the function with the build environment, so it is called here too.
+      if (typeof loaded === "function") {
+        loaded = await (loaded as (env: Record<string, unknown>) => unknown)({ command: "build", mode: "production", browser: "chrome", manifestVersion: 3 });
+      }
+      const raw = loaded as Partial<ExtkitConfig> | undefined;
+      if (!raw || typeof raw !== "object") {
+        console.warn(`[extkit] Warning: ${file} did not give an object, so none of its settings were migrated.`);
+        continue;
+      }
 
       const out: ExtkitConfig = {};
       if (typeof raw.srcDir === "string") out.srcDir = raw.srcDir;

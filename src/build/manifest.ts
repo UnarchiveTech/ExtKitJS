@@ -1,4 +1,4 @@
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import type { BrowserTarget, DiscoveredEntrypoint, ResolvedExtkitConfig } from "../types";
 
 const VENDOR_KEY_RE = /^__([a-z0-9|-]+)__(.+)$/i;
@@ -198,19 +198,21 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
     }
   }
 
-  if (isFirefox && !userManifest.browser_specific_settings) {
-    const slug = String(manifest.name).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  if (isFirefox) {
+    // Fill in what is missing and keep what the project set: a manifest that only adds `data_collection_permissions`
+    // still gets an id and a minimum version.
+    const userSettings = (userManifest.browser_specific_settings ?? {}) as Record<string, unknown>;
+    const userGecko = (userSettings.gecko ?? {}) as Record<string, unknown>;
+    const userAndroid = (userSettings.gecko_android ?? {}) as Record<string, unknown>;
     manifest.browser_specific_settings = {
+      ...userSettings,
       gecko: {
-        id: `${slug}@extkit.local`,
+        id: `${defaultGeckoSlug(String(manifest.name), config.rootDir)}@extkit.local`,
         strict_min_version: "128.0",
+        ...userGecko,
       },
-      ...(isAndroid
-        ? {
-            gecko_android: {
-              strict_min_version: "128.0",
-            },
-          }
+      ...(isAndroid || userSettings.gecko_android
+        ? { gecko_android: { strict_min_version: "128.0", ...userAndroid } }
         : {}),
     };
   }
@@ -447,6 +449,12 @@ function toWarMatchPattern(pattern: string): string {
     ...(manifest.action && userManifest.action
       ? { action: { ...(manifest.action as object), ...(userManifest.action as object) } }
       : {}),
+    // Manifest V2: the generated popup stays when the project sets other browser_action keys (title, icons).
+    ...(manifest.browser_action && userManifest.browser_action
+      ? { browser_action: { ...(manifest.browser_action as object), ...(userManifest.browser_action as object) } }
+      : {}),
+    // Already merged with the project's own settings above; the plain spread of the user manifest would drop the defaults.
+    ...(manifest.browser_specific_settings ? { browser_specific_settings: manifest.browser_specific_settings } : {}),
   };
 
   if ((isFirefox || merged.manifest_version === 2) && Array.isArray(merged.web_accessible_resources)) {
@@ -544,4 +552,15 @@ export async function readPackageMeta(rootDir: string) {
   } catch {
     return {};
   }
+}
+
+/**
+ * The part of the default Firefox add-on id before `@extkit.local`. A localized name (`__MSG_appName__`) or one with
+ * no Latin letters would give an empty or meaningless id, shared by every such extension, so the project folder's
+ * name is used then, and `extension` as a last resort.
+ */
+export function defaultGeckoSlug(name: string, rootDir: string): string {
+  const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const fromName = name.startsWith("__MSG_") ? "" : slugOf(name);
+  return fromName || slugOf(basename(rootDir)) || "extension";
 }

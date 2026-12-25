@@ -111,3 +111,40 @@ test("legacy ?token= query on the URL grants nothing", async () => {
   ws.send(JSON.stringify({ type: "log", entry: { level: "log", context: "x", text: "nope" } }));
   expect(await done).toBe(1008);
 });
+
+test("the session file is created readable by its owner only", async () => {
+  const { statSync } = await import("node:fs");
+  const { getControlSessionPath } = await import("../src/dev/control-bridge");
+  if (process.platform === "win32") return;
+  const mode = statSync(getControlSessionPath(ROOT)).mode & 0o777;
+  expect(mode).toBe(0o600);
+});
+
+test("a browser name cannot climb out of .extkit", async () => {
+  const { getControlSessionPath } = await import("../src/dev/control-bridge");
+  expect(() => getControlSessionPath(ROOT, "x/../../../outside/s")).toThrow("Invalid browser name");
+  expect(() => getControlSessionPath(ROOT, "..")).toThrow("Invalid browser name");
+  expect(getControlSessionPath(ROOT, "chrome")).toContain("control-session-chrome.json");
+  expect(getControlSessionPath(ROOT, "firefox-android")).toContain("control-session-firefox-android.json");
+});
+
+test("an authorised request with a null or array body is answered, not a server error", async () => {
+  for (const body of ["null", "[]", "42"]) {
+    const res = await fetch(bridge.session.httpUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${bridge.session.token}` },
+      body,
+    });
+    expect(res.status).toBe(200);
+  }
+});
+
+test("the dev server only answers to a loopback Host header", async () => {
+  const { isLoopbackHostHeader } = await import("../src/dev/index");
+  expect(isLoopbackHostHeader("127.0.0.1:5173")).toBe(true);
+  expect(isLoopbackHostHeader("localhost")).toBe(true);
+  expect(isLoopbackHostHeader("[::1]:8080")).toBe(true);
+  expect(isLoopbackHostHeader("evil.com")).toBe(false);
+  expect(isLoopbackHostHeader("localhost.evil.com")).toBe(false);
+  expect(isLoopbackHostHeader("127.0.0.1.evil.com:80")).toBe(false);
+});
