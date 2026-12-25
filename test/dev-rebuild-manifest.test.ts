@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { buildExtension } from "../src";
 
 test("a rebuild after one save keeps the manifest the first build wrote (content scripts stay in discovery order)", async () => {
@@ -16,9 +16,13 @@ test("a rebuild after one save keeps the manifest the first build wrote (content
     const sessionCache = {};
     const options = { browser: "chrome", devReloadPort: 5173, sessionCache } as never;
     const first = await buildExtension(dir, options);
-    const manifestOf = async (r: { manifestPath: string }) => Bun.file(r.manifestPath).text();
+    // A Chromium dev build registers its content scripts at run time, so their order is in the list the dev client reads.
+    const manifestOf = async (r: { manifestPath: string }) =>
+      (await Bun.file(r.manifestPath).text()) + (await Bun.file(join(dirname(r.manifestPath), "extkit-content-scripts.json")).text());
     const before = await manifestOf(first);
-    const names = (JSON.parse(before).content_scripts as Array<{ js: string[] }>).map((s) => s.js[0]);
+    const listed = JSON.parse(await Bun.file(join(dirname(first.manifestPath), "extkit-content-scripts.json")).text()) as Array<{ js: string[] }>;
+    expect(JSON.parse(before.slice(0, before.indexOf("\n}\n") + 2)).content_scripts).toBeUndefined();
+    const names = listed.map((s) => s.js[0]);
     expect(names).toEqual(["content-scripts/a-iso.js", "content-scripts/b-iso.js", "content-scripts/z-main.js"]);
 
     await Bun.write(join(dir, "entrypoints/a-iso.content.ts"), `export default { matches: ["https://a.test/*"], main() { console.log("b2"); } };\n`);

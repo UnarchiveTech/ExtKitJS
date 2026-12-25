@@ -10,7 +10,7 @@ import type { DnrRuleResource } from "./dnr";
 import type { BuildPassState } from "./pass-context";
 import { createDevControlSnippet, createDevReloadClientScript, createDevReloadSnippet } from "../dev/snippets";
 import { generateIcons } from "./icons";
-import { generateManifest, readPackageMeta } from "./manifest";
+import { DEV_CONTENT_REGISTRATIONS_FILE, canRegisterContentScripts, devContentRegistrations, generateManifest, readPackageMeta } from "./manifest";
 import type { ExtkitContext, ResolvedExtkitConfig } from "../types";
 
 async function ensureDevExtensionKey(rootDir: string): Promise<string> {
@@ -76,7 +76,7 @@ export async function writeAssetsAndManifest(input: {
   stageDir: string;
   dnrRuleResources: DnrRuleResource[];
   extkitCtx: ExtkitContext;
-}): Promise<{ manifest: ReturnType<typeof generateManifest>; assetsAndIconsMs: number; manifestMs: number }> {
+}): Promise<{ manifest: ReturnType<typeof generateManifest>; assetsAndIconsMs: number; manifestMs: number; dynamicContentScripts: boolean }> {
   const { config, options, state, stageDir, dnrRuleResources, extkitCtx } = input;
   const tAssetsStart = performance.now();
   const prePublicSet = new Set(state.emittedOutputs.map((p) => relative(config.outDir, p).replaceAll("\\", "/")));
@@ -113,6 +113,18 @@ export async function writeAssetsAndManifest(input: {
     ? await ensureDevExtensionKey(config.rootDir)
     : undefined;
   const tManifestStart = performance.now();
+  // Chromium dev builds register the content scripts at run time (the dev client reads this file), so a saved content script
+  // needs no extension reload. Firefox, Safari and builds that use `include_globs` or `match_about_blank` keep them in the manifest.
+  const dynamicContentScripts =
+    Boolean(options.devReloadPort) &&
+    config.manifestVersion === 3 &&
+    ["chrome", "edge", "opera"].includes(config.browser) &&
+    canRegisterContentScripts(state.contentOutputs);
+  if (dynamicContentScripts) {
+    const registrationsPath = join(config.outDir, DEV_CONTENT_REGISTRATIONS_FILE);
+    await Bun.write(registrationsPath, JSON.stringify(devContentRegistrations(config, state.contentOutputs)));
+    state.emittedOutputs.push(registrationsPath);
+  }
   const manifest = generateManifest({
     config,
     backgroundFile: state.backgroundFile,
@@ -125,6 +137,7 @@ export async function writeAssetsAndManifest(input: {
     defaultLocale: staticAssets.defaultLocale,
     hasWasm: state.hasWasm,
     isDev: Boolean(options.devReloadPort),
+    dynamicContentScripts,
     devKey,
     dnrRuleResources,
     pkgMeta,
@@ -136,5 +149,5 @@ export async function writeAssetsAndManifest(input: {
   await Bun.write(stagedManifestPath, JSON.stringify(manifest, null, 2) + "\n");
   state.emittedOutputs.push(stagedManifestPath);
   const manifestMs = Math.round((performance.now() - tManifestStart) * 100) / 100;
-  return { manifest, assetsAndIconsMs, manifestMs };
+  return { manifest, assetsAndIconsMs, manifestMs, dynamicContentScripts };
 }

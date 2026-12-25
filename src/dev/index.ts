@@ -7,6 +7,7 @@ import { join, resolve, sep } from "node:path";
 import { WebDriverBiDiClient } from "../browsers/bidi";
 import { browserFamily, evalInBrowserTab, launchExtensionBrowser, navigateBrowserTab, refreshUnpackedExtension, reloadWebPages } from "../browsers/browser";
 import { buildExtension, type BuildOptions, type BuildSessionCache } from "../build";
+import { DEV_CONTENT_REGISTRATIONS_FILE } from "../build/manifest";
 import { loadConfig } from "../config";
 import { startControlBridge, type ControlBridgeHandle } from "./control-bridge";
 import { installOnDevice } from "../browsers/devices";
@@ -449,10 +450,15 @@ export async function startDevServer(
         // (chrome.runtime.reload() in its worker) leaves it switched off in Chrome 159, and nothing brings it back.
         const chromeDebugPort = browserFamily(config.browser) === "chromium" ? browserProc?.debugPort : undefined;
         let reloadOverDevTools = false;
+        // A dev build for Chromium registers its content scripts at run time (see `dynamicContentScripts`), so the worker
+        // updates the browser's copy itself and the extension, with its open pages, is left alone.
+        const registrations = await Bun.file(join(activeOutDir, DEV_CONTENT_REGISTRATIONS_FILE)).json().catch(() => undefined);
+        const registersAtRunTime = Array.isArray(registrations) && payload.includes('"content-hmr"') && clients.size > 0;
+        if (registersAtRunTime) payload = JSON.stringify({ ...JSON.parse(payload), registrations, reloadAfter: undefined });
         if (chromeDebugPort) {
           if (payload.includes('"content-hmr"')) {
             // Open tabs get the new script from the worker; Chrome's own copy of it must go too, or a refresh brings the old code back.
-            reloadOverDevTools = true;
+            reloadOverDevTools = !registersAtRunTime;
           } else if (reloadsWholeExtension(payload)) {
             payload = JSON.stringify({ type: "reload", ...(change.target ? { target: change.target } : {}), external: true });
             reloadOverDevTools = true;

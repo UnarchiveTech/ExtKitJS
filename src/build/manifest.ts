@@ -100,9 +100,62 @@ export interface ManifestBuildInputs {
   defaultLocale?: string | undefined;
   hasWasm?: boolean;
   isDev?: boolean;
+  /**
+   * Dev builds for Chromium: the content scripts are left out of the manifest and registered at run time by the dev
+   * client (see `devContentRegistrations`), so saving one needs no extension reload and no open extension page is closed.
+   */
+  dynamicContentScripts?: boolean;
   devKey?: string | undefined;
   dnrRuleResources?: Array<{ id: string; enabled: boolean; path: string }>;
   pkgMeta: { name?: string | undefined; version?: string; description?: string | undefined };
+}
+
+/** Where a dev build lists the content scripts the dev client registers at run time (next to the manifest). */
+export const DEV_CONTENT_REGISTRATIONS_FILE = "extkit-content-scripts.json";
+
+/** A content script as `chrome.scripting.registerContentScripts` takes it. */
+export interface DevContentRegistration {
+  id: string;
+  js: string[];
+  css?: string[];
+  matches: string[];
+  excludeMatches?: string[];
+  allFrames?: boolean;
+  runAt?: string;
+  world?: string;
+  matchOriginAsFallback?: boolean;
+}
+
+/**
+ * Whether every content script of a dev build can be registered at run time. The registration API has no
+ * `include_globs` and no `match_about_blank`; a build that uses either keeps its content scripts in the manifest.
+ */
+export function canRegisterContentScripts(contentOutputs: ManifestBuildInputs["contentOutputs"]): boolean {
+  const scripts = contentOutputs.filter(({ entry }) => entry.registration !== "runtime");
+  return (
+    scripts.length > 0 &&
+    scripts.every(({ entry }) => !entry.includeGlobs?.length && entry.matchAboutBlank === undefined && Boolean(entry.matches?.length))
+  );
+}
+
+/** The registrations for a dev build, the same scripts and options the manifest would have listed. */
+export function devContentRegistrations(config: ResolvedExtkitConfig, contentOutputs: ManifestBuildInputs["contentOutputs"]): DevContentRegistration[] {
+  return contentOutputs
+    .filter(({ entry }) => entry.registration !== "runtime")
+    .map(({ entry, js, css }) => {
+      const includeCss = entry.cssInjectionMode !== "ui" && entry.cssInjectionMode !== "manual" && css.length > 0;
+      return {
+        id: `extkit-dev-${entry.name}`,
+        js: js.map((f) => toRel(config.outDir, f)),
+        ...(includeCss ? { css: css.map((f) => toRel(config.outDir, f)) } : {}),
+        matches: entry.matches ?? [],
+        ...(entry.excludeMatches?.length ? { excludeMatches: entry.excludeMatches } : {}),
+        ...(entry.allFrames !== undefined ? { allFrames: entry.allFrames } : {}),
+        ...(entry.runAt ? { runAt: entry.runAt } : {}),
+        ...(entry.world ? { world: entry.world } : {}),
+        ...(entry.matchOriginAsFallback !== undefined ? { matchOriginAsFallback: entry.matchOriginAsFallback } : {}),
+      };
+    });
 }
 
 function toRel(outDir: string, absPath: string): string {
@@ -122,6 +175,7 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
     defaultLocale,
     hasWasm,
     isDev,
+    dynamicContentScripts = false,
     devKey,
     dnrRuleResources = [],
     pkgMeta,
@@ -245,7 +299,7 @@ export function generateManifest(inputs: ManifestBuildInputs): Record<string, un
   const manifestContentScripts = contentOutputs.filter(
     ({ entry }) => entry.registration !== "runtime",
   );
-  if (manifestContentScripts.length > 0) {
+  if (manifestContentScripts.length > 0 && !dynamicContentScripts) {
     manifest.content_scripts = manifestContentScripts.map(({ entry, js, css }) => {
       if (!entry.matches || entry.matches.length === 0) {
         throw new Error(
@@ -341,7 +395,11 @@ function toWarMatchPattern(pattern: string): string {
     // Reloading a content script means finding its tabs by URL and injecting into them, and Chrome only allows both
     // on sites the extension has access to. A content script match alone does not grant that, so a dev build adds the
     // same sites as host permissions. Production builds are not changed.
-    const scripts = Array.isArray(manifest.content_scripts) ? (manifest.content_scripts as Array<{ matches?: string[] }>) : [];
+    const scripts = dynamicContentScripts
+      ? manifestContentScripts.map(({ entry }) => ({ matches: entry.matches }))
+      : Array.isArray(manifest.content_scripts)
+        ? (manifest.content_scripts as Array<{ matches?: string[] }>)
+        : [];
     const hostsNow = Array.isArray(manifest.host_permissions) ? (manifest.host_permissions as string[]) : [];
     const hosts = new Set([...hostsNow, ...scripts.flatMap((c) => c.matches ?? [])]);
     if (hosts.size > 0) manifest.host_permissions = [...hosts];
