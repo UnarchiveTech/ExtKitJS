@@ -1,0 +1,119 @@
+{
+  "note": "Selection rule: open-source extensions that depend on the tool in package.json, ranked by stars, active in the last 12 months. Pin `sha` before a published run. Started from the 2026-12-26 research lists.",
+  "entries": [
+    {
+      "repo": "mengxi-ream/read-frog",
+      "tool": "wxt",
+      "env": {
+        "WXT_GOOGLE_CLIENT_ID": "placeholder",
+        "WXT_POSTHOG_HOST": "https://placeholder.invalid"
+      }
+    },
+    {
+      "repo": "setube/github-chinese",
+      "tool": "wxt"
+    },
+    {
+      "repo": "spin311/epic-free-games-claim",
+      "tool": "wxt",
+      "subdir": "wxt-dev-wxt",
+      "outDir": "dist/chrome-mv3"
+    },
+    {
+      "repo": "spin311/MicrosoftRewardsWebsite",
+      "tool": "wxt",
+      "subdir": "wxt",
+      "outDir": "dist/chrome-mv3"
+    },
+    {
+      "repo": "ysm-dev/cpdown",
+      "tool": "wxt"
+    },
+    {
+      "repo": "mtalcott/google-photos-deduper",
+      "tool": "plasmo",
+      "installScripts": true
+    },
+    {
+      "repo": "NubPlayz/GoodLib-Zlib-Goodreads-extension",
+      "tool": "plasmo"
+    },
+    {
+      "repo": "L-a-r-t/chatgpt-to-notion",
+      "tool": "plasmo"
+    },
+    {
+      "repo": "clipboard-history-io/extension",
+      "tool": "plasmo",
+      "installScripts": true
+    },
+    {
+      "repo": "joacoesteban/vind",
+      "tool": "plasmo",
+      "buildCmd": [
+        "bunx",
+        "plasmo",
+        "build"
+      ]
+    },
+    {
+      "repo": "rossmoody/svg-gobbler",
+      "tool": "crxjs"
+    },
+    {
+      "repo": "IndieKKY/bilibili-subtitle",
+      "tool": "crxjs"
+    },
+    {
+      "repo": "lasuillard-s/raindrop-sync-chrome",
+      "tool": "crxjs"
+    },
+    {
+      "repo": "dragonofmercy/Dragon-Better-History",
+      "tool": "crxjs"
+    },
+    {
+      "repo": "johannesjo/minded",
+      "tool": "crxjs",
+      "subdir": "extension"
+    },
+    {
+      "repo": "ajayyy/SponsorBlock",
+      "tool": "webpack"
+    },
+    {
+      "repo": "Anarios/return-youtube-dislike",
+      "tool": "webpack",
+      "outDir": "Extensions/combined/dist/chrome"
+    },
+    {
+      "repo": "dessant/buster",
+      "tool": "webpack",
+      "buildScript": "build:prod:chrome",
+      "outDir": "dist/chrome"
+    },
+    {
+      "repo": "EnixCoda/Gitako",
+      "tool": "webpack"
+    },
+    {
+      "repo": "fregante/GhostText",
+      "tool": "parcel",
+      "outDir": "distribution"
+    },
+    {
+      "repo": "gautamkrishnar/motrix-webextension",
+      "tool": "toolbox",
+      "buildCmd": [
+        "bunx",
+        "webextension-toolbox",
+        "build",
+        "chrome"
+      ]
+    },
+    {
+      "repo": "Pocket/extension-save-to-pocket",
+      "tool": "rollup"
+    }
+  ]
+}
