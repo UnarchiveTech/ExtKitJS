@@ -119,7 +119,8 @@ export async function applyOutputDirChoice(
   // CI workflows, helper scripts and tests that name the old folder are rewritten the same way; what is left (docs, a
   // README) is listed with its line numbers for you to read.
   const hidden = oldDir.startsWith(".");
-  const oldRef = new RegExp(`(?<![\\w./-])${escapeRe(oldDir)}/`, "g");
+  // A hidden folder may follow a path (`./.output/`, `../../.output/`, `packages/app/.output/`); only a word character or a dash before it means a different name.
+  const oldRef = new RegExp(`(?<![\\w-])${escapeRe(oldDir)}/`, "g");
   const rewritten: string[] = [];
   for (const pattern of [
     ".github/workflows/*.{yml,yaml}",

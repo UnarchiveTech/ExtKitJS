@@ -135,3 +135,34 @@ test("--wrap-vite-plugins adds the plugin to the new config inside fromVitePlugi
   expect(config).toContain("plugins: [fromVitePlugin(jsoncAsJsonPlugin({ strip: true }))]");
   expect(res.warnings.join("\n")).toContain("added to extkit.config.ts as fromVitePlugin(");
 });
+
+test("a constant that is filled in by a later if/else keeps that block, and top-level calls are reported", async () => {
+  const dir = await wxtProject(
+    `import { defineConfig } from "wxt";
+import { readFileSync } from "node:fs";
+import type { PackageJson } from "type-fest";
+import { syncCapabilities } from "./scripts/sync";
+
+let pkg: PackageJson;
+if (process.env.USE_OTHER) {
+  pkg = { version: "9.9.9" } as PackageJson;
+} else {
+  pkg = JSON.parse(readFileSync("package.json", "utf8"));
+}
+syncCapabilities(__dirname);
+
+export default defineConfig({
+  manifest: () => ({ name: "X", version: pkg.version! }),
+});
+`,
+    {},
+  );
+  const res = await migrateWxtProject(dir, { dryRun: false });
+  const config = await Bun.file(join(dir, "extkit.config.ts")).text();
+  expect(config).toContain("let pkg: PackageJson;");
+  expect(config).toContain('pkg = JSON.parse(readFileSync("package.json", "utf8"));');
+  expect(config).toContain('import type { PackageJson } from "type-fest";');
+  expect(config).toContain('import { readFileSync } from "node:fs";');
+  expect(config).not.toContain("syncCapabilities");
+  expect(res.warnings.join("\n")).toContain("line 12: syncCapabilities(__dirname);");
+});

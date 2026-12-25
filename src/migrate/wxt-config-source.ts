@@ -17,6 +17,28 @@ export interface ManifestSource {
   preamble: string[];
   /** Imports from wxt the value refers to; they are not copied, because extkit has its own types. */
   droppedWxtNames: string[];
+  /** Top-level statements that run code (a call, an if) and are not needed by the value, so they were not copied. */
+  skipped: Array<{ line: number; code: string }>;
+}
+
+/** Names a statement assigns to (`pkg = ...`, `pkg.x = ...`, `count++`). */
+function assignedNames(root: unknown): Set<string> {
+  const names = new Set<string>();
+  const rootOf = (n: unknown): string | undefined => {
+    let cur = n as Node | undefined;
+    while (cur && cur.type === "MemberExpression") cur = cur["object"] as Node;
+    return cur?.type === "Identifier" ? String(cur["name"]) : undefined;
+  };
+  walk(root, (n) => {
+    if (n.type === "AssignmentExpression") {
+      const name = rootOf(n["left"]);
+      if (name) names.add(name);
+    } else if (n.type === "UpdateExpression") {
+      const name = rootOf(n["argument"]);
+      if (name) names.add(name);
+    }
+  });
+  return names;
 }
 
 const isNode = (v: unknown): v is Node => typeof v === "object" && v !== null && typeof (v as Node).type === "string";
@@ -138,7 +160,41 @@ export function extractManifestSource(configText: string, fileName = "wxt.config
     needed.add(stmt);
     for (const dep of referencedNames(stmt)) queue.push(dep);
   }
+  // A constant declared with `let pkg: T;` is filled in by a later statement (an if/else that reads package.json,
+  // for example). Copy those statements too, and what they need, until nothing new is pulled in.
+  const isDeclaration = (s: Node) => ["ImportDeclaration", "VariableDeclaration", "FunctionDeclaration", "ClassDeclaration", "ExportNamedDeclaration", "TSTypeAliasDeclaration", "TSInterfaceDeclaration"].includes(s.type);
+  const declaredNeeded = () => new Set([...needed].flatMap((s) => declaredNames(s)));
+  for (let grew = true; grew; ) {
+    grew = false;
+    const names = declaredNeeded();
+    for (const stmt of statements) {
+      if (needed.has(stmt) || isDeclaration(stmt)) continue;
+      if (![...assignedNames(stmt)].some((n) => names.has(n))) continue;
+      needed.add(stmt);
+      grew = true;
+      const more = [...referencedNames(stmt)];
+      while (more.length > 0) {
+        const name = more.pop()!;
+        if (seen.has(name)) continue;
+        seen.add(name);
+        const owned = owner.get(name);
+        if (!owned || needed.has(owned)) continue;
+        const from = owned.type === "ImportDeclaration" ? String((owned["source"] as Node)["value"]) : "";
+        if (from === "wxt" || from.startsWith("wxt/") || from.startsWith("@wxt-dev/")) {
+          droppedWxtNames.push(name);
+          continue;
+        }
+        needed.add(owned);
+        for (const dep of referencedNames(owned)) more.push(dep);
+      }
+    }
+  }
+  const lineOf = (offset: number) => configText.slice(0, offset).split("\n").length;
+  const skipped = statements
+    .filter((s) => !needed.has(s) && !isDeclaration(s))
+    .map((s) => ({ line: lineOf(s.start), code: configText.slice(s.start, s.end).split("\n")[0]!.trim().slice(0, 100) }));
   return {
+    skipped,
     expression: configText.slice(value.start, value.end),
     preamble: statements.filter((s) => needed.has(s)).map((s) => configText.slice(s.start, s.end)),
     droppedWxtNames: [...new Set(droppedWxtNames)],

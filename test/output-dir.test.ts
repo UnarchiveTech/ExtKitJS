@@ -184,3 +184,21 @@ test("a plain old folder such as build is rewritten only where a browser folder 
   await applyOutputDirChoice(dir, "plasmo", "switch", false);
   expect(await Bun.file(join(dir, "scripts/x.sh")).text()).toBe("cp -r dist/chrome-mv3 out/ && ls build/other\n");
 });
+
+test("with --write, a hidden old folder is rewritten after ./ and ../ too, including inside a template string", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "extkit-out-rel-"));
+  try {
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "p", scripts: { build: "wxt build" }, devDependencies: { wxt: "^0.21.5" } }));
+    await Bun.write(join(dir, "wxt.config.ts"), "export default { manifest: { name: 'x', version: '1.0.0' } };\n");
+    await Bun.write(join(dir, ".github/workflows/ci.yml"), "run: node -e \"require('./.output/${{ matrix.browser }}-mv3/manifest.json')\"\n");
+    await Bun.write(join(dir, "scripts/pack.sh"), "safari-web-extension-packager ../../.output/safari-mv3\nls .outputs/x\n");
+    const res = await applyOutputDirChoice(dir, "wxt", "switch", false);
+    expect(res.manualSteps.join("\n")).toContain("ci.yml");
+    expect(await Bun.file(join(dir, ".github/workflows/ci.yml")).text()).toContain("require('./dist/${{ matrix.browser }}-mv3/manifest.json')");
+    const sh = await Bun.file(join(dir, "scripts/pack.sh")).text();
+    expect(sh).toContain("../../dist/safari-mv3");
+    expect(sh).toContain(".outputs/x");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
-import { extensionWorldSeen } from "../src/quality/rehearsal";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { extensionWorldSeen, runBrowserFixture } from "../src/quality/rehearsal";
 
 // A stand-in for a browser's debugging port: /json/list names one page, and its WebSocket answers Runtime.enable by
 // reporting the JavaScript worlds the page has.
@@ -60,4 +63,24 @@ test("a world of another extension does not count", async () => {
     { origin: "chrome-extension://other", type: "isolated" },
   ]);
   expect(await extensionWorldSeen(port, PAGE, "abc", 400)).toBe("no");
+});
+
+test("a passing smoke run says when no content script matched the test page", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "extkit-smoke-note-"));
+  try {
+    const manifest = { manifest_version: 3, name: "x", version: "1" };
+    await Bun.write(join(dir, "c.js"), "");
+    await Bun.write(join(dir, "manifest.json"), JSON.stringify({ ...manifest, content_scripts: [{ matches: ["https://only.example/*"], js: ["c.js"] }] }));
+    const spec = { expectedDir: dir, actualDir: dir, allowedUrl: "http://127.0.0.1:1/allowed", excludedUrl: "http://127.0.0.1:1/excluded", expectedBgReply: { ok: true } };
+    const simulate = async () => ({ allowedInjected: false, excludedInjected: false, bgReply: { ok: true } });
+    const skipped = await runBrowserFixture(spec, { simulate });
+    expect(skipped.passed).toBe(true);
+    expect(skipped.summary.join("\n")).toContain("content script injection was NOT checked");
+    // A script that covers the page is checked, so there is no such note.
+    await Bun.write(join(dir, "manifest.json"), JSON.stringify({ ...manifest, content_scripts: [{ matches: ["<all_urls>"], exclude_matches: ["*://*/excluded"], js: ["c.js"] }] }));
+    const covered = await runBrowserFixture(spec, { simulate: async () => ({ allowedInjected: true, excludedInjected: false, bgReply: { ok: true } }) });
+    expect(covered.summary.join("\n")).not.toContain("NOT checked");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

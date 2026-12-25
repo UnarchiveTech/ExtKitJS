@@ -418,6 +418,7 @@ export async function runBrowserFixture(
     try {
       if (options.simulate) {
         const sim = await options.simulate(dir, fixture);
+        injectionChecked = contentScriptCovers((await Bun.file(join(dir, "manifest.json")).json()) as RehearsalManifest, fixture.allowedUrl);
         allowedInjected = sim.allowedInjected;
         excludedNotInjected = !sim.excludedInjected;
         bgReply = sim.bgReply;
@@ -478,6 +479,11 @@ export async function runBrowserFixture(
       `Parity compatible: ${parity.compatible}`,
       `Expected (${absExpected}): allowed=${expected.allowedInjected}, excludedSkipped=${expected.excludedNotInjected}, replyMatched=${expected.bgReplyMatched}`,
       `Actual (${absActual}): allowed=${actual.allowedInjected}, excludedSkipped=${actual.excludedNotInjected}, replyMatched=${actual.bgReplyMatched}`,
+      // Passing without having looked is said out loud: the manifest has no content script for the test page (one that
+      // matches a single domain, for example), so whether it injects was not checked.
+      ...(actual.injectionChecked === false || expected.injectionChecked === false
+        ? ["Note: content script injection was NOT checked. No content script in the manifest matches the test page (it may match only one site), so this run says nothing about it."]
+        : []),
       // Why it failed: the same error from both runs is shown once.
       ...[...new Set([...expected.errors, ...actual.errors])].map((e) => `Error: ${e}`),
     ],

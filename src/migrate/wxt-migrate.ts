@@ -276,6 +276,11 @@ export async function migrateWxtProject(
     if (manifestSource) {
       dynamicManifestCode = manifestSource.expression;
       manifestPreamble = manifestSource.preamble;
+      if (manifestSource.skipped.length > 0) {
+        warnings.push(
+          `${wxtConfigName} runs code at the top level that the manifest does not use, so it was not copied: ${manifestSource.skipped.map((s) => `line ${s.line}: ${s.code}`).join("; ")}. Add it to extkit.config.ts if the build needs it.`,
+        );
+      }
       if (manifestSource.droppedWxtNames.length > 0) {
         warnings.push(
           `The manifest in ${wxtConfigName} uses ${manifestSource.droppedWxtNames.join(", ")} from wxt. It was copied as written; replace those types with ManifestEnv from "extkitjs" (or remove them).`,
