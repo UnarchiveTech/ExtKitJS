@@ -47,3 +47,30 @@ test("a project with no tsc script is left alone", async () => {
   const dir = await project({ build: "extkit build" });
   expect(await applyBunCheckChoice(dir, true, false)).toEqual({ changedFiles: [], manualSteps: [] });
 });
+
+test("an older canary pin of extkitjs is moved to the running version; other ranges are left alone", async () => {
+  const { ensureExtkitDependency, olderCanaryPin } = await import("../src/migrate/migrate-package");
+  const { default: pkg } = await import("../package.json");
+  expect(olderCanaryPin("^1.0.0-canary.63", "1.0.0-canary.69")).toBe(true);
+  expect(olderCanaryPin("^1.0.0-canary.69", "1.0.0-canary.69")).toBe(false);
+  expect(olderCanaryPin("^1.2.0", "1.0.0-canary.69")).toBe(false);
+  expect(olderCanaryPin("^1.0.0-canary.63", "1.0.0")).toBe(false);
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "extkit-dep-"));
+  try {
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ devDependencies: { extkitjs: "^1.0.0-canary.1" } }));
+    const action = await ensureExtkitDependency(dir, false);
+    const written = (await Bun.file(join(dir, "package.json")).json()) as { devDependencies: Record<string, string> };
+    // The test checkout is at canary.1, so an older pin does not exist: it stays; a missing one is added at the running version.
+    expect(action).toBeUndefined();
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ devDependencies: {} }));
+    await ensureExtkitDependency(dir, false);
+    const added = (await Bun.file(join(dir, "package.json")).json()) as { devDependencies: Record<string, string> };
+    expect(added.devDependencies["extkitjs"]).toBe(`^${pkg.version}`);
+    expect(written.devDependencies["extkitjs"]).toBe("^1.0.0-canary.1");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

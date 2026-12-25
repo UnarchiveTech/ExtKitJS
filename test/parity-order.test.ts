@@ -98,3 +98,14 @@ test("parity --why splits the size difference by package from the source maps", 
     await rm(act, { recursive: true, force: true });
   }
 });
+
+test("outputBytesBySource counts what each source adds to the output, not the size of its file", async () => {
+  const { outputBytesBySource } = await import("../src/quality/parity");
+  // 20 generated characters: [0,5) from source 0, [5,12) from source 1, [12,20) from source 0 again.
+  // Segments: col 0 src 0 | col 5 src +1 | col 12 src -1 (each: genCol delta, srcDelta, lineDelta, colDelta).
+  const seg = (...n: number[]) => n.map((v) => { let x = v < 0 ? ((-v) << 1) | 1 : v << 1; let s = ""; do { let d = x & 31; x >>>= 5; if (x) d |= 32; s += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[d]; } while (x); return s; }).join("");
+  const mappings = [seg(0, 0, 0, 0), seg(5, 1, 0, 0), seg(7, -1, 0, 0)].join(",");
+  const bytes = outputBytesBySource(mappings, "x".repeat(20));
+  expect(bytes.get(0)).toBe(5 + 8);
+  expect(bytes.get(1)).toBe(7);
+});

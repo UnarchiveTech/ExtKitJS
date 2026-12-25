@@ -93,6 +93,17 @@ await fakeBrowser.restartServiceWorker((api) => registerListeners(api));
 
 The fake does not check permissions, so it lets you call an API you did not declare. The [build checks](/guide/essentials/build-checks) catch that case, so use both.
 
+### Importing an entrypoint in a test
+
+`defineBackground`, `defineContentScript` and `defineUnlistedScript` run `main()` when the file loads in the extension. Under a test runner (`NODE_ENV=test`, which Bun, Vitest and Jest set) they only return the definition, as in WXT, so a test can import an entrypoint file and call `main()` itself with a fake `browser`:
+
+```ts
+import definition from "../entrypoints/page.content";
+test("marks the page", () => {
+  definition.main(fakeContext);
+});
+```
+
 ## Real browser tests
 
 `launchTestExtension()` builds the project, starts Chrome (or Firefox) with it loaded, and gives you handles to its pages and service worker. It opens a real browser window, so it needs Chrome or Firefox installed. `extkit install-browser chrome` downloads one just for extkit. See [choosing which browser runs](/guide/essentials/dev-and-testing#choosing-which-browser-binary-runs).

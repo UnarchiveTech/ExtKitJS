@@ -58,8 +58,19 @@ export interface LoopOptions {
 
 const firstLine = (text: string): string => text.split(/\r?\n/).find((l) => l.trim()) ?? text;
 
+/**
+ * The project's own `test` script when package.json has one (it may pass flags such as `--isolate`, a preload or a folder),
+ * otherwise plain `bun test`. Plain `bun test` on a project that has its own script can report failures the script avoids.
+ */
+export async function testCommand(rootDir: string): Promise<string[]> {
+  const pkg = (await Bun.file(`${rootDir}/package.json`).json().catch(() => undefined)) as { scripts?: Record<string, unknown> } | undefined;
+  const script = pkg?.scripts?.["test"];
+  const real = typeof script === "string" && script.trim() !== "" && !/no test specified/i.test(script);
+  return real ? [process.execPath, "run", "test"] : [process.execPath, "test"];
+}
+
 async function spawnBunTest(rootDir: string, timeoutMs: number): Promise<{ code: number; output: string; timedOut: boolean }> {
-  const proc = Bun.spawn([process.execPath, "test"], { cwd: rootDir, stdout: "pipe", stderr: "pipe", env: { ...process.env, CI: "1" } });
+  const proc = Bun.spawn(await testCommand(rootDir), { cwd: rootDir, stdout: "pipe", stderr: "pipe", env: { ...process.env, CI: "1" } });
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
@@ -183,7 +194,7 @@ export async function runAgentLoop(rootDir: string, options: LoopOptions = {}): 
       }
       if (res.code === 0) return { status: "pass" } as const;
       const failing = res.output.split(/\r?\n/).filter((l) => l.startsWith("(fail)")).map((l) => l.replace(/^\(fail\)\s*/, "").replace(/\s*\[[\d.]+ms\]\s*$/, ""));
-      if (failing.length === 0) issues.push({ step: "test", level: "error", code: "TEST_FAILED", message: `bun test exited with ${res.code}: ${firstLine(res.output.trim().split(/\r?\n/).slice(-3).join("\n"))}` });
+      if (failing.length === 0) issues.push({ step: "test", level: "error", code: "TEST_FAILED", message: `the tests exited with ${res.code}: ${firstLine(res.output.trim().split(/\r?\n/).slice(-3).join("\n"))}` });
       for (const name of failing) issues.push({ step: "test", level: "error", code: "TEST_FAILED", message: name });
       return { status: "fail", note: `${failing.length} failing` } as const;
     });

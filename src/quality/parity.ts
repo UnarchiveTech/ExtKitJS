@@ -605,7 +605,7 @@ export interface SizeCauseReport {
   note: string;
 }
 
-/** Original source bytes per package, read from the `.map` files in a build folder (their `sourcesContent`). */
+/** Bytes per package in the output, read from the `.map` files in a build folder. */
 async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes: Map<string, number> }> {
   const bytes = new Map<string, number>();
   let maps = 0;
@@ -617,21 +617,30 @@ async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes:
     } catch {
       continue;
     }
-    if (!Array.isArray(map.sources) || !Array.isArray(map.sourcesContent)) continue;
+    if (!Array.isArray(map.sources)) continue;
+    // Bytes that each source really contributes to the output file, from the map's own mappings. A tree-shaken module
+    // still lists its whole file in sourcesContent, so counting that would overstate what a package costs.
+    const generated = Bun.file(join(dir, rel.replace(/\.map$/, "")));
+    const mappings = (map as { mappings?: string }).mappings;
+    let perSource: Map<number, number> | undefined;
+    if (typeof mappings === "string" && mappings && (await generated.exists())) {
+      perSource = outputBytesBySource(mappings, await generated.text());
+    }
+    if (!perSource && !Array.isArray(map.sourcesContent)) continue;
     maps++;
     map.sources.forEach((source, i) => {
-      const content = map.sourcesContent?.[i];
-      if (typeof content !== "string") return;
+      const size = perSource ? (perSource.get(i) ?? 0) : typeof map.sourcesContent?.[i] === "string" ? Buffer.byteLength(map.sourcesContent[i]!) : 0;
+      if (size === 0) return;
       const name = packageOf(source.replaceAll("\\", "/")) ?? "(your code)";
-      bytes.set(name, (bytes.get(name) ?? 0) + Buffer.byteLength(content));
+      bytes.set(name, (bytes.get(name) ?? 0) + size);
     });
   }
   return { maps, bytes };
 }
 
 /**
- * Which packages make one build bigger than the other, from the source maps of both. The numbers are the original source
- * size of each package, not the bytes left after minifying, so they show where to look and are not exact.
+ * Which packages make one build bigger than the other, from the source maps of both. The numbers are the bytes each package
+ * adds to the output files (mappings), so a module that was tree-shaken away costs nothing.
  */
 export async function explainSizeByPackage(expectedDir: string, actualDir: string): Promise<SizeCauseReport> {
   const [exp, act] = await Promise.all([packageBytesFromMaps(resolve(expectedDir)), packageBytesFromMaps(resolve(actualDir))]);
@@ -640,7 +649,7 @@ export async function explainSizeByPackage(expectedDir: string, actualDir: strin
     return {
       available: false,
       rows: [],
-      note: `No source maps in the ${missing} build, so sizes cannot be split by package. Build both with source maps (extkit: sourcemap: "linked" in extkit.config; WXT: build with --sourcemap), then run this again.`,
+      note: `No source maps in the ${missing} build, so sizes cannot be split by package. Build both with source maps (extkit: sourcemap: "linked" in extkit.config; WXT: set vite: () => ({ build: { sourcemap: true } }) in wxt.config.ts), then run this again.`,
     };
   }
   const names = new Set([...exp.bytes.keys(), ...act.bytes.keys()]);
@@ -653,5 +662,64 @@ export async function explainSizeByPackage(expectedDir: string, actualDir: strin
     .filter((r) => r.deltaBytes !== 0)
     .sort((x, y) => Math.abs(y.deltaBytes) - Math.abs(x.deltaBytes))
     .slice(0, 12);
-  return { available: true, rows, note: "Original source size per package from the source maps; minified output is smaller, so read the order, not the exact bytes." };
+  return { available: true, rows, note: "Bytes each package contributes to the output, from the source maps." };
+}
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_INDEX = new Map([...B64].map((c, i) => [c, i]));
+
+/**
+ * Characters of the generated file that each source index accounts for. A mapping segment covers the text from its
+ * generated column to the start of the next segment on the same line (or the end of the line); unmapped text is left out.
+ */
+export function outputBytesBySource(mappings: string, generated: string): Map<number, number> {
+  const lines = generated.split("\n");
+  const out = new Map<number, number>();
+  let srcIdx = 0;
+  let origLine = 0;
+  let origCol = 0;
+  let nameIdx = 0;
+  mappings.split(";").forEach((lineMap, lineNo) => {
+    const lineLen = lines[lineNo]?.length ?? 0;
+    let genCol = 0;
+    const segments: Array<{ col: number; src: number | undefined }> = [];
+    for (const seg of lineMap.split(",")) {
+      if (!seg) continue;
+      const values: number[] = [];
+      let shift = 0;
+      let value = 0;
+      for (const ch of seg) {
+        const digit = B64_INDEX.get(ch);
+        if (digit === undefined) break;
+        value += (digit & 31) << shift;
+        if (digit & 32) {
+          shift += 5;
+        } else {
+          values.push(value & 1 ? -(value >> 1) : value >> 1);
+          value = 0;
+          shift = 0;
+        }
+      }
+      if (values.length === 0) continue;
+      genCol += values[0]!;
+      if (values.length >= 4) {
+        srcIdx += values[1]!;
+        origLine += values[2]!;
+        origCol += values[3]!;
+        if (values.length >= 5) nameIdx += values[4]!;
+        segments.push({ col: genCol, src: srcIdx });
+      } else {
+        segments.push({ col: genCol, src: undefined });
+      }
+    }
+    segments.forEach((s, i) => {
+      if (s.src === undefined) return;
+      const end = i + 1 < segments.length ? segments[i + 1]!.col : lineLen;
+      if (end > s.col) out.set(s.src, (out.get(s.src) ?? 0) + (end - s.col));
+    });
+  });
+  void origLine;
+  void origCol;
+  void nameIdx;
+  return out;
 }

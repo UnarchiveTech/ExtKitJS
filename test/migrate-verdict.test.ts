@@ -53,3 +53,20 @@ test("steps that were skipped are named in a passing verdict", () => {
   const v = summarizeVerification(built, l);
   expect(formatVerification(built, l, v)).toContain("not checked: parity with the old output, browser smoke test");
 });
+
+test("the project's own test script is what runs, not plain bun test", async () => {
+  const { testCommand } = await import("../src/mcp/agent-loop");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "extkit-testcmd-"));
+  try {
+    expect((await testCommand(dir)).slice(1)).toEqual(["test"]);
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ scripts: { test: "bun test --isolate" } }));
+    expect((await testCommand(dir)).slice(1)).toEqual(["run", "test"]);
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }));
+    expect((await testCommand(dir)).slice(1)).toEqual(["test"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -736,7 +736,7 @@ export function createContentScriptNoContextPlugin(entrypointsDir: string, polyf
         namespace: "extkit-no-context",
       }));
       builder.onLoad({ filter: /.*/, namespace: "extkit-no-context" }, () => ({
-        contents: "export function defineContentScriptWithoutContext(def) { def.main(); return def; }\n",
+        contents: "export function defineContentScriptWithoutContext(def) { if (!(typeof process !== \"undefined\" && process.env && process.env.NODE_ENV === \"test\")) def.main(); return def; }\n",
         loader: "js",
       }));
       builder.onLoad({ filter: /\.(ts|js|mts|mjs)$/ }, async (args) => {

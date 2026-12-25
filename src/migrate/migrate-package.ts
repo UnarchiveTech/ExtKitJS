@@ -21,13 +21,26 @@ export async function ensureExtkitDependency(
 ): Promise<PackageMigrationAction | undefined> {
   const pkgPath = join(rootDir, "package.json");
   if (!existsSync(pkgPath)) return undefined;
-  let json: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+  let json: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; [k: string]: unknown };
   try {
     json = JSON.parse(await readFile(pkgPath, "utf8"));
   } catch {
     return undefined;
   }
-  if (json.dependencies?.["extkitjs"] || json.devDependencies?.["extkitjs"]) return undefined;
+  const existing = json.dependencies?.["extkitjs"] ?? json.devDependencies?.["extkitjs"];
+  if (existing) {
+    // A canary pin from an earlier migration run stays on that old canary. Move it to the version that is running now.
+    const table = json.dependencies?.["extkitjs"] ? "dependencies" : "devDependencies";
+    const wanted = `^${pkg.version}`;
+    if (olderCanaryPin(existing, pkg.version)) {
+      if (!dryRun) {
+        (json[table] as Record<string, string>)["extkitjs"] = wanted;
+        await writeFile(pkgPath, JSON.stringify(json, null, 2) + "\n", "utf8");
+      }
+      return { kind: "transform", from: pkgPath, to: pkgPath, description: `Move extkitjs from ${existing} to ${wanted} (the version running this migration)` };
+    }
+    return undefined;
+  }
   if (!dryRun) {
     json.devDependencies = { ...json.devDependencies, extkitjs: `^${pkg.version}` };
     json.devDependencies = Object.fromEntries(
@@ -61,7 +74,7 @@ export async function ensureSolidToolchain(
 ): Promise<PackageMigrationAction | undefined> {
   const pkgPath = join(rootDir, "package.json");
   if (!existsSync(pkgPath)) return undefined;
-  let json: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+  let json: { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; [k: string]: unknown };
   try {
     json = JSON.parse(await readFile(pkgPath, "utf8"));
   } catch {
@@ -167,4 +180,11 @@ export async function ensureExtkitScripts(
     to: pkgPath,
     description: "Point package.json scripts at extkit (dev, build)",
   };
+}
+
+/** `^1.0.0-canary.63` while `1.0.0-canary.69` is running: an earlier canary of the same version, pinned by a previous run. */
+export function olderCanaryPin(range: string, current: string): boolean {
+  const pinned = /^[\^~]?(\d+\.\d+\.\d+)-canary\.(\d+)$/.exec(range.trim());
+  const now = /^(\d+\.\d+\.\d+)-canary\.(\d+)$/.exec(current);
+  return Boolean(pinned && now && pinned[1] === now[1] && Number(pinned[2]) < Number(now[2]));
 }

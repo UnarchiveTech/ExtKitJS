@@ -635,7 +635,10 @@ test("wxt/utils/* entrypoints execute at runtime with ContentScriptContext, defi
   const { defineContentScript, defineUnlistedScript } = await import("../src/runtime/runtime");
   const { migrateWxtProject } = await import("../src/migrate/wxt-migrate");
 
-  // 1. ContentScriptContext lifecycle + defineUnlistedScript
+  // 1. ContentScriptContext lifecycle + defineUnlistedScript. Under a test runner (NODE_ENV=test) the define functions only
+  // return the definition, so this part runs as the extension does.
+  const previousEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
   let capturedCtx: any;
   let invalidatedCalled = false;
   defineContentScript({
@@ -660,6 +663,8 @@ test("wxt/utils/* entrypoints execute at runtime with ContentScriptContext, defi
     unlistedRan = true;
   });
   expect(unlistedRan).toBe(true);
+  if (previousEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = previousEnv;
 
   // 2. wxt/utils/* virtual resolution in Bun.build executes main(ctx) + migrateWxtProject rewrites imports
   const tmpDir = join(import.meta.dir, ".tmp-wxt-utils-exec");

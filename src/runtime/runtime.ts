@@ -254,21 +254,29 @@ export function createContentScriptContext(): ContentScriptContext {
   };
 }
 
+/**
+ * Entrypoints run `main()` when their file loads in the extension, but not under a test runner: a test that imports an
+ * entrypoint file gets the definition back (as with WXT) and calls `main()` itself. Bun, Vitest and Jest set
+ * `NODE_ENV=test`; a build replaces `process.env.NODE_ENV`, and a browser has no `process`, so the extension always runs it.
+ */
+function shouldRunEntrypoint(): boolean {
+  return !(typeof process !== "undefined" && process.env?.["NODE_ENV"] === "test");
+}
+
 export function defineBackground(mainOrDef: (() => void | Promise<void>) | BackgroundDefinition) {
   const fn = typeof mainOrDef === "function" ? mainOrDef : mainOrDef.main;
-  fn();
+  if (shouldRunEntrypoint()) fn();
   return mainOrDef;
 }
 
 export function defineContentScript(def: ContentScriptDefinition) {
-  const ctx = createContentScriptContext();
-  def.main(ctx);
+  if (shouldRunEntrypoint()) def.main(createContentScriptContext());
   return def;
 }
 
 export function defineUnlistedScript(mainOrDef: (() => void | Promise<void>) | UnlistedScriptDefinition) {
   const fn = typeof mainOrDef === "function" ? mainOrDef : mainOrDef.main;
-  fn();
+  if (shouldRunEntrypoint()) fn();
   return mainOrDef;
 }
 
