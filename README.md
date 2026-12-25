@@ -8,7 +8,7 @@
 
 ## Why `ExtKit`?
 
-`ExtKitJS` (`extkitjs`, CLI `extkit`) was created at **UnarchiveTech** because building our own extensions (**Temp Mail & Form Autofill**, **HideIt**, and **WebMCP**) was too slow. Every small change meant waiting on heavy Node/Vite/Rollup build chains and large dependency trees across local dev and CI runs, so we built a Bun-native cross-browser extension development framework instead.
+`ExtKitJS` (`extkitjs`, CLI `extkit`) was created at **UnarchiveTech** for our own extensions (**Temp Mail & Form Autofill**, **HideIt**, and **WebMCP**), which we had built on Node, Vite and Rollup. It is a Bun-native cross-browser extension toolchain with 3 installed packages (WXT 0.21.5 installs 127), and its own `audit`, `pack` and `migrate` commands. On `bench/fixture` a cold Chrome build takes `101 ms`, against `2,258 ms` for WXT 0.21.5 (Windows x64, Bun 1.4.6, 3 runs, 2026-11-30; see [the benchmark](https://github.com/UnarchiveTech/ExtKitJS/blob/main/bench/BENCHMARK.md)).
 
 Instead of wrapping external bundlers and utility packages, `ExtKit` takes a **Bun-first approach**: maximizing Bun's built-in primitives (`Bun.build()`, `Bun.serve()`, `Bun.Image`, `Bun.JSONC`, native compression, and hashing) to keep cold starts, dev rebuilds, and CI packaging fast with minimal external dependencies.
 

@@ -22,5 +22,5 @@
   </g>
   <text x="262" y="242" fill="#FAFAFA" font-family="system-ui, -apple-system, sans-serif" font-size="76" font-weight="800">ExtKitJS</text>
   <text x="262" y="302" fill="#60A5FA" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="600">Bun-Native Web Extension Framework · extkitjs.dev</text>
-  <text x="88" y="405" fill="#A1A1AA" font-family="system-ui, -apple-system, sans-serif" font-size="26">22.3x Faster Builds • Chrome, Firefox, Safari, Android &amp; HarmonyOS • Live Control Bridge</text>
+  <text x="88" y="405" fill="#A1A1AA" font-family="system-ui, -apple-system, sans-serif" font-size="26">101 ms cold build • Chrome, Firefox, Safari, Android &amp; HarmonyOS • Live Control Bridge</text>
 </svg>

@@ -6,7 +6,7 @@ description: "ExtKitJS is a Bun-native toolkit for building, testing, auditing a
 
 Welcome to **ExtKitJS** - a fast, all-in-one toolkit for building Chrome, Firefox, Safari, Android, and HarmonyOS browser extensions using **Bun**.
 
-Created at **UnarchiveTech** because building our own extensions (**Temp Mail & Form Autofill**, **HideIt**, and **WebMCP**) with Node/Vite/Rollup chains was too slow, ExtKitJS gives you one Bun-native workflow with minimal dependencies. Whether you are building your **very first browser extension** or **migrating an existing project** from WXT, Plasmo, Extension.js, or CRXJS, ExtKitJS handles manifest generation and bundling automatically.
+Created at **UnarchiveTech** for our own extensions (**Temp Mail & Form Autofill**, **HideIt**, and **WebMCP**), which we had built on Node, Vite and Rollup, ExtKitJS is one Bun-native workflow with 3 installed packages. Whether you are building your **very first browser extension** or **migrating an existing project** from WXT, Plasmo, Extension.js, or CRXJS, ExtKitJS handles manifest generation and bundling automatically.
 
 ## How a Browser Extension Works (in 60 Seconds)
 
@@ -30,8 +30,8 @@ You don't have to hand-write `manifest.json` paths or configure Webpack/Vite - d
 
 | What you get | Why it matters |
 | :--- | :--- |
-| **Instant builds (`101 ms` cold / `48 ms` internal)** | Powered by `Bun.build()`, `oxc-parser`, and `Bun.Image` - **22.33x faster** than WXT `0.21.5` on `bench/fixture` |
-| **42x fewer dependencies (3 vs. 127)** | No sprawling `node_modules` tree of Babel, Rollup, `sharp`, or `archiver` |
+| **Cold build: `101 ms`** (`48 ms` inside the process) | Uses `Bun.build()`, `oxc-parser` and `Bun.Image`. WXT `0.21.5` (Vite) took `2,258 ms` on the same `bench/fixture`: Windows x64, Bun 1.4.6, 3 runs, 2026-11-30. A larger project shows a smaller gap; see [Benchmarks](/guide/benchmarks) |
+| **3 installed packages** | WXT `0.21.5` installs 127. There is no Babel, Rollup, `sharp` or `archiver` in the tree |
 | **One codebase, every browser** | Build Chrome MV3/MV2, Firefox (`.xpi`), Safari, Firefox Android, and HarmonyOS with `--targets` |
 | **Built-in testing & store audit** | `extkit test`, `extkit audit` (catches store rejections early), and `extkit pack` come out of the box |
 
