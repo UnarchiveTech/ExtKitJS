@@ -1,0 +1,5 @@
+# Written by generate.ts
+src/
+node_modules/
+dist-extkit/
+.extkit/

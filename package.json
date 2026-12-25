@@ -119,6 +119,7 @@
     "bench:frameworks": "bun run bench/frameworks-vs-extkit.bench.ts",
     "bench:heavy": "bun run bench/heavy-vs-extkit.bench.ts",
     "bench:rebuild": "bun run bench/rebuild.bench.ts",
+    "bench:rebuild:svelte": "EXTKIT_BENCH_FIXTURE=svelte bun run bench/rebuild.bench.ts",
     "bench:content-save": "bun run bench/content-save.bench.ts",
     "bench:toolbox": "bun run bench/toolbox-vs-extkit.bench.ts",
     "bench:plasmo": "bun run bench/plasmo-vs-extkit.bench.ts",

@@ -194,6 +194,8 @@ cd bench/fixture-heavy && bun install && cd ../..
 bun run build:cli && bun run bench:rebuild
 ```
 
+A second fixture, `bench/fixture-svelte`, is a Svelte 5 popup of about 3 MB (150 components, shiki with 15 languages, zod). On an M-series Mac: first build about 320 ms, a saved component rebuilds in a median 13 ms (35 ms from save to the rebuilt line), the popup's own component in 20 ms (53 ms), the background script in 24 ms (56 ms). Run it with `cd bench/fixture-svelte && bun install && cd ../.. && bun run bench:rebuild:svelte`. It is not part of the scheduled run or its gates.
+
 ### Saving a content script in a real Chrome (`bun run bench:content-save`)
 
 Same small project for `extkit dev` and `wxt` (a background script, an options page with typed text, a content script), loaded into a headless Chrome with an open page. Each save is timed until the open page runs the new content script, and it records whether the extension restarted (its service worker was replaced) and whether the open options page kept its state. 3 rounds of 5 saves, first save of each round dropped, Chrome 14x, macOS.
