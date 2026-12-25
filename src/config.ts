@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { join, resolve } from "node:path";
 import { evaluateCjsBundle } from "./util/eval-bundle";
 import { DEFAULT_OUT_ROOT } from "./build/out-dir";
@@ -108,7 +109,10 @@ export async function loadConfig(
       try {
         mod = req(fullPath);
       } catch (err) {
-        if (/Cannot find (?:module|package) ['"](?:extkit|extkitjs)/.test(String(err))) {
+        if (/async module/i.test(String(err)) && /unsupported|await import/i.test(String(err))) {
+          // A config with top-level await cannot be required; import() waits for it. The query keeps a reload from reusing the earlier module.
+          mod = await import(`${pathToFileURL(fullPath).href}?t=${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        } else if (/Cannot find (?:module|package) ['"](?:extkit|extkitjs)/.test(String(err))) {
           const built = await Bun.build({
             entrypoints: [fullPath],
             target: "bun",

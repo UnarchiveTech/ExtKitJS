@@ -166,3 +166,18 @@ export default defineConfig({
   expect(config).not.toContain("syncCapabilities");
   expect(res.warnings.join("\n")).toContain("line 12: syncCapabilities(__dirname);");
 });
+
+test("a config with top-level await loads, so a migrated config that reads package.json at the top level builds", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "extkit-tla-"));
+  try {
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "t", version: "4.5.6" }));
+    await Bun.write(
+      join(dir, "extkit.config.ts"),
+      `let pkg: { version: string };\nif (process.env.NOPE) { pkg = { version: "0" }; } else { pkg = await Bun.file("${join(dir, "package.json").replaceAll("\\", "/")}").json(); }\nexport default { manifest: { name: "T", version: pkg.version } };\n`,
+    );
+    const config = await loadConfig(dir);
+    expect((config.manifest as { version: string }).version).toBe("4.5.6");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
