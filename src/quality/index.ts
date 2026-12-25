@@ -137,10 +137,7 @@ export async function auditExtension(
     // A component file is read as TypeScript, which also accepts plain JavaScript.
     const parseName = COMPONENT_FILE.test(rel) ? `${rel}.ts` : rel;
     if (/from\s+["'](?:extkitjs|extkit)\/storage["']/.test(code)) usesStorageWrapper = true;
-    const codeForScan = code
-      .replace(/\/\*[\s\S]*?\*\//g, " ")
-      .replace(/\/\/.*$/gm, " ")
-      .replace(/(["'`])(?:\\.|(?!\1)[\s\S])*\1/g, " ");
+    const codeForScan = withoutCommentsAndStrings(code);
 
     // Read the syntax tree for the exact calls; a file that does not parse falls back to the pattern scan below.
     let usage: ReturnType<typeof analyzeApiUsageCached> | undefined;
@@ -1150,4 +1147,25 @@ export function generateReviewerNotes(
     }
   }
   return lines.join("\n") + "\n";
+}
+
+const strippedCache = new Map<string, string>();
+const STRIPPED_CACHE_LIMIT = 4000;
+
+/**
+ * The source with comments and string contents blanked, for the pattern scans. A dev session audits the whole source
+ * folder on every save, and almost every file is the same as last time, so the result is kept by content.
+ */
+export function withoutCommentsAndStrings(code: string): string {
+  const key = `${code.length}\0${Bun.hash(code)}`;
+  const hit = strippedCache.get(key);
+  if (hit !== undefined) return hit;
+  const result = code
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\/\/.*$/gm, " ")
+    // One alternative per quote, so each character is tested once (a single pattern with a lookahead per character is several times slower).
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, " ");
+  if (strippedCache.size >= STRIPPED_CACHE_LIMIT) strippedCache.delete(strippedCache.keys().next().value as string);
+  strippedCache.set(key, result);
+  return result;
 }

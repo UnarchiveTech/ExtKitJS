@@ -18,6 +18,7 @@ All notable changes to **ExtKitJS** (`extkitjs`) are documented in this file.
 - Docs: FAQ, content scripts, publishing, testing, environment variables, command line, how it works and upgrading.
 
 ### Fixed
+- The build checks spent most of their time blanking comments and strings before the pattern scans: 500 ms for 1,500 files, now 14 ms with the same result, and a dev session keeps the result per file content, so a save only reads the file it changed. It was about a quarter of the CPU time of each `extkit dev` save (the checks run after the reload is sent, so the update itself was not delayed).
 - `extkit dev` (Chrome, Edge, Opera): saving a content script no longer reloads the extension, so open options pages, side panels and other extension pages keep their state. The dev build registers its content scripts when the worker starts and updates them on each save (`extkit-content-scripts.json`); builds that use `include_globs` or `match_about_blank`, Firefox and production builds keep them in the manifest. Open web pages still run the new code about 40 ms after the save.
 - `extkit navigate <url>`, `eval <expression>`, `storage <op> <key>` and `telemetry <subcommand>` took their argument for the project folder and reported "No active control session". An argument is now only a folder when it comes after the command's own arguments.
 - `extkit smoke` failed every project: it counted the excluded page as a content script run, and it did not wait for the service worker to start. It now skips the content script checks when the manifest has none that apply.
