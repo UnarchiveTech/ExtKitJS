@@ -194,6 +194,17 @@ cd bench/fixture-heavy && bun install && cd ../..
 bun run build:cli && bun run bench:rebuild
 ```
 
+### Saving a content script in a real Chrome (`bun run bench:content-save`)
+
+Same small project for `extkit dev` and `wxt` (a background script, an options page with typed text, a content script), loaded into a headless Chrome with an open page. Each save is timed until the open page runs the new content script, and it records whether the extension restarted (its service worker was replaced) and whether the open options page kept its state. 3 rounds of 5 saves, first save of each round dropped, Chrome 14x, macOS.
+
+| | Page runs new code (median) | Extension restarted | Options page kept |
+| :--- | ---: | ---: | ---: |
+| `extkit dev` | 45 ms | 0/14 | 14/14 |
+| `wxt` | 72-127 ms (two runs) | 0/14 | 14/14 |
+
+Both register content scripts at run time, so neither restarts the extension. Numbers vary with the machine; run it yourself with `bun run bench:content-save` (`CONTENT_SAVE_ONLY=wxt` for one candidate). WXT must be installed in `bench/fixture`.
+
 ---
 
 ## Real-World WXT Repositories (1-by-1 Cold `build`)
