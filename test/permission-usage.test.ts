@@ -74,7 +74,12 @@ describe("permissionForApi", () => {
     expect(isSoftUse(["tabs", "onUpdated"])).toBe(true);
     expect(isSoftUse(["tabs", "executeScript"])).toBe(false);
     expect(isSoftUse(["cookies", "get"])).toBe(false);
-    expect(permissionForApi(["tabs", "executeScript"])).toBe("tabs");
+    // These need host permissions or activeTab, not the "tabs" permission.
+    for (const member of ["executeScript", "insertCSS", "removeCSS", "discard", "group", "setZoom", "detectLanguage", "onZoomChange"]) {
+      expect(permissionForApi(["tabs", member])).toBeUndefined();
+    }
+    expect(permissionForApi(["tabs", "getSelected"])).toBe("tabs");
+    expect(isSoftUse(["tabs", "getAllInWindow"])).toBe(true);
   });
 
   test("special cases: native messaging, system.*, Firefox menus", () => {

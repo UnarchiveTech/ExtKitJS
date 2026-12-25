@@ -264,7 +264,7 @@ describe("a missing permission stops the build", () => {
     expect(f.fix).toContain("activeTab");
     expect(text).toContain("warn MAYBE_MISSING_PERMISSION");
     // A real use of tabs elsewhere in the project makes it an error again.
-    const strict = await project({ "entrypoints/background.ts": `chrome.tabs.query({});\nchrome.tabs.executeScript(1, {});\nexport default () => {};\n` });
+    const strict = await project({ "entrypoints/background.ts": `chrome.tabs.query({});\nchrome.tabs.onActiveChanged.addListener(() => {});\nexport default () => {};\n` });
     const err = await buildExtension(strict, { browser: "chrome" }).then(() => "", (e: Error) => e.message);
     expect(err).toContain("MISSING_PERMISSION");
   });

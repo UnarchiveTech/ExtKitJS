@@ -1,3 +1,4 @@
+import { addManifestPermissions } from "./config-patch";
 import { existsSync } from "node:fs";
 import { scanSorted } from "../util/sorted-fs";
 import { basename, join } from "node:path";
@@ -9,7 +10,7 @@ import { STORE_LIMITS, readDetailedListingMetadata, scanLocaleScreenshots } from
 import { readZipEntry } from "../publish/pack";
 import { own } from "../util/own";
 import { anyHostPatternCovers } from "./host-match";
-import { analyzeApiUsageCached, isSoftUse, permissionForApi } from "./permission-usage";
+import { analyzeApiUsageCached, declaredPermissionUsed, isSoftUse, permissionForApi, permissionSatisfied } from "./permission-usage";
 import { computeReleaseDiff, type ReleaseDiff } from "./release-diff";
 import { removePermissionsFromConfig } from "./shrink";
 import { storeRiskFindings } from "./store-risk";
@@ -86,6 +87,13 @@ export async function auditExtension(
   const detectedApis = new Set<string>();
   /** Where each permission's API is first called, so a finding can point at it. */
   const firstUse = new Map<string, { file: string; line: number; call: string; soft: boolean }>();
+  /**
+   * Permissions with a certain call (read from the syntax tree, not only looked at), and those seen only in ways that
+   * may not run: a feature check (`if (chrome.sidePanel)`) or a file that did not parse and was read by pattern. A
+   * permission seen only the second way is a warning, never an error that stops the build.
+   */
+  const certainApis = new Set<string>();
+  const uncertainApis = new Set<string>();
   /** `fetch()` calls to a literal address, outside content scripts (which follow the page's rules, not the extension's). */
   const fetchUses: Array<{ file: string; line: number; url: string }> = [];
 
@@ -100,7 +108,11 @@ export async function auditExtension(
       rel.startsWith("dist\\") ||
       rel.startsWith(".extension") ||
       rel.includes("node_modules") ||
-      rel.includes(".extkit")
+      rel.includes(".extkit") ||
+      // Tests, mocks, stories and type files are not part of the extension: a mock of `chrome.cookies` needs no permission.
+      /(^|\/)(tests?|__tests__|__mocks__|e2e)\//.test(rel) ||
+      /\.(?:test|spec|stories)\.[cm]?[jt]sx?$/.test(rel) ||
+      rel.endsWith(".d.ts")
     ) {
       continue;
     }
@@ -128,6 +140,7 @@ export async function auditExtension(
         const perm = permissionForApi(use.path);
         if (perm) {
           detectedApis.add(perm);
+          (use.guard ? uncertainApis : certainApis).add(perm);
           const soft = isSoftUse(use.path);
           const seen = firstUse.get(perm);
           if (!seen || (seen.soft && !soft)) firstUse.set(perm, { file: rel, line: use.line, call: use.path.join("."), soft });
@@ -168,10 +181,10 @@ export async function auditExtension(
           "onCreated",
         ]);
         if (!member || !noPermTabMembers.has(member)) {
-          detectedApis.add("tabs");
+          { const p = "tabs"; detectedApis.add(p); uncertainApis.add(p); }
         }
       } else if (api && own(API_TO_PERMISSION, api)) {
-        detectedApis.add(own(API_TO_PERMISSION, api)!);
+        { const p = own(API_TO_PERMISSION, api)!; detectedApis.add(p); uncertainApis.add(p); }
       }
       if (
         config.browser === "firefox-android" &&
@@ -191,14 +204,14 @@ export async function auditExtension(
     for (const bMatch of usage ? [] : code.matchAll(/\b(?:chrome|browser)\s*\[\s*["'`]([a-zA-Z0-9_]+)["'`]\s*\]/g)) {
       const api = bMatch[1];
       if (api && own(API_TO_PERMISSION, api)) {
-        detectedApis.add(own(API_TO_PERMISSION, api)!);
+        { const p = own(API_TO_PERMISSION, api)!; detectedApis.add(p); uncertainApis.add(p); }
       }
     }
     for (const dMatch of usage ? [] : codeForScan.matchAll(/\b(?:const|let|var)\s*\{([^}]+)\}\s*=\s*(?:globalThis\.)?(?:chrome|browser)\b/g)) {
       for (const part of dMatch[1]!.split(",")) {
         const key = part.trim().split(/[:=\s]/)[0]?.trim();
         if (key && own(API_TO_PERMISSION, key)) {
-          detectedApis.add(own(API_TO_PERMISSION, key)!);
+          { const p = own(API_TO_PERMISSION, key)!; detectedApis.add(p); uncertainApis.add(p); }
         }
       }
     }
@@ -222,7 +235,7 @@ export async function auditExtension(
     }
 
     if (/\bensureOffscreenDocument\s*\(/.test(codeForScan) || /\[\s*["'`]offscreen["'`]\s*\]/.test(code)) {
-      detectedApis.add("offscreen");
+      detectedApis.add("offscreen"); certainApis.add("offscreen");
     }
 
     if (
@@ -296,7 +309,7 @@ export async function auditExtension(
       Boolean(config.manifest.side_panel) ||
       Boolean(config.manifest.sidebar_action))
   ) {
-    detectedApis.add("sidePanel");
+    detectedApis.add("sidePanel"); certainApis.add("sidePanel");
   }
 
   {
@@ -326,10 +339,10 @@ export async function auditExtension(
   const chromeOnly = new Set(["sidePanel", "offscreen", "tabGroups", "readingList", "desktopCapture", "pageCapture", "tabCapture", "processes", "printerProvider", "vpnProvider", "wallpaper", "gcm", "favicon"]);
   const notChromium = config.browser === "firefox" || config.browser === "firefox-android" || config.browser === "safari" || config.browser === "ladybird";
   const suggestedAll = [...detectedApis].filter(
-    (p) => !declaredPermissions.includes(p) && !optionalPermissions.includes(p) && !(notChromium && chromeOnly.has(p)),
+    (p) => !permissionSatisfied(p, declaredPermissions) && !permissionSatisfied(p, optionalPermissions) && !(notChromium && chromeOnly.has(p)),
   );
   const unusedDeclaredPermissions = declaredPermissions.filter(
-    (p) => own(API_TO_PERMISSION, p) && !detectedApis.has(p),
+    (p) => own(API_TO_PERMISSION, p) && !declaredPermissionUsed(p, detectedApis),
   );
 
   // Permissions that only get an info hint (see below): not counted as missing, and `--fix` leaves them out.
@@ -347,6 +360,18 @@ export async function auditExtension(
         file: where.file,
         message: `\`chrome.${where.call}\` at ${where.file}:${where.line} works without "${perm}", but tab.url, tab.title and tab.favIconUrl are hidden without it.`,
         fix: `If you read those fields, add "${perm}" to \`manifest.permissions\`; for one-off access on a click, "activeTab" is narrower.`,
+      });
+      continue;
+    }
+    if (uncertainApis.has(perm) && !certainApis.has(perm)) {
+      // Only seen in a feature check, or in a file that could not be parsed: it may never run, so it does not stop the build.
+      hintOnly.add(perm);
+      findings.push({
+        level: "warn",
+        code: "MAYBE_MISSING_PERMISSION",
+        ...(where ? { file: where.file } : {}),
+        message: `${where ? `\`chrome.${where.call}\` at ${where.file}:${where.line}` : `Code references the \`${perm}\` API`} may need the "${perm}" permission; it was only checked for (or the file could not be read exactly), so it does not stop the build.`,
+        fix: `If the code calls it, add "${perm}" to \`manifest.permissions\` (or to \`optional_permissions\`).`,
       });
       continue;
     }
@@ -1011,14 +1036,8 @@ export async function auditExtension(
       } catch { /* ignore */ }
     } else if (activeCfgPath && activeCfgName) {
       const src = await Bun.file(activeCfgPath).text();
-      const manifestPermRe = /(\bmanifest\s*:\s*\{[\s\S]*?\bpermissions\s*:\s*\[)([^\]]*)(\])/;
-      if (manifestPermRe.test(src)) {
-        const updated = src.replace(manifestPermRe, (_m, open, inner, close) => {
-          const existing = inner.trim();
-          const additions = suggestedPermissions.map((p) => JSON.stringify(p)).join(", ");
-          const nextInner = existing ? `${existing.replace(/,\s*$/, "")}, ${additions}` : additions;
-          return `${open}${nextInner}${close}`;
-        });
+      const updated = addManifestPermissions(src, suggestedPermissions);
+      if (updated !== undefined) {
         await Bun.write(activeCfgPath, updated);
         appliedFixes.push(...suggestedPermissions);
       } else {

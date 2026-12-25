@@ -7,6 +7,11 @@ export interface ApiUse {
   /** The API path, e.g. `["cookies", "getAll"]` for `chrome.cookies.getAll`. */
   path: string[];
   line: number;
+  /**
+   * The API is only looked at, not called: `typeof chrome.sidePanel`, `if (chrome.sidePanel)`, `chrome.offscreen?.x`,
+   * `chrome.sidePanel && ...`. Cross-browser code does this by design, so such a use never needs its permission.
+   */
+  guard?: boolean;
 }
 
 /** A `fetch()` whose address is a literal, so the site it reaches is known. */
@@ -33,13 +38,16 @@ const TABS_WITHOUT_PERMISSION = new Set([
   "create", "update", "remove", "reload", "sendMessage", "connect", "highlight", "move", "duplicate",
   "goBack", "goForward", "onActivated", "onRemoved", "onCreated", "captureVisibleTab",
   "onMoved", "onReplaced", "onHighlighted", "onAttached", "onDetached", "TAB_ID_NONE",
+  // These need host permissions or activeTab, or nothing at all, but never the "tabs" permission.
+  "executeScript", "insertCSS", "removeCSS", "discard", "group", "ungroup", "setZoom", "getZoom", "setZoomSettings",
+  "getZoomSettings", "detectLanguage", "onZoomChange", "toggleMuted",
 ]);
 
 /**
  * These `tabs` members run without the `tabs` permission, but `url`, `title` and `favIconUrl` are left out of what they
  * return. Whether the permission is needed depends on what the code reads, so a use is only a suggestion.
  */
-const TABS_SOFT = new Set(["query", "get", "getCurrent", "onUpdated"]);
+const TABS_SOFT = new Set(["query", "get", "getCurrent", "onUpdated", "getSelected", "getAllInWindow"]);
 
 /** True when the API call needs its permission only if the code reads fields we cannot see (see `TABS_SOFT`). */
 export function isSoftUse(path: string[]): boolean {
@@ -61,13 +69,36 @@ export function permissionForApi(path: string[]): string | undefined {
   const [api, member, sub] = path;
   if (!api) return undefined;
   if (api === "tabs") return !member || TABS_WITHOUT_PERMISSION.has(member) ? undefined : "tabs";
-  if (api === "menus") return "menus"; // Firefox's name for contextMenus
+  if (api === "menus") return "menus"; // Firefox's name for contextMenus (see `permissionAliases`)
+  // These work for any extension, without the "management" permission.
+  if (api === "management" && member && ["getSelf", "uninstallSelf", "getPermissionWarningsById", "getPermissionWarningsByManifest", "launchApp"].includes(member)) return undefined;
   if (api === "runtime" && member && ["connectNative", "sendNativeMessage"].includes(member)) return "nativeMessaging";
   if (api === "system" && member && ["cpu", "memory", "storage", "display"].includes(member)) return `system.${member}`;
   if (api === "storage" && member === "managed") return "storage";
   if (api === "action" || api === "runtime" || api === "i18n" || api === "extension" || api === "windows") return undefined;
   if (api === "declarativeNetRequest" && member === "getMatchedRules" && sub === undefined) return "declarativeNetRequest";
   return SAME_NAME.has(api) ? api : undefined;
+}
+
+/**
+ * Whether the declared permissions cover a needed one. Some names stand for each other: Firefox takes "menus" or
+ * "contextMenus" for the same API, and Chrome has three declarativeNetRequest permissions.
+ */
+export function permissionSatisfied(needed: string, declared: readonly string[]): boolean {
+  if (declared.includes(needed)) return true;
+  if (needed === "menus") return declared.includes("contextMenus");
+  if (needed === "contextMenus") return declared.includes("menus");
+  if (needed === "declarativeNetRequest") return declared.some((d) => d.startsWith("declarativeNetRequest"));
+  return false;
+}
+
+/** The other way round: a declared permission counts as used when the code uses the API it (or its alias) stands for. */
+export function declaredPermissionUsed(declared: string, detected: ReadonlySet<string>): boolean {
+  if (detected.has(declared)) return true;
+  if (declared === "contextMenus") return detected.has("menus");
+  if (declared === "menus") return detected.has("contextMenus");
+  if (declared.startsWith("declarativeNetRequest")) return detected.has("declarativeNetRequest");
+  return false;
 }
 
 /** `fetch`, `globalThis.fetch`, `self.fetch` or `window.fetch`. */
@@ -119,8 +150,11 @@ function lineOf(code: string, offset: number): number {
  * Reads one file. Throws when the file cannot be parsed, so the caller can fall back to a pattern scan.
  */
 export function analyzeApiUsage(filename: string, code: string): FileApiUsage {
-  const parsed = parseSync(filename, code);
-  if (parsed.errors.some((e) => e.severity === "Error")) throw new Error(`cannot parse ${filename}`);
+  const failed = (r: ReturnType<typeof parseSync>) => r.errors.some((e) => e.severity === "Error");
+  let parsed = parseSync(filename, code);
+  // A `.js` file with JSX in it (common in React projects) only parses with JSX switched on.
+  if (failed(parsed) && /\.(?:js|mjs|cjs)$/.test(filename)) parsed = parseSync(filename, code, { lang: "jsx" });
+  if (failed(parsed)) throw new Error(`cannot parse ${filename}`);
 
   const uses: ApiUse[] = [];
   const fetches: FetchUse[] = [];
@@ -137,6 +171,14 @@ export function analyzeApiUsage(filename: string, code: string): FileApiUsage {
       if (!isNode(n)) return undefined;
       if (n.type === "ChainExpression") n = n.expression;
       else if (n.type === "TSNonNullExpression" || n.type === "ParenthesizedExpression") n = n.expression;
+      // `typeof browser !== "undefined" ? browser : chrome`, `browser ?? chrome`, `a = chrome`: the same API object.
+      else if (n.type === "ConditionalExpression") {
+        const found = pathOf(n.consequent) ?? pathOf(n.alternate);
+        return found === undefined ? undefined : [...found, ...parts];
+      } else if (n.type === "LogicalExpression") {
+        const found = pathOf(n.left) ?? pathOf(n.right);
+        return found === undefined ? undefined : [...found, ...parts];
+      } else if (n.type === "AssignmentExpression" && n.operator === "=") n = n.right;
       else if (n.type === "MemberExpression") {
         const prop = n.property as Node;
         if (!n.computed && prop.type === "Identifier") parts.unshift(prop.name as string);
@@ -155,13 +197,65 @@ export function analyzeApiUsage(filename: string, code: string): FileApiUsage {
     }
   };
 
-  const record = (path: string[], offset: number) => {
-    if (path.length > 0) uses.push({ path, line: lineOf(code, offset) });
+  const record = (path: string[], offset: number, guard = false) => {
+    if (path.length > 0) uses.push({ path, line: lineOf(code, offset), ...(guard ? { guard: true } : {}) });
   };
 
-  const visit = (node: unknown): void => {
-    if (Array.isArray(node)) return void node.forEach(visit);
+  /** `chrome.offscreen?.createDocument`: an optional step in the chain asks whether the API exists. */
+  const hasOptionalStep = (node: unknown): boolean => {
+    let n = node;
+    while (isNode(n)) {
+      if (n.type === "ChainExpression" || n.type === "TSNonNullExpression" || n.type === "ParenthesizedExpression") n = n.expression;
+      else if (n.type === "MemberExpression") {
+        if (n.optional === true) return true;
+        n = n.object;
+      } else return false;
+    }
+    return false;
+  };
+
+  const unwrap = (n: unknown): unknown =>
+    isNode(n) && (n.type === "ChainExpression" || n.type === "ParenthesizedExpression" || n.type === "TSNonNullExpression") ? unwrap(n.expression) : n;
+
+  const visit = (node: unknown, guarded = false): void => {
+    if (Array.isArray(node)) return void node.forEach((n) => visit(n, guarded));
     if (!isNode(node)) return;
+
+    // A condition that only looks at an API (`if (chrome.sidePanel)`, `chrome.sidePanel && ...`, `!chrome.sidePanel`) does
+    // not call it; a call inside the condition still does.
+    const visitCondition = (n: unknown): void => {
+      const u = unwrap(n);
+      if (!isNode(u)) return void visit(n, guarded);
+      if (u.type === "MemberExpression") return void visit(u, true);
+      if (u.type === "UnaryExpression" && u.operator === "!") return void visitCondition(u.argument);
+      if (u.type === "LogicalExpression") {
+        visitCondition(u.left);
+        visitCondition(u.right);
+        return;
+      }
+      visit(n, guarded);
+    };
+    if (node.type === "UnaryExpression" && node.operator === "typeof") return void visit(node.argument, true);
+    if (node.type === "UnaryExpression" && node.operator === "!") return void visitCondition(node.argument);
+    if (node.type === "IfStatement" || node.type === "ConditionalExpression") {
+      visitCondition(node.test);
+      for (const key of Object.keys(node)) if (key !== "type" && key !== "test" && key !== "start" && key !== "end") visit(node[key], guarded);
+      return;
+    }
+    if (node.type === "LogicalExpression") {
+      visitCondition(node.left);
+      visit(node.right, guarded);
+      return;
+    }
+
+    // `let api; api = chrome;`
+    if (node.type === "AssignmentExpression" && node.operator === "=" && isNode(node.left) && node.left.type === "Identifier") {
+      const rightPath = pathOf(node.right);
+      if (rightPath) {
+        if (rightPath.length === 0) rootAliases.add(node.left.name as string);
+        else nsAliases.set(node.left.name as string, rightPath);
+      }
+    }
 
     if (node.type === "VariableDeclarator" && node.init) {
       const id = node.id as Node;
@@ -193,7 +287,7 @@ export function analyzeApiUsage(filename: string, code: string): FileApiUsage {
     if (node.type === "MemberExpression") {
       const p = pathOf(node);
       if (p && p.length > 0) {
-        record(p, node.start as number);
+        record(p, node.start as number, guarded || hasOptionalStep(node));
         return; // the inner parts of this chain are the same use
       }
     }
@@ -230,6 +324,42 @@ export function analyzeApiUsage(filename: string, code: string): FileApiUsage {
     for (const key of Object.keys(n)) if (key !== "type") normalize(n[key]);
   };
   normalize(body);
+
+  // A file that declares its own `chrome` or `browser` (a function parameter, a local object, a mock) is not calling the
+  // extension API through that name. Names the file also binds to the real API (`const browser = chrome`) stay.
+  const mentionsRoot = (n: unknown): boolean => {
+    if (Array.isArray(n)) return n.some(mentionsRoot);
+    if (!isNode(n)) return false;
+    if (n.type === "Identifier" && ROOTS.has(n.name as string)) return true;
+    return Object.keys(n).some((k) => k !== "type" && mentionsRoot(n[k]));
+  };
+  const shadowed = new Set<string>();
+  const bindingNames = (p: unknown): string[] => {
+    if (!isNode(p)) return [];
+    if (p.type === "Identifier") return [p.name as string];
+    if (p.type === "AssignmentPattern") return bindingNames(p.left);
+    if (p.type === "RestElement") return bindingNames(p.argument);
+    return [];
+  };
+  const findShadows = (n: unknown): void => {
+    if (Array.isArray(n)) return void n.forEach(findShadows);
+    if (!isNode(n)) return;
+    if (/Function/.test(n.type) && Array.isArray(n.params)) {
+      for (const p of n.params as unknown[]) for (const name of bindingNames(p)) if (ROOTS.has(name)) shadowed.add(name);
+    }
+    if (n.type === "VariableDeclarator" && isNode(n.id) && n.id.type === "Identifier" && ROOTS.has(n.id.name as string) && !mentionsRoot(n.init)) {
+      shadowed.add(n.id.name as string);
+    }
+    if (n.type === "ImportDeclaration" && !/webextension-polyfill|^extkitjs|^extkit\//.test(String((n.source as Node | undefined)?.value ?? ""))) {
+      for (const spec of (n.specifiers as Node[] | undefined) ?? []) {
+        const local = (spec.local as Node | undefined)?.name as string | undefined;
+        if (local && ROOTS.has(local)) shadowed.add(local);
+      }
+    }
+    for (const key of Object.keys(n)) if (key !== "type") findShadows(n[key]);
+  };
+  findShadows(body);
+  for (const name of shadowed) rootAliases.delete(name);
   visit(body);
   return { uses, fetches, dynamic };
 }

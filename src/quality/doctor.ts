@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { auditExtension } from "./index";
 import { isBrandedChromePath, resolveBrowserBinary } from "../browsers/browser";
 import { loadConfig, type LoadConfigOverrides } from "../config";
@@ -95,6 +95,22 @@ export function checkSafariToolchain(run: (cmd: string[]) => ToolRunResult = run
   return checks;
 }
 
+/**
+ * The folder to ignore for a build output: its top folder ("dist" for "dist/chrome-mv3"), null when it lies outside the
+ * project. When that top folder holds the project's own source (`outDir: "src/out"`), ignoring it would hide the source,
+ * so the output's own folder is ignored instead.
+ */
+export function outFolderToIgnore(cfg: { rootDir: string; outDir: string; srcDir: string; entrypointsDir: string; publicDir?: string | undefined }): string | null {
+  const top = outDirRoot(cfg.rootDir, cfg.outDir);
+  if (top === undefined) return null;
+  const rel = (p: string | undefined) => (p ? relative(resolve(cfg.rootDir), resolve(p)).replaceAll("\\", "/").split("/")[0] : undefined);
+  const sourceTops = new Set([rel(cfg.srcDir), rel(cfg.entrypointsDir), rel(cfg.publicDir), "src", "public", "entrypoints"]);
+  if (!sourceTops.has(top)) return top;
+  const outRel = relative(resolve(cfg.rootDir), resolve(cfg.outDir)).replaceAll("\\", "/");
+  // "src/out/chrome-mv3" -> "src/out"; "src/out" stays.
+  return /-mv[23]$/.test(outRel) && outRel.includes("/") ? outRel.slice(0, outRel.lastIndexOf("/")) : outRel;
+}
+
 /** What must stay out of git: dependencies, the build output folder (".extension" unless `outDir` says otherwise) and generated files. */
 function ignoreEntries(outRoot: string | null | undefined): string[] {
   // null: the output folder is outside the project, so there is nothing of it to ignore.
@@ -104,7 +120,8 @@ function ignoreEntries(outRoot: string | null | undefined): string[] {
 const hasIgnore = (lines: string[], entry: string): boolean => {
   const bare = entry.replace(/\/$/, "");
   return lines.some((l) => {
-    const t = l.trim().replace(/^\//, "");
+    // `**/.extkit`, `/.extkit` and `.extkit/**` all ignore the folder too.
+    const t = l.trim().replace(/^\*\*\//, "").replace(/^\//, "");
     return t === entry || t === bare || t === `${bare}/*` || t === `${bare}/**`;
   });
 };
@@ -117,12 +134,20 @@ async function checkGitignore(rootDir: string, applyFixes: boolean, fixed: strin
   if (!exists && !existsSync(join(rootDir, ".git"))) {
     return { name: "gitignore", status: "pass", message: "Not a git repository; no .gitignore needed" };
   }
-  const text = exists ? await Bun.file(path).text() : "";
+  let text = "";
+  if (exists) {
+    try {
+      text = await Bun.file(path).text();
+    } catch (err) {
+      return { name: "gitignore", status: "warn", message: `.gitignore cannot be read: ${err instanceof Error ? err.message : String(err)}` };
+    }
+  }
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const lines = text.split(/\r?\n/);
   const missing = IGNORE_ENTRIES.filter((e) => !hasIgnore(lines, e));
   if (missing.length === 0) return { name: "gitignore", status: "pass", message: `.gitignore covers ${IGNORE_ENTRIES.map((e) => e.replace(/\/$/, "")).join(", ")}` };
   if (applyFixes) {
-    await Bun.write(path, `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`);
+    await Bun.write(path, `${text}${text === "" || text.endsWith("\n") ? "" : eol}${missing.join(eol)}${eol}`);
     fixed.push("gitignore");
     return { name: "gitignore", status: "pass", message: `.gitignore was missing ${missing.join(", ")}; added`, fixed: true };
   }
@@ -251,7 +276,9 @@ export async function runDoctor(rootDir = process.cwd(), doctorOptions: DoctorOp
 
     let hasPreparedTypes = existsSync(join(cfg.rootDir, ".extkit", "types", "imports.d.ts"));
     let preparedNow = false;
-    if (!hasPreparedTypes && applyFixes) {
+    // A folder that is not an extension project gets no generated files.
+    const isProject = existsSync(cfg.entrypointsDir);
+    if (!hasPreparedTypes && applyFixes && isProject) {
       try {
         await prepareProject(rootDir, options);
         hasPreparedTypes = existsSync(join(cfg.rootDir, ".extkit", "types", "imports.d.ts"));
@@ -299,7 +326,7 @@ export async function runDoctor(rootDir = process.cwd(), doctorOptions: DoctorOp
       }
     }
 
-    checks.push(await checkGitignore(cfg.rootDir, applyFixes, fixed, outDirRoot(cfg.rootDir, cfg.outDir) ?? null));
+    checks.push(await checkGitignore(cfg.rootDir, applyFixes && isProject, fixed, outFolderToIgnore(cfg)));
 
     try {
       const audit = await auditExtension(rootDir, { ...options, fix: applyFixes });

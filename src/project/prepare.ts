@@ -75,9 +75,9 @@ export function tsconfigMissesChromeTypes(rootDir: string): string | undefined {
   if (!existsSync(path)) return undefined;
   let config: { extends?: unknown; files?: unknown; include?: unknown };
   try {
-    config = JSON.parse(readFileSync(path, "utf8"));
+    config = Bun.JSONC.parse(readFileSync(path, "utf8")) as typeof config; // tsconfig allows comments and trailing commas
   } catch {
-    return undefined; // comments or something else we do not parse: leave it alone
+    return undefined; // not something we can read: leave it alone
   }
   const parent = Array.isArray(config.extends) ? config.extends : [config.extends];
   if (!parent.some((p) => typeof p === "string" && p.replaceAll("\\", "/").includes(".extkit/tsconfig.json"))) return undefined;

@@ -42,7 +42,8 @@ test("nothing is reported when the tsconfig is fine or is not ours to judge", as
   expect(tsconfigMissesChromeTypes(await project(JSON.stringify({ extends: "./.extkit/tsconfig.json" })))).toBeUndefined();
   // Not extending ours, comments in the file, or no @types/chrome at all.
   expect(tsconfigMissesChromeTypes(await project(JSON.stringify({ files: ["a.ts"] })))).toBeUndefined();
-  expect(tsconfigMissesChromeTypes(await project("// mine\n" + OLD))).toBeUndefined();
+  // Comments are allowed in a tsconfig: the file is judged like any other.
+  expect(tsconfigMissesChromeTypes(await project("// mine\n" + OLD))).toContain("sets its own");
   expect(tsconfigMissesChromeTypes(await project(OLD, false))).toBeUndefined();
 });
 
