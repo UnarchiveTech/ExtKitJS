@@ -109,6 +109,8 @@ async function publishOne(ctx: CliContext): Promise<void> {
       : undefined;
   const scopedLastPub = getLastPublishedManifestPath(targetDir, target, channel);
   const legacyLastPub = getLastPublishedManifestPath(targetDir);
+  // A dry run still makes this one read-only request (it is what the permission check compares with); it never uploads.
+  if (againstStore && dryRun) console.log(`[extkit publish] dry run: reading the current ${againstStore} listing (read-only) to compare permissions.`);
   const storePrev = againstStore
     ? await fetchStoreManifest({ rootDir: targetDir, target: againstStore, firefox: firefoxCreds })
     : undefined;

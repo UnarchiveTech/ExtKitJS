@@ -1121,7 +1121,7 @@ test("packedLocalesPlugin cache+shared decoder, check skips migrated wxt.config,
     );
     expect(cacheFiles.length).toBeGreaterThan(0);
     const jsTexts = await Promise.all(res.outputs.filter((f) => f.endsWith(".js")).map((f) => Bun.file(f).text()));
-    expect(jsTexts.some((t) => t.includes('DecompressionStream("deflate-raw")'))).toBe(true);
+    expect(jsTexts.some((t) => t.includes('bad packed locale'))).toBe(true);
 
     // 2. checkWxtProject ignores wxt.config.ts vite() warning when extkit.config.* exists
     const check = await checkWxtProject(tmpDir);

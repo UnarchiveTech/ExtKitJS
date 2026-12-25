@@ -65,19 +65,16 @@ export async function runBackgroundPass(
     },
   });
 
-  // The locale packer is an ES module plugin, so a project that uses it keeps a module background.
-  const needsLocalePacker = input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales");
-  let note = needsLocalePacker
-    ? "module (the locale packer plugin needs a module)"
-    : input.type === "module"
+  // The locale packer inflates synchronously, so it works in a classic script too.
+  let note =
+    input.type === "module"
       ? "module (background.type is \"module\")"
       : config.manifestVersion === 2
         ? "classic (Manifest V2)"
         : input.type === "classic"
           ? "classic (background.type is \"classic\")"
           : "classic";
-  let format: "esm" | "iife" =
-    input.type === "module" || (input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales")) ? "esm" : "iife";
+  let format: "esm" | "iife" = input.type === "module" ? "esm" : "iife";
   // Bun throws when a build has errors (top-level await in an IIFE is one); only the first, classic attempt of "auto" may fall back.
   let bgResult: Awaited<ReturnType<typeof buildAs>> | undefined;
   let classicFailed = false;

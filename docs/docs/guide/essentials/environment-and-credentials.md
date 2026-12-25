@@ -31,7 +31,7 @@ Missing Chrome Web Store credentials (extensionId, clientId, clientSecret, refre
 
 extkit signs a short-lived HS256 JWT (`iss` = issuer, 5-minute expiry, unique `jti`) and sends it as `Authorization: JWT <token>` to the AMO v5 API. It uploads to `/api/v5/addons/upload/` and, with `--poll`, creates the version once AMO finishes validating.
 
-`--against-store firefox` also uses this group: it fetches the currently published permissions from AMO and audits the new archive against them. Chrome has no equivalent because the Web Store API does not return `manifest.json`; use `--prev <manifest.json>` instead.
+`--against-store firefox` also uses this group (with `--dry-run` it still makes that one read-only request, and says so; nothing is uploaded): it fetches the currently published permissions from AMO and audits the new archive against them. Chrome has no equivalent because the Web Store API does not return `manifest.json`; use `--prev <manifest.json>` instead.
 
 ### Source code review
 

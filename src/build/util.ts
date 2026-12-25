@@ -14,7 +14,7 @@ export function filterPluginsForFormat(
   pass?: BuildPassKind,
 ): import("bun").BunPlugin[] {
   return plugins.filter((p) => {
-    if (format === "iife" && p.name === "extkit-packed-locales") return false;
+
     if (pass && p.passes && !p.passes.includes(pass)) return false;
     return true;
   });

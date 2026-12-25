@@ -517,7 +517,7 @@ test("packedLocalesPlugin packs nested locales/**/*.json and browser-api/runtime
     const jsOutputs = res.outputs.filter((f) => f.endsWith(".js"));
     expect(jsOutputs.length).toBeGreaterThan(0);
     const hasDecompression = await Promise.all(
-      jsOutputs.map((f) => Bun.file(f).text().then((t) => t.includes('DecompressionStream("deflate-raw")'))),
+      jsOutputs.map((f) => Bun.file(f).text().then((t) => t.includes('bad packed locale'))),
     );
     expect(hasDecompression.some(Boolean)).toBe(true);
 
@@ -621,9 +621,10 @@ test("cross-browser HTML reuse, IIFE packedLocalesPlugin guard, and destructured
     expect(existsSync(chromeRes.manifestPath)).toBe(true);
     expect(sessionCache.crossBrowserHtml).toBeDefined();
 
-    // Classic IIFE content script should not fail with top-level await
+    // A classic IIFE content script gets the packed locale too: the decoder is synchronous, so there is no top-level await.
     const csJs = await Bun.file(join(chromeRes.outDir, "content-scripts", "content.js")).text();
-    expect(csJs).toContain("IIFE safe locale entry");
+    expect(csJs).toContain("bad packed locale");
+    expect(csJs).not.toContain("IIFE safe locale entry");
 
     // Second target (Firefox) reuses HTML pass from Chrome via sessionCache
     const ffRes = await buildExtension(tmpDir, {
@@ -847,16 +848,19 @@ test("Bundle-size: compactDirCssSelectors collapses RTL lowering and packedLocal
 
     const jsChunks = built.outputs.filter((p) => p.endsWith(".js") && p.includes("chunks"));
     expect(jsChunks.length).toBeGreaterThan(0);
-    let thChunkPath: string | undefined;
+    // The packed locale is a chunk of its own that imports the shared decoder: the chunk to find is the one that
+    // evaluates to the locale.
+    let found = false;
     for (const c of jsChunks) {
-      if ((await Bun.file(c).text()).includes("DecompressionStream")) {
-        thChunkPath = c;
+      const text = await Bun.file(c).text();
+      if (text.includes("bad packed locale")) continue; // the decoder itself
+      const mod = await import(`${c}?t=${Date.now()}`).catch(() => undefined);
+      if (mod?.default?.key_0 === bigLocale.key_0) {
+        found = true;
         break;
       }
     }
-    expect(thChunkPath).toBeDefined();
-    const mod = await import(`${thChunkPath!}?t=${Date.now()}`);
-    expect(mod.default.key_0).toBe(bigLocale.key_0);
+    expect(found).toBe(true);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }

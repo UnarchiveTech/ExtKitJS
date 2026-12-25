@@ -1,3 +1,4 @@
+import { unknownConfigKeyWarnings } from "./config-keys";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -156,6 +157,8 @@ export async function loadConfig(
       }
       userConfig = exported as ExtkitConfig;
     }
+    // JSON and TOML files too: a misspelled option would otherwise be ignored without a word.
+    for (const line of unknownConfigKeyWarnings(userConfig, file)) console.warn(line);
     break;
   }
 

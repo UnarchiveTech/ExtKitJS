@@ -61,14 +61,16 @@ export async function runClean(ctx: CliContext): Promise<void> {
 export async function runPrepare(ctx: CliContext): Promise<void> {
   const { targetDir, browser, manifestVersion } = ctx;
   const res = await prepareProject(targetDir, { browser, manifestVersion });
-  console.log(`extkit prepare complete -> ${res.extkitDir}`);
+  if (ctx.json) console.log(JSON.stringify({ extkitDir: res.extkitDir }));
+  else console.log(`extkit prepare complete -> ${res.extkitDir}`);
   return;
 }
 
 export async function runListing(ctx: CliContext): Promise<void> {
   const { targetDir, browser, manifestVersion, write } = ctx;
   const res = await generateStoreListing(targetDir, { browser, manifestVersion, write });
-  console.log(write ? `Wrote store listing -> ${res.outPath}` : res.markdown);
+  if (ctx.json) console.log(JSON.stringify({ written: Boolean(write), path: write ? res.outPath : null, markdown: res.markdown }));
+  else console.log(write ? `Wrote store listing -> ${res.outPath}` : res.markdown);
   return;
 }
 
