@@ -49,3 +49,24 @@ test("files that only moved or got another hash are paired, not reported as miss
   expect(r.onlyInExpected).toEqual(["background.js", "only-here.png"]);
   expect(r.onlyInActual).toEqual(["background.js2", "extra/other.svg"]);
 });
+
+test("parity lists the files that account for the size difference, biggest first", async () => {
+  const exp = await mkdtemp(join(tmpdir(), "extkit-size-exp-"));
+  const act = await mkdtemp(join(tmpdir(), "extkit-size-act-"));
+  try {
+    const manifest = JSON.stringify({ manifest_version: 3, name: "x", version: "1" });
+    for (const d of [exp, act]) await Bun.write(join(d, "manifest.json"), manifest);
+    await Bun.write(join(exp, "same.js"), "a".repeat(100));
+    await Bun.write(join(act, "same.js"), "a".repeat(100));
+    await Bun.write(join(exp, "shared.js"), "a".repeat(1000));
+    await Bun.write(join(act, "shared.js"), "a".repeat(5000));
+    await Bun.write(join(act, "extra.js"), "b".repeat(20000));
+    const report = await compareBuildOutputs(exp, act);
+    expect(report.sizeDiffs.map((d) => d.file)).toEqual(["extra.js", "shared.js"]);
+    expect(report.sizeDiffs[0]).toMatchObject({ expectedBytes: 0, actualBytes: 20000, deltaBytes: 20000 });
+    expect(report.sizeDiffs[1]).toMatchObject({ deltaBytes: 4000 });
+  } finally {
+    await rm(exp, { recursive: true, force: true });
+    await rm(act, { recursive: true, force: true });
+  }
+});

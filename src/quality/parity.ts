@@ -47,6 +47,8 @@ export interface BuildParityReport {
     movedFiles: Array<{ expected: string; actual: string }>;
     sharedCount: number;
   };
+  /** The files that account for most of the size difference, biggest first: a file on both sides, a moved or re-hashed pair, or a file on one side only. */
+  sizeDiffs: Array<{ file: string; expectedBytes: number; actualBytes: number; deltaBytes: number }>;
   sizeBreakdown: {
     total: ParitySizeCategory;
     js: ParitySizeCategory;
@@ -318,6 +320,17 @@ async function computeSizeBuckets(dir: string, files: Set<string>) {
     assets: mkCat(expSizes.assets, actSizes.assets),
   };
 
+  const sizeOf = (dir: string, rel: string) => Bun.file(join(dir, rel)).size;
+  const diffRows: BuildParityReport["sizeDiffs"] = [];
+  const pushRow = (file: string, e: number, a: number) => {
+    if (e !== a) diffRows.push({ file, expectedBytes: e, actualBytes: a, deltaBytes: a - e });
+  };
+  for (const f of expFiles) if (actFiles.has(f)) pushRow(f, sizeOf(absExpected, f), sizeOf(absActual, f));
+  for (const m of movedFiles) pushRow(m.expected === m.actual ? m.actual : `${m.expected} -> ${m.actual}`, sizeOf(absExpected, m.expected), sizeOf(absActual, m.actual));
+  for (const f of onlyInExpected) pushRow(f, sizeOf(absExpected, f), 0);
+  for (const f of onlyInActual) pushRow(f, 0, sizeOf(absActual, f));
+  const sizeDiffs = diffRows.sort((x, y) => Math.abs(y.deltaBytes) - Math.abs(x.deltaBytes)).slice(0, 8);
+
   const summary: string[] = [];
   summary.push(
     `Parity: ${compatible ? "COMPATIBLE" : runtimeCompatible ? "RUNTIME COMPATIBLE (expected bundler diffs)" : "DIFFS DETECTED"}`,
@@ -369,6 +382,7 @@ async function computeSizeBuckets(dir: string, files: Set<string>) {
     },
     missingReferencedFiles,
     files: { onlyInExpected, onlyInActual, movedFiles, sharedCount },
+    sizeDiffs,
     sizeBreakdown,
     summary,
   };

@@ -133,6 +133,21 @@ async function defaultRunBuildDir(
           await client.send("Target.createTarget", { url: testUrl });
         }
         contentScriptRan = true;
+        // Chrome: look for what an extension content script leaves behind, its own JavaScript world in the page. Waits
+        // longer where the manifest says a script should run, and only briefly where it should not.
+        if (browser !== "firefox" && launched.extensionId && launched.debugPort) {
+          const scripts = contentScriptsCovering(manifest, testUrl);
+          const wanted = scripts.length > 0;
+          const mainOnly = wanted && scripts.every((s) => s.world === "MAIN");
+          // A script in the page's own world (world: "MAIN") leaves no world of its own, so it cannot be seen this way.
+          if (!mainOnly) {
+            const seen = await extensionWorldSeen(launched.debugPort, testUrl, launched.extensionId, wanted ? 6000 : 1500);
+            // "unknown": the page itself never loaded (a network that blocks the browser from this computer's local
+            // server, for example), so the manifest check above stands and nothing is claimed about the script.
+            if (seen !== "unknown") contentScriptRan = seen === "yes";
+            if (wanted && seen === "no") errors.push(`content(${testUrl}): the manifest says a content script should run here, but none did within 6 s`);
+          }
+        }
       } catch (err) {
         errors.push(`content(${testUrl}): ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -719,5 +734,66 @@ export async function runSmokeCheck(
     };
   } finally {
     server.stop(true);
+  }
+}
+
+interface ManifestContentScriptEntry {
+  matches?: string[];
+  exclude_matches?: string[];
+  world?: string;
+}
+
+/** The content scripts of the manifest that apply to `url`. */
+function contentScriptsCovering(manifest: RehearsalManifest, url: string): ManifestContentScriptEntry[] {
+  const scripts = (manifest as { content_scripts?: ManifestContentScriptEntry[] }).content_scripts ?? [];
+  const hit = (patterns: string[] | undefined) =>
+    (patterns ?? []).some((p) => {
+      try {
+        return new MatchPattern(p).includes(url);
+      } catch {
+        return false;
+      }
+    });
+  return scripts.filter((cs) => hit(cs.matches) && !hit(cs.exclude_matches));
+}
+
+/**
+ * True when the page at `pageUrl` gets a JavaScript world that belongs to the extension, which is what a running content
+ * script leaves behind (Chrome DevTools Protocol: an isolated execution context whose origin is the extension).
+ * Connects to the page's own debugging address and listens for up to `timeoutMs`.
+ */
+export async function extensionWorldSeen(debugPort: number, pageUrl: string, extensionId: string, timeoutMs: number): Promise<"yes" | "no" | "unknown"> {
+  let page: { webSocketDebuggerUrl?: string } | undefined;
+  const deadline = Date.now() + 3000;
+  while (!page && Date.now() < deadline) {
+    const list = (await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((r) => r.json()).catch(() => [])) as Array<{
+      type?: string;
+      url?: string;
+      webSocketDebuggerUrl?: string;
+    }>;
+    page = list.find((t) => t.type === "page" && typeof t.url === "string" && t.url.startsWith(pageUrl));
+    if (!page) await Bun.sleep(100);
+  }
+  if (!page?.webSocketDebuggerUrl) return "unknown";
+  const client = await WebDriverBiDiClient.connect(page.webSocketDebuggerUrl, 3000).catch(() => undefined);
+  if (!client) return "unknown";
+  const pageOrigin = new URL(pageUrl).origin;
+  try {
+    return await new Promise<"yes" | "no" | "unknown">((resolveSeen) => {
+      let pageLoaded = false;
+      const timer = setTimeout(() => resolveSeen(pageLoaded ? "no" : "unknown"), timeoutMs);
+      client.onEvent("Runtime.executionContextCreated", (params) => {
+        const ctx = (params as { context?: { origin?: string; auxData?: { type?: string } } }).context;
+        if (ctx?.auxData?.type === "default" && ctx.origin === pageOrigin) pageLoaded = true;
+        if (ctx?.auxData?.type === "isolated" && ctx.origin?.includes(extensionId)) {
+          clearTimeout(timer);
+          resolveSeen("yes");
+        }
+      });
+      // Enabling the domain reports the worlds that already exist; later ones arrive as events.
+      client.send("Runtime.enable").catch(() => {});
+    });
+  } finally {
+    client.close();
   }
 }

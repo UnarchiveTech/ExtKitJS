@@ -12,6 +12,7 @@ export class WebDriverBiDiClient {
   private nextId = 1;
   /** Set once `session.new` succeeds on this connection. */
   private sessionStarted = false;
+  private listeners = new Map<string, Set<(params: unknown) => void>>();
   private pending = new Map<
     number,
     { resolve: (value: unknown) => void; reject: (err: Error) => void }
@@ -23,11 +24,18 @@ export class WebDriverBiDiClient {
       try {
         const msg = JSON.parse(String(ev.data)) as {
           id?: number | undefined;
+          /** A protocol event (no id): `Runtime.executionContextCreated`, for example. */
+          method?: string;
+          params?: unknown;
           type?: string;
           result?: unknown;
           error?: string | { code?: number; message?: string };
           message?: string;
         };
+        if (typeof msg.id !== "number" && typeof msg.method === "string") {
+          for (const cb of this.listeners.get(msg.method) ?? []) cb(msg.params);
+          return;
+        }
         if (typeof msg.id === "number") {
           const waiter = this.pending.get(msg.id);
           if (!waiter) return;
@@ -57,6 +65,14 @@ export class WebDriverBiDiClient {
       }
       this.pending.clear();
     };
+  }
+
+  /** Calls `cb` for every protocol event named `method`. Returns a function that stops it. */
+  onEvent(method: string, cb: (params: unknown) => void): () => void {
+    const set = this.listeners.get(method) ?? new Set();
+    set.add(cb);
+    this.listeners.set(method, set);
+    return () => set.delete(cb);
   }
 
   static connect(wsUrl: string, timeoutMs = 5000): Promise<WebDriverBiDiClient> {

@@ -238,6 +238,11 @@ export function formatParityReport(report: BuildParityReport, c: AnsiPalette = c
   if (report.files.movedFiles?.length) {
     lines.push(`  ${c.dim("Same files under another name or hash:")} ${report.files.movedFiles.length} (for example ${report.files.movedFiles[0]!.expected} -> ${report.files.movedFiles[0]!.actual})`);
   }
+  if (report.sizeDiffs?.length) {
+    const kb = (n: number) => `${n >= 0 ? "+" : "-"}${(Math.abs(n) / 1024).toFixed(1)} KB`;
+    lines.push(`  ${c.dim("Biggest size differences (actual against expected):")}`);
+    for (const d of report.sizeDiffs.slice(0, 5)) lines.push(`    ${kb(d.deltaBytes).padStart(10)}  ${d.file}`);
+  }
   if (report.files.onlyInExpected.length > 0) {
     lines.push(`  ${c.yellow("Only in expected:")} ${report.files.onlyInExpected.length} file(s)`);
   }

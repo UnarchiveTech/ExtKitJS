@@ -59,7 +59,7 @@ Builds twice and compares every output file. Prints `"deterministic": true` when
 extkit parity .output/chrome-mv3 dist/chrome-mv3
 ```
 
-Compares two build folders: permissions and host permissions added or removed, and whether the result is compatible. It is how you check a migration against the old tool's output. Content scripts are compared whatever their order. A file that only has another folder or hash (`popup.html` and `popup/index.html`, `assets/popup-AbC123.css` and `chunks/index-xyz789.css`) is listed as "Same files under another name or hash", not as missing. Only files with no counterpart show as "Only in expected" or "Only in actual".
+Compares two build folders: permissions and host permissions added or removed, and whether the result is compatible. It is how you check a migration against the old tool's output. Content scripts are compared whatever their order. A file that only has another folder or hash (`popup.html` and `popup/index.html`, `assets/popup-AbC123.css` and `chunks/index-xyz789.css`) is listed as "Same files under another name or hash", not as missing. Only files with no counterpart show as "Only in expected" or "Only in actual". "Biggest size differences" lists the files that account for most of the size gap (a file on both sides, a pair that moved, or one that exists on one side only), biggest first; `--json` has them as `sizeDiffs`.
 
 ## `extkit smoke`
 
@@ -71,7 +71,7 @@ Loads the built extension into a real browser and checks that:
 
 - the background script starts (skipped when the build has no background),
 - the popup, options and side panel pages open without errors,
-- the content scripts in the manifest cover a local test page and do not cover a second page that should be excluded. This reads the manifest's `matches` and `exclude_matches`; it does not watch the script run. It applies only when a content script covers the test page (for example `<all_urls>`), and is skipped otherwise.
+- the content scripts in the manifest cover a local test page and do not cover a second page that should be excluded. In Chrome it also checks that the script really ran: the page gets a JavaScript world that belongs to the extension. A script with `world: "MAIN"` leaves no such world, so only the manifest is read for it. If the test page never loads (a firewall that blocks the browser from this computer's local server, for example), the check falls back to the manifest and says nothing about the script. Firefox reads the manifest only. It applies only when a content script covers the test page (for example `<all_urls>`), and is skipped otherwise.
 
 It exits with `1` when a check fails, so it can gate CI. It needs Chrome (or Firefox with `--browser firefox`) installed.
 
