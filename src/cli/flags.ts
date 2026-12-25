@@ -52,6 +52,16 @@ export function normalizeFlagArgs(argv: string[]): { args: string[]; afterDouble
   return { args, afterDoubleDash: end === -1 ? [] : argv.slice(end + 1) };
 }
 
+/** A whole number from `min` to `max`, or a usage error (exit 2) that names the flag. */
+function wholeNumber(flag: string, raw: string, min: number, max: number): number {
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(n) || n < min || n > max) {
+    console.error(`Invalid ${flag} "${raw}". Expected a whole number from ${min} to ${max}.`);
+    process.exit(2);
+  }
+  return n;
+}
+
 export function parseFlags(command: string, argv: string[], allowUnknown = false) {
   const { args, afterDoubleDash } = normalizeFlagArgs(argv);
   let targetDir = process.cwd();
@@ -183,8 +193,8 @@ export function parseFlags(command: string, argv: string[], allowUnknown = false
     } else if (arg === "--port" || arg === "-p") {
       const raw = requireValue(arg, i++);
       const p = Number(raw);
-      if (!Number.isFinite(p) || p <= 0) {
-        console.error(`Invalid port "${raw}".`);
+      if (!Number.isInteger(p) || p <= 0 || p > 65535) {
+        console.error(`Invalid port "${raw}". Expected a whole number from 1 to 65535.`);
         process.exit(2);
       }
       port = p;
@@ -262,7 +272,7 @@ export function parseFlags(command: string, argv: string[], allowUnknown = false
     } else if (arg === "--format") {
       logFormatFlag = requireValue(arg, i++);
     } else if (arg === "--limit") {
-      logLimit = Number(requireValue(arg, i++));
+      logLimit = wholeNumber(arg, requireValue(arg, i++), 1, 100_000);
     } else if (arg === "--mode") {
       const val = requireValue(arg, i++);
       if (val !== "development" && val !== "production") {
@@ -286,7 +296,7 @@ export function parseFlags(command: string, argv: string[], allowUnknown = false
     } else if (arg === "--headed") {
       headed = true;
     } else if (arg === "--runs") {
-      perfRuns = Number(requireValue(arg, i++));
+      perfRuns = wholeNumber(arg, requireValue(arg, i++), 1, 100);
 
     } else if (arg === "--why") {
       why = true;

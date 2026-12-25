@@ -5,6 +5,7 @@
 // works from npm scripts and CI images that only ship Node) and hands over to Bun, or explains
 // how to install it.
 import { spawn } from "node:child_process";
+import { constants as osConstants } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { NO_BUN_MESSAGE, resolveBun } from "./resolve-bun.mjs";
@@ -31,7 +32,9 @@ if (runningOnBun && process.env.EXTKIT_LAUNCHER_FORCE_SPAWN !== "1") {
     process.exit(1);
   });
   child.on("exit", (code, signal) => {
-    if (signal) process.kill(process.pid, signal);
+    // Our own signal handlers are still registered, so killing ourselves with the same signal would not end the process:
+    // exit with the shell convention for a signal (128 + its number) instead.
+    if (signal) process.exit(128 + (osConstants.signals[signal] ?? 1));
     else process.exit(code ?? 1);
   });
 }

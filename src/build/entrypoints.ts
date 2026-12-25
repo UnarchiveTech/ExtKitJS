@@ -64,7 +64,8 @@ function classifyEntrypoint(relPath: string): { kind: EntrypointKind; name: stri
     if (dir.endsWith(".content")) {
       return { kind: "content", name: dir.replace(/\.content$/, "") };
     }
-    const stem = file.replace(/\.content\..*$/, "").replace(/\..*$/, "");
+    // `my.site.content.ts` is "my.site"; only a name with no `.content.` part loses its extension (`content.ts` is "content").
+    const stem = file.includes(".content.") ? file.replace(/\.content\..*$/, "") : file.replace(/\..*$/, "");
     // `index.content.ts` straight in entrypoints/ has no folder to borrow a name from (dirname is "."), so it keeps "index".
     const name = stem === "index" && dir !== "." ? dir : stem;
     return { kind: "content", name: name || "content" };

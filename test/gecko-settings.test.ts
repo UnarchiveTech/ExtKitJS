@@ -51,3 +51,25 @@ test("Manifest V2: a browser_action set in the config keeps the generated popup"
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("package versions become valid browser versions", async () => {
+  const { manifestVersionFrom } = await import("../src/build/manifest");
+  expect(manifestVersionFrom("1.2.3")).toBe("1.2.3");
+  expect(manifestVersionFrom("v1.2.3")).toBe("1.2.3");
+  expect(manifestVersionFrom("1.0.0-canary.3")).toBe("1.0.0");
+  expect(manifestVersionFrom("70000.0.0")).toBe("0.1.0");
+  expect(manifestVersionFrom("latest")).toBe("0.1.0");
+  expect(manifestVersionFrom(undefined)).toBe("0.1.0");
+});
+
+test("a content script named with dots keeps its whole name", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "extkit-dots-"));
+  try {
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "d", version: "1.0.0" }));
+    await Bun.write(join(dir, "entrypoints/my.site.content.ts"), `export default { matches: ["https://a.com/*"], main() {} };\n`);
+    const built = await buildExtension(dir, { browser: "chrome", manifestVersion: 3 });
+    expect(built.entrypoints.map((e) => e.name)).toContain("my.site");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

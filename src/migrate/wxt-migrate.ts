@@ -556,6 +556,7 @@ export async function migrateWxtProject(
             .join("")
             .replace(/\bwxt\s+zip\b/g, "extkit pack")
             .replace(/\bwxt\b/g, "extkit")
+            .replace(/(?<![\w-])extkit\b[^&;|]*/g, translateWxtFlags)
             .replace(options.keepOutputDir ? /(?!)/g : /\.output\//g, `${DEFAULT_OUT_ROOT}/`);
           if (next !== v) {
             pkgJson.scripts[k] = next;
@@ -843,4 +844,17 @@ export const i18n = { t: (k) => k, getUILanguage: () => "en" };
     warnings,
     manualSteps,
   };
+}
+
+/**
+ * WXT flags that extkit spells differently, rewritten inside one `extkit ...` command: `--mv2`/`--mv3` become `--mv 2`/`--mv 3`
+ * and `-m` becomes `--mode`. The WXT `--sources` flag has no extkit flag (a Firefox pack adds the sources by itself), so it is dropped.
+ */
+export function translateWxtFlags(command: string): string {
+  return command
+    .replace(/(?<=\s)--mv([23])(?=\s|$)/g, "--mv $1")
+    .replace(/(?<=\s)-m(?=\s)/g, "--mode")
+    .replace(/(?<=\s)--sources(?=\s|$)/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+$/, "");
 }

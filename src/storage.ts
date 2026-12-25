@@ -31,6 +31,10 @@ export interface StorageItem<T> {
    * function that stops watching.
    */
   watch: (cb: (newValue: T, oldValue: T) => void) => () => void;
+  /** The extra data stored beside the value (`<key>$`), `{}` when there is none. The stored schema version lives here too. */
+  getMeta: () => Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** Adds `meta` to what is stored beside the value; keys that are not in `meta` stay. */
+  setMeta: (meta: Record<string, any>) => Promise<void>; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 /** One `storage.<area>` object; members are optional because areas such as `session` or `managed` may be missing. */
@@ -75,6 +79,42 @@ function getBrowserArea(area: StorageAreaName): StorageAreaLike | undefined {
 }
 
 export const storage = {
+  /** One value by full key (`local:name`), `null` when it is not there. */
+  async getItem<T = unknown>(fullKey: string): Promise<T | null> {
+    return storage.defineItem<T | null>(fullKey, { fallback: null }).getValue();
+  },
+  async setItem<T = unknown>(fullKey: string, value: T): Promise<void> {
+    await storage.defineItem<T | null>(fullKey, { fallback: null }).setValue(value);
+  },
+  async removeItem(fullKey: string): Promise<void> {
+    await storage.defineItem<unknown>(fullKey, { fallback: null }).removeValue();
+  },
+  watch<T = unknown>(fullKey: string, cb: (newValue: T | null, oldValue: T | null) => void): () => void {
+    return storage.defineItem<T | null>(fullKey, { fallback: null }).watch(cb);
+  },
+  /** Everything in one area, as a plain object. */
+  async snapshot(area: StorageAreaName): Promise<Record<string, unknown>> {
+    const a = getBrowserArea(area) as { get?(keys: null): Promise<Record<string, unknown>> } | undefined;
+    if (a?.get) return (await a.get(null)) ?? {};
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of memoryFallback) {
+      const p = parseKey(k);
+      if (p.area === area) out[p.key] = v;
+    }
+    return out;
+  },
+  /** Writes the values of a `snapshot` back. Keys that are not in `data` are left alone. */
+  async restore(area: StorageAreaName, data: Record<string, unknown>): Promise<void> {
+    const a = getBrowserArea(area);
+    if (a?.set) {
+      await a.set(data);
+      return;
+    }
+    for (const [k, v] of Object.entries(data)) {
+      memoryFallback.set(`${area}:${k}`, v);
+      if (area === "local") memoryFallback.set(k, v); // an item defined without a prefix lives in `local`
+    }
+  },
   defineItem<T>(fullKey: string, options: StorageItemOptions<T>): StorageItem<T> {
     const { area, key } = parseKey(fullKey);
 
@@ -152,7 +192,8 @@ export const storage = {
       const storageArea = getBrowserArea(area);
       if (storageArea?.get) {
         const res = await storageArea.get(key);
-        return (res?.[key] as T | undefined) ?? cloneFallback();
+        // A stored `null` is a value; only a missing key gives the fallback.
+        return res && key in res && res[key] !== undefined ? (res[key] as T) : cloneFallback();
       }
       return (memoryFallback.has(fullKey) ? memoryFallback.get(fullKey) : cloneFallback()) as T;
     };
@@ -160,6 +201,14 @@ export const storage = {
     return {
       key: fullKey,
       getValue,
+      async getMeta() {
+        const meta = await readRaw(metaKey, metaFullKey);
+        return meta && typeof meta === "object" ? { ...(meta as Record<string, unknown>) } : {};
+      },
+      async setMeta(meta: Record<string, unknown>) {
+        const current = await readRaw(metaKey, metaFullKey);
+        await writeRaw(metaKey, metaFullKey, { ...(current && typeof current === "object" ? current : {}), ...meta });
+      },
       async setValue(value: T) {
         const oldVal = await getValue();
         const storageArea = getBrowserArea(area);
@@ -356,6 +405,12 @@ export const storage = {
       },
       async removeValue() {
         await rawItem.removeValue();
+      },
+      async getMeta() {
+        return { ...((await metaItem.getValue()) ?? {}) };
+      },
+      async setMeta(meta) {
+        await metaItem.setValue({ ...((await metaItem.getValue()) ?? {}), ...meta });
       },
       watch(cb) {
         return rawItem.watch((nextRaw, prevRaw) => {

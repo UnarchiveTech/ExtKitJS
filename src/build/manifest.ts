@@ -546,7 +546,7 @@ export async function readPackageMeta(rootDir: string) {
     const pkg = (await file.json()) as { name?: string | undefined; version?: string; description?: string | undefined };
     return {
       name: pkg.name,
-      version: pkg.version?.replace(/[^0-9.].*$/, "") || "0.1.0",
+      version: manifestVersionFrom(pkg.version),
       description: pkg.description,
     };
   } catch {
@@ -563,4 +563,16 @@ export function defaultGeckoSlug(name: string, rootDir: string): string {
   const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const fromName = name.startsWith("__MSG_") ? "" : slugOf(name);
   return fromName || slugOf(basename(rootDir)) || "extension";
+}
+
+/**
+ * A browser version is one to four numbers, each 0 to 65535. `v1.2.3` and `1.0.0-canary.3` give `1.2.3` and `1.0.0`;
+ * a version with no leading number, or one past the limit, gives `0.1.0` rather than a manifest the store rejects.
+ */
+export function manifestVersionFrom(raw: unknown): string {
+  if (typeof raw !== "string") return "0.1.0";
+  const m = /^v?(\d+(?:\.\d+){0,3})/.exec(raw.trim());
+  if (!m) return "0.1.0";
+  const parts = m[1]!.split(".");
+  return parts.every((p) => Number(p) <= 65535) ? parts.join(".") : "0.1.0";
 }
