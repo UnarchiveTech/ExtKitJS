@@ -10,7 +10,7 @@ import { STORE_LIMITS, readDetailedListingMetadata, scanLocaleScreenshots } from
 import { readZipEntry } from "../publish/pack";
 import { own } from "../util/own";
 import { anyHostPatternCovers } from "./host-match";
-import { analyzeApiUsageCached, declaredPermissionUsed, isSoftUse, permissionForApi, permissionSatisfied } from "./permission-usage";
+import { COMPONENT_FILE, analyzeApiUsageCached, declaredPermissionUsed, scriptCodeOf, isSoftUse, permissionForApi, permissionSatisfied } from "./permission-usage";
 import { computeReleaseDiff, type ReleaseDiff } from "./release-diff";
 import { removePermissionsFromConfig } from "./shrink";
 import { storeRiskFindings } from "./store-risk";
@@ -99,7 +99,7 @@ export async function auditExtension(
 
   /** The project uses the extkitjs storage wrapper, which needs "storage" without calling it directly. */
   let usesStorageWrapper = false;
-  const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mjs}");
+  const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,vue,svelte,astro}");
   // Sorted, so the "first use" a finding points at is the same on every machine, and with forward slashes.
   for (const rawRel of await scanSorted(glob, { cwd: config.srcDir, onlyFiles: true })) {
     const rel = rawRel.replaceAll("\\", "/");
@@ -118,7 +118,9 @@ export async function auditExtension(
     }
 
     const fullPath = join(config.srcDir, rel);
-    const code = await Bun.file(fullPath).text();
+    const code = scriptCodeOf(rel, await Bun.file(fullPath).text());
+    // A component file is read as TypeScript, which also accepts plain JavaScript.
+    const parseName = COMPONENT_FILE.test(rel) ? `${rel}.ts` : rel;
     if (/from\s+["'](?:extkitjs|extkit)\/storage["']/.test(code)) usesStorageWrapper = true;
     const codeForScan = code
       .replace(/\/\*[\s\S]*?\*\//g, " ")
@@ -128,7 +130,7 @@ export async function auditExtension(
     // Read the syntax tree for the exact calls; a file that does not parse falls back to the pattern scan below.
     let usage: ReturnType<typeof analyzeApiUsageCached> | undefined;
     try {
-      usage = analyzeApiUsageCached(rel, code);
+      usage = analyzeApiUsageCached(parseName, code);
     } catch {
       usage = undefined;
     }

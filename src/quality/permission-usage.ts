@@ -394,3 +394,26 @@ export function analyzeApiUsageCached(filename: string, code: string): FileApiUs
 
 /** For tests: how many files are remembered, and a way to forget them. */
 export const apiUsageCache = { size: () => cache.size, clear: () => cache.clear() };
+
+/** Component files that hold code inside `<script>` blocks (and, for Astro, a `---` frontmatter block). */
+export const COMPONENT_FILE = /\.(?:vue|svelte|astro)$/;
+
+/**
+ * The code of a component file, in place: everything outside its script blocks becomes blank (line breaks kept), so
+ * line numbers in a finding still match the file. Other files come back unchanged.
+ */
+export function scriptCodeOf(filename: string, text: string): string {
+  if (!COMPONENT_FILE.test(filename)) return text;
+  const keep = new Array<boolean>(text.length).fill(false);
+  const mark = (from: number, to: number) => {
+    for (let i = from; i < to; i++) keep[i] = true;
+  };
+  for (const m of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) mark(m.index! + m[0].indexOf(">") + 1, m.index! + m[0].length - "</script>".length);
+  if (filename.endsWith(".astro")) {
+    const fm = /^\s*---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+    if (fm) mark(fm[0].indexOf(fm[1]!, 3), fm[0].indexOf(fm[1]!, 3) + fm[1]!.length);
+  }
+  let out = "";
+  for (let i = 0; i < text.length; i++) out += keep[i] || text[i] === "\n" ? text[i] : " ";
+  return out;
+}

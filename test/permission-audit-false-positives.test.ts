@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditExtension } from "../src";
-import { analyzeApiUsage, declaredPermissionUsed, permissionForApi, permissionSatisfied } from "../src/quality/permission-usage";
+import { analyzeApiUsage, declaredPermissionUsed, permissionForApi, permissionSatisfied, scriptCodeOf } from "../src/quality/permission-usage";
 
 async function audit(files: Record<string, string>, permissions: string[] = ["storage"], browser = "chrome") {
   const dir = await mkdtemp(join(tmpdir(), "extkit-permfp-"));
@@ -62,4 +62,19 @@ test("permission aliases work both ways", () => {
   expect(declaredPermissionUsed("contextMenus", new Set(["menus"]))).toBe(true);
   expect(declaredPermissionUsed("declarativeNetRequestWithHostAccess", new Set(["declarativeNetRequest"]))).toBe(true);
   expect(declaredPermissionUsed("alarms", new Set(["menus"]))).toBe(false);
+});
+
+test("code inside .vue, .svelte and .astro files is read; markup is not", async () => {
+  const vue = `<template><p>chrome.cookies.getAll in text</p></template>\n<script setup lang="ts">\nchrome.history.search({ text: "" });\n</script>\n`;
+  expect(await audit({ "entrypoints/p.vue": vue })).toEqual(["error:MISSING_PERMISSION"]);
+  expect(await audit({ "entrypoints/p.vue": `<template><p>chrome.cookies.getAll</p></template>` })).toEqual([]);
+  expect(await audit({ "entrypoints/p.svelte": `<script>\n  chrome.alarms.create("a", {});\n</script>\n<p>hi</p>` })).toEqual(["error:MISSING_PERMISSION"]);
+  expect(await audit({ "entrypoints/p.astro": `---\nchrome.bookmarks.getTree();\n---\n<p/>` })).toEqual(["error:MISSING_PERMISSION"]);
+  expect(await audit({ "entrypoints/c.cjs": `chrome.cookies.getAll({});` })).toEqual(["error:MISSING_PERMISSION"]);
+});
+
+test("scriptCodeOf keeps line numbers", () => {
+  const out = scriptCodeOf("a.vue", "<template>\n</template>\n<script>\nlet x;\n</script>\n");
+  expect(out.split("\n").map((l) => l.trim())).toEqual(["", "", "", "let x;", "", ""]);
+  expect(scriptCodeOf("a.ts", "<script>x</script>")).toBe("<script>x</script>");
 });

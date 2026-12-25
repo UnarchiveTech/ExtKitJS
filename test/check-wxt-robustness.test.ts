@@ -89,3 +89,36 @@ test("an entrypoint error becomes a blocker, and a non-WXT folder is warned abou
     await rm(dir2, { recursive: true, force: true });
   }
 });
+
+test("Vite import queries ?url and ?raw are found, and node_modules is not scanned", async () => {
+  const dir = await project({
+    "package.json": pkg,
+    "entrypoints/background.ts": `import a from "./a.png?url"; import t from "./t.txt?raw";\n` + bg,
+    "node_modules/x/index.ts": `import w from "./w?worker";`,
+  });
+  try {
+    const w = (await checkWxtProject(dir)).warnings.join("\n");
+    expect(w).toContain("`?url`");
+    expect(w).toContain("`?raw`");
+    expect(w).not.toContain("`?worker`");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a monorepo has every extension folder checked", async () => {
+  const dir = await project({
+    "package.json": pkg,
+    "apps/a/entrypoints/background.ts": bg,
+    "apps/b/entrypoints/popup.html": "<html></html>",
+    "apps/b/package.json": "{ broken",
+  });
+  try {
+    const r = await checkWxtProject(dir);
+    expect(r.entrypointsFound.some((e) => e.includes("background:background"))).toBe(true);
+    expect(r.blockers.join("\n")).toContain("not valid JSON");
+    expect(r.ready).toBe(false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { discoverEntrypoints } from "../build/entrypoints";
 
 export interface MigrationCheckReport {
@@ -77,16 +77,32 @@ async function findExtensionRoots(absRoot: string): Promise<string[]> {
 export async function checkWxtProject(rootDir = process.cwd()): Promise<MigrationCheckReport> {
   const absRoot = resolve(rootDir);
   const candidateRoots = await findExtensionRoots(absRoot);
-  const extRoot = candidateRoots[0] ?? absRoot;
+  const first = await checkExtension(absRoot, candidateRoots[0] ?? absRoot);
+  if (candidateRoots.length < 2) return first;
+  // A monorepo: every extension folder is checked, and the findings of the others are labelled with their folder.
+  const merged: MigrationCheckReport = { ...first, entrypointsFound: [], blockers: [], warnings: [] };
+  for (const [i, root] of candidateRoots.entries()) {
+    const label = relative(absRoot, root).replaceAll("\\", "/") || ".";
+    const r = i === 0 ? first : await checkExtension(absRoot, root);
+    merged.isWxtProject ||= r.isWxtProject;
+    merged.entrypointsFound.push(...r.entrypointsFound.map((e) => `${label}: ${e}`));
+    merged.blockers.push(...r.blockers.map((x) => `${label}: ${x}`));
+    merged.warnings.push(...r.warnings.map((w) => `${label}: ${w}`));
+  }
+  merged.extensionRoot = first.extensionRoot ?? candidateRoots[0]!;
+  merged.ready = merged.blockers.length === 0;
+  merged.needsManualReview = merged.warnings.length > 0;
+  merged.reviewChecklist = [...merged.warnings];
+  return merged;
+}
+
+async function checkExtension(absRoot: string, extRoot: string): Promise<MigrationCheckReport> {
 
   const blockers: string[] = [];
   const warnings: string[] = [];
   let isWxtProject = false;
 
   const dirOverrides: { srcDir?: string; entrypointsDir?: string } = {};
-  if (candidateRoots.length > 1) {
-    warnings.push(`Found ${candidateRoots.length} extension folders; only ${extRoot} was checked. Run the check again inside the others: ${candidateRoots.slice(1).join(", ")}.`);
-  }
   const pkgDirs = extRoot === absRoot ? [absRoot] : [absRoot, extRoot];
   for (const dir of pkgDirs) {
     const pkgPath = join(dir, "package.json");
@@ -166,14 +182,13 @@ export async function checkWxtProject(rootDir = process.cwd()): Promise<Migratio
   }
 
   // Scan source files for Vite-specific import query modifiers (?inline, ?worker, ?url)
-  const viteQueryGlob = new Bun.Glob("**/*.{ts,tsx,js,jsx,svelte,vue}");
+  const viteQueryGlob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mjs,svelte,vue,astro,css,scss}");
   const foundQueries = new Set<string>();
   for await (const rel of viteQueryGlob.scan({ cwd: extRoot, onlyFiles: true })) {
-    if (rel.includes("node_modules") || rel.startsWith(".output") || rel.startsWith(".extension") || rel.startsWith("dist")) continue;
+    if (/(^|[\\/])(node_modules|\.output|\.extension|\.extkit|\.wxt|dist)[\\/]/.test(rel)) continue;
     const srcText = await readFile(join(extRoot, rel), "utf8");
-    for (const q of ["?inline", "?worker", "?sharedworker"]) {
-      if (srcText.includes(q)) foundQueries.add(q);
-    }
+    // Only a query inside an import path: `from "./a.css?inline"`, `import("./w?worker")`, `url("./a.png?url")`.
+    for (const m of srcText.matchAll(/["'(][^"'()\n]*\?(inline|worker|sharedworker|url|raw|no-inline)(?:&[^"'()\n]*)?["')]/g)) foundQueries.add("?" + m[1]);
   }
   for (const q of foundQueries) {
     warnings.push(`Detected Vite import query \`${q}\`; verify asset/worker handling in Bun.build().`);
