@@ -1,5 +1,6 @@
 // Background script pass (service worker for MV3, classic script for MV2). Split out of build.ts.
 import { dirname, join, relative, resolve } from "node:path";
+import { parseSync } from "oxc-parser";
 import type { BuildPassContext } from "./pass-context";
 import { createDepTrackerPlugin, filterPluginsForFormat, formatBuildLogs, sanitizeIifeImportMeta } from "./util";
 import { outputsFromMetafile } from "./size";
@@ -64,6 +65,7 @@ export async function runBackgroundPass(
   });
 
   // The locale packer is an ES module plugin, so a project that uses it keeps a module background.
+  if (input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales")) noteModuleBackground("the locale packer plugin needs a module");
   let format: "esm" | "iife" =
     input.type === "module" || (input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales")) ? "esm" : "iife";
   // Bun throws when a build has errors (top-level await in an IIFE is one); only the first, classic attempt of "auto" may fall back.
@@ -77,13 +79,15 @@ export async function runBackgroundPass(
   }
   if (input.type === "auto" && format === "iife") {
     // Top-level await cannot be an IIFE (the build fails), and a classic service worker cannot call import().
-    let needsModule = classicFailed || !bgResult?.success;
-    if (bgResult?.success) {
+    let reason = classicFailed || !bgResult?.success ? "the classic build failed (top-level await, for example, needs a module)" : "";
+    if (!reason && bgResult?.success) {
       for (const out of bgResult.outputs) {
-        if (out.path.endsWith(".js") && /(?:^|[^.\w$])import\s*\(/.test(await Bun.file(out.path).text())) needsModule = true;
+        if (out.path.endsWith(".js") && hasDynamicImport(out.path, await Bun.file(out.path).text())) reason = "it calls import(), which a classic service worker cannot";
       }
     }
-    if (needsModule) {
+
+    if (reason) {
+      noteModuleBackground(reason);
       format = "esm";
       bgResult = await buildAs("esm");
     }
@@ -127,4 +131,41 @@ export async function runBackgroundPass(
     backgroundModule: state.backgroundModule,
     hasWasm: bgWasm,
   });
+}
+
+/** True when the script has a real `import(...)` call. Read from the parsed code, so a string such as "too large to import (50 MB)" does not count. */
+export function hasDynamicImport(fileName: string, code: string): boolean {
+  if (!code.includes("import")) return false;
+  let program: unknown;
+  try {
+    const parsed = parseSync(fileName, code, { sourceType: "script" });
+    if (parsed.errors.length > 0) return true; // cannot tell: stay on the safe side and build a module
+    program = parsed.program;
+  } catch {
+    return true;
+  }
+  let found = false;
+  const visit = (node: unknown): void => {
+    if (found || typeof node !== "object" || node === null) return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if ((node as { type?: string }).type === "ImportExpression") {
+      found = true;
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) if (key !== "parent") visit(value);
+  };
+  visit(program);
+  return found;
+}
+
+const notedModuleReasons = new Set<string>();
+
+/** Says once why the background is a module, since a module starts slower than a classic script. */
+function noteModuleBackground(reason: string): void {
+  if (notedModuleReasons.has(reason)) return;
+  notedModuleReasons.add(reason);
+  console.info(`[extkit] background built as an ES module because ${reason}. A classic script starts faster; set background.type to choose.`);
 }

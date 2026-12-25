@@ -98,3 +98,39 @@ test("a dynamic import() never ends up in a classic background", async () => {
   if (/(?:^|[^.\w$])import\s*\(/.test(js)) expect(manifest.background.type).toBe("module");
   else expect(manifest.background.type).toBeUndefined();
 });
+
+test("the word import in a string is not a dynamic import: the background stays classic", async () => {
+  const dir = await project(`export default defineBackground(() => {
+  console.log("Backup file is too large to import (50 MB maximum)");
+  const note = 'import (and export) are words';
+  console.log(note);
+});
+`);
+  const { manifest, js } = await build(dir, "chrome");
+  expect(js).toContain("too large to import (50 MB maximum)");
+  expect(manifest.background.type).toBeUndefined();
+});
+
+test("a real import() that stays in the output makes the background a module", async () => {
+  const dir = await project(
+    `export default defineBackground(() => {
+  chrome.runtime.onInstalled.addListener(async () => { await import("left-alone-pkg"); });
+});
+`,
+    `external: ["left-alone-pkg"]`,
+  );
+  const { manifest, js } = await build(dir, "chrome");
+  expect(js).toMatch(/import\(\s*["']left-alone-pkg["']\s*\)/);
+  expect(manifest.background.type).toBe("module");
+});
+
+test("hasDynamicImport reads the code, not the text", async () => {
+  const { hasDynamicImport } = await import("../src/build/pass-background");
+  expect(hasDynamicImport("a.js", `console.log("import (x)")`)).toBe(false);
+  expect(hasDynamicImport("a.js", `/* import("x") */ const a = 1;`)).toBe(false);
+  expect(hasDynamicImport("a.js", "const s = `import(${1})`;")).toBe(false);
+  expect(hasDynamicImport("a.js", `const m = import("./x");`)).toBe(true);
+  expect(hasDynamicImport("a.js", `(async()=>{await import(p)})()`)).toBe(true);
+  expect(hasDynamicImport("a.js", `this is not code (`)).toBe(false); // no import in it at all
+  expect(hasDynamicImport("a.js", `import("x" (`)).toBe(true); // unreadable and mentions import: take the safe side
+});
