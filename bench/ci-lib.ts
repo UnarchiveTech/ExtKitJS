@@ -5,6 +5,19 @@ import type { BenchSummaryRow } from "./runners";
 /** extkit must be at least this many times faster than each tool it is compared with, in the same run. */
 export const MIN_SPEEDUP = 1.5;
 
+/**
+ * A saved file must be rebuilt within this many milliseconds on the benchmark runner. WXT rebuilds a content script in
+ * about 290 ms on a developer machine, which is the number to stay under: this is what a developer feels on every save.
+ */
+export const MAX_DEV_SAVE_MS = 300;
+
+/** `bench/rebuild.bench.ts`: time from saving a file in a running `extkit dev` to its rebuilt line, per kind of file. */
+export interface DevSavePayload {
+  fixture: string;
+  saveToRebuilt: Record<string, { medianMs: number; minMs: number; maxMs: number }>;
+  rebuildInternal?: Record<string, { medianMs: number }> | undefined;
+}
+
 export interface RunMeta {
   date: string;
   sha: string;
@@ -23,6 +36,7 @@ export interface CaseStudyEntry {
   original?: { coldMs: number[]; error?: string };
   extkit?: { coldMs: number[]; error?: string };
   manifest?: { permissionsEqual: boolean; matchesEqual: boolean };
+  dev?: { ok: boolean; firstMs?: number; rebuildMs?: number; manifestStable?: boolean; error?: string };
 }
 
 export interface CiRun {
@@ -31,6 +45,7 @@ export interface CiRun {
   frameworks?: SuitePayload | undefined;
   toolbox?: SuitePayload | undefined;
   caseStudies?: { results: CaseStudyEntry[] } | undefined;
+  devSave?: DevSavePayload | undefined;
 }
 
 export interface Speedup {
@@ -102,11 +117,19 @@ export function evaluateGates(run: CiRun): string[] {
       );
     }
   }
+  if (!run.devSave) failures.push("dev-save: not measured");
+  for (const [name, s] of Object.entries(run.devSave?.saveToRebuilt ?? {})) {
+    if (s.medianMs > MAX_DEV_SAVE_MS) {
+      failures.push(`dev-save: saving a ${name} takes ${Math.round(s.medianMs)} ms to rebuild; the ceiling is ${MAX_DEV_SAVE_MS} ms`);
+    }
+  }
   for (const c of run.caseStudies?.results ?? []) {
     if (c.extkit?.error) failures.push(`case-studies: ${c.id} does not build with extkit after migration`);
     else if (c.manifest && !(c.manifest.permissionsEqual && c.manifest.matchesEqual)) {
       failures.push(`case-studies: ${c.id} migrated with different permissions or content-script matches`);
     }
+    if (c.dev && !c.dev.ok) failures.push(`case-studies: ${c.id} does not build the way extkit dev builds it`);
+    else if (c.dev?.manifestStable === false) failures.push(`case-studies: ${c.id} gets a different manifest when one saved file is rebuilt`);
   }
   return failures;
 }
@@ -133,6 +156,21 @@ export function renderSummary(run: CiRun, failures: string[]): string {
     if (!rows.length) continue;
     lines.push(`## ${suite}`, "", "| Tool | Tool (ms) | extkit (ms) | Faster by |", "| --- | ---: | ---: | ---: |");
     for (const r of rows) lines.push(`| ${r.rival.replace(/[|`]/g, "")} | ${Math.round(r.rivalMs)} | ${Math.round(r.extkitMs)} | ${r.speedup.toFixed(1)}x |`);
+    lines.push("");
+  }
+  if (run.devSave) {
+    lines.push(
+      "## dev-save",
+      "",
+      `Time from saving a file in a running \`extkit dev\` to its rebuilt line (${run.devSave.fixture.replace(/[|`]/g, "")}). Ceiling ${MAX_DEV_SAVE_MS} ms.`,
+      "",
+      "| Saved file | Median (ms) | Min (ms) | Max (ms) | In the build itself (ms) |",
+      "| --- | ---: | ---: | ---: | ---: |",
+    );
+    for (const [name, s] of Object.entries(run.devSave.saveToRebuilt)) {
+      const internal = run.devSave.rebuildInternal?.[name]?.medianMs;
+      lines.push(`| ${name.replace(/[|`]/g, "")} | ${Math.round(s.medianMs)} | ${Math.round(s.minMs)} | ${Math.round(s.maxMs)} | ${internal === undefined ? "-" : Math.round(internal)} |`);
+    }
     lines.push("");
   }
   return lines.join("\n");
@@ -210,5 +248,23 @@ export function parseRun(json: unknown): CiRun {
     frameworks: parseSuite(json["frameworks"], "frameworks"),
     toolbox: parseSuite(json["toolbox"], "toolbox"),
     caseStudies,
+    devSave: parseDevSave(json["devSave"]),
   };
+}
+
+function parseDevSave(v: unknown): DevSavePayload | undefined {
+  if (v === undefined) return undefined;
+  if (!isObj(v) || typeof v["fixture"] !== "string" || !isObj(v["saveToRebuilt"])) throw new Error("devSave: not a result");
+  const saveToRebuilt: DevSavePayload["saveToRebuilt"] = {};
+  for (const [name, s] of Object.entries(v["saveToRebuilt"])) {
+    if (!isObj(s) || !isNum(s["medianMs"]) || !isNum(s["minMs"]) || !isNum(s["maxMs"])) throw new Error(`devSave: ${name} is malformed`);
+    saveToRebuilt[name.slice(0, 40)] = { medianMs: s["medianMs"], minMs: s["minMs"], maxMs: s["maxMs"] };
+  }
+  const internal: Record<string, { medianMs: number }> = {};
+  if (isObj(v["rebuildInternal"])) {
+    for (const [name, s] of Object.entries(v["rebuildInternal"])) {
+      if (isObj(s) && isNum(s["medianMs"])) internal[name.slice(0, 40)] = { medianMs: s["medianMs"] };
+    }
+  }
+  return { fixture: v["fixture"].slice(0, 200), saveToRebuilt, rebuildInternal: internal };
 }

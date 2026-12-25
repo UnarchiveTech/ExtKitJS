@@ -53,40 +53,48 @@ async function waitForBuilds(count: number, timeoutMs: number): Promise<void> {
 try {
   await waitForBuilds(1, 30_000);
   const first = builds[0]!.internalMs;
-  const target = join(dir, "src", "components", "C7.tsx");
-  const wall: number[] = [];
-  const internal: number[] = [];
-  for (let i = 0; i < EDITS + 2; i++) {
-    await Bun.sleep(300); // let the watcher settle between saves
-    const before = builds.length;
-    const t0 = performance.now();
-    await appendFile(target, `// edit ${i}\n`);
-    await waitForBuilds(before + 1, 15_000);
-    if (i >= 2) {
-      wall.push(builds[before]!.at - t0);
-      internal.push(builds[before]!.internalMs);
-    }
-  }
+  // What a developer saves most: a component the pages share, the background script, and a content script.
+  const targets: Record<string, string> = {
+    component: join(dir, "src", "components", "C7.tsx"),
+    background: join(dir, "entrypoints", "background.ts"),
+    contentScript: join(dir, "entrypoints", "content", "index.tsx"),
+  };
   const stats = (v: number[]) => {
     const s = [...v].sort((a, b) => a - b);
     const r = (n: number) => Math.round(n * 10) / 10;
     return { medianMs: r(s[Math.floor(s.length / 2)]!), minMs: r(s[0]!), maxMs: r(s.at(-1)!) };
   };
-  console.log(
-    JSON.stringify(
-      {
-        fixture: "bench/fixture-heavy (edit one of 150 small components; popup and options import them all)",
-        edits: EDITS,
-        extkitRunner: EXTKIT_CLI === DIST_CLI ? "dist/cli.js" : "src/cli.ts",
-        environment: { platform: process.platform, arch: process.arch, cpus: os.cpus().length, bunVersion: Bun.version },
-        firstBuildMs: first,
-        saveToRebuilt: stats(wall),
-        rebuildInternal: stats(internal),
-      },
-      null,
-      2,
-    ),
-  );
+  const saveToRebuilt: Record<string, ReturnType<typeof stats>> = {};
+  const rebuildInternal: Record<string, ReturnType<typeof stats>> = {};
+  for (const [name, target] of Object.entries(targets)) {
+    const wall: number[] = [];
+    const internal: number[] = [];
+    for (let i = 0; i < EDITS + 2; i++) {
+      await Bun.sleep(300); // let the watcher settle between saves
+      const before = builds.length;
+      const t0 = performance.now();
+      await appendFile(target, `// edit ${i}\n`);
+      await waitForBuilds(before + 1, 15_000);
+      if (i >= 2) {
+        wall.push(builds[before]!.at - t0);
+        internal.push(builds[before]!.internalMs);
+      }
+    }
+    saveToRebuilt[name] = stats(wall);
+    rebuildInternal[name] = stats(internal);
+  }
+  const result = {
+    fixture: "bench/fixture-heavy (one of 150 small components that popup and options import; the background script; a content script)",
+    edits: EDITS,
+    extkitRunner: EXTKIT_CLI === DIST_CLI ? "dist/cli.js" : "src/cli.ts",
+    environment: { platform: process.platform, arch: process.arch, cpus: os.cpus().length, bunVersion: Bun.version },
+    firstBuildMs: first,
+    saveToRebuilt,
+    rebuildInternal,
+  };
+  console.log(JSON.stringify(result, null, 2));
+  // The scheduled CI run (bench/ci.ts) reads this file.
+  if (process.env.BENCH_RESULTS_DIR) await Bun.write(join(process.env.BENCH_RESULTS_DIR, "dev-save.json"), JSON.stringify(result, null, 2) + "\n");
 } finally {
   proc.kill("SIGKILL");
   await reader.catch(() => {});

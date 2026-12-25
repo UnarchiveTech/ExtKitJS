@@ -637,7 +637,7 @@ async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes:
     if (typeof mappings === "string" && mappings && (await generated.exists())) {
       const text = await generated.text();
       perSource = outputBytesBySource(mappings, text);
-      outputTotal += text.length;
+      outputTotal += Buffer.byteLength(text); // bytes, like every other size here (a character can be several bytes)
     }
     if (!perSource && !Array.isArray(map.sourcesContent)) continue;
     maps++;
@@ -671,15 +671,25 @@ export async function explainSizeByPackage(expectedDir: string, actualDir: strin
   if (exp.outputTotal > 0) exp.bytes.set("(not mapped to a source)", Math.max(0, exp.outputTotal - attributed(exp.bytes)));
   if (act.outputTotal > 0) act.bytes.set("(not mapped to a source)", Math.max(0, act.outputTotal - attributed(act.bytes)));
   const names = new Set([...exp.bytes.keys(), ...act.bytes.keys()]);
-  const rows = [...names]
+  const all = [...names]
     .map((name) => {
       const e = exp.bytes.get(name) ?? 0;
       const a = act.bytes.get(name) ?? 0;
       return { name, expectedBytes: e, actualBytes: a, deltaBytes: a - e };
     })
     .filter((r) => r.deltaBytes !== 0)
-    .sort((x, y) => Math.abs(y.deltaBytes) - Math.abs(x.deltaBytes))
-    .slice(0, 12);
+    .sort((x, y) => Math.abs(y.deltaBytes) - Math.abs(x.deltaBytes));
+  const rows = all.slice(0, 12);
+  // The rest is one row, so the rows always add up to the whole difference in script size.
+  const rest = all.slice(12);
+  if (rest.length > 0) {
+    rows.push({
+      name: `(${rest.length} smaller differences)`,
+      expectedBytes: rest.reduce((n, r) => n + r.expectedBytes, 0),
+      actualBytes: rest.reduce((n, r) => n + r.actualBytes, 0),
+      deltaBytes: rest.reduce((n, r) => n + r.deltaBytes, 0),
+    });
+  }
   return { available: true, rows, expectedScriptBytes: exp.outputTotal, actualScriptBytes: act.outputTotal, note: "Bytes each package contributes to the output, from the source maps." };
 }
 

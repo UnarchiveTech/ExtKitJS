@@ -38,6 +38,7 @@ async function run(outDir: string): Promise<void> {
     ["frameworks", ["bun", "run", "bench/frameworks-vs-extkit.bench.ts", "--install"]],
     ["toolbox", ["bun", "run", "bench/toolbox-vs-extkit.bench.ts", "--install"]],
     ["case-studies", ["bun", "run", "bench/case-study.ts"]],
+    ["dev-save", ["bun", "run", "bench/rebuild.bench.ts"]],
   ];
   const errors: string[] = [];
   for (const [name, cmd] of suites) {
@@ -62,6 +63,7 @@ async function run(outDir: string): Promise<void> {
     frameworks: await readJson(join(out, "frameworks.json")),
     toolbox: await readJson(join(out, "toolbox.json")),
     caseStudies: await readJson(join(out, "case-studies.json")),
+    devSave: await readJson(join(out, "dev-save.json")),
   };
   const parsed = parseRun(runFile);
   const failures = [...errors, ...evaluateGates(parsed)];

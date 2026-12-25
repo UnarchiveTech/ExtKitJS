@@ -38,6 +38,7 @@ jobs:
           bun install
           bun install --cwd bench/fixture
           bun install --cwd bench/fixture-plasmo
+          bun install --cwd bench/fixture-heavy
           bun run build:cli
 
       # Installs and builds other tools' packages, so it gets no token and nothing it writes is trusted: the publish

@@ -42,6 +42,11 @@ function goodRun(over: Partial<CiRun> = {}): CiRun {
         { id: "vite-web-extension/vue-ts", original: { coldMs: [], error: "x" }, extkit: { coldMs: [110] } },
       ],
     },
+    devSave: {
+      fixture: "heavy",
+      saveToRebuilt: { component: { medianMs: 130, minMs: 110, maxMs: 150 }, contentScript: { medianMs: 140, minMs: 130, maxMs: 150 } },
+      rebuildInternal: { component: { medianMs: 55 }, contentScript: { medianMs: 70 } },
+    },
     ...over,
   };
 }
@@ -269,5 +274,39 @@ describe("benchmarks workflow", () => {
     }
     const pkg = JSON.parse(await readFile(join(import.meta.dir, "..", "package.json"), "utf8"));
     expect(pkg.scripts["bench:ci"]).toContain("bench/ci.ts");
+  });
+});
+
+describe("dev-save gate", () => {
+  test("a slow save fails the run and a missing measurement is named", () => {
+    const slow = goodRun({ devSave: { fixture: "f", saveToRebuilt: { contentScript: { medianMs: 1700, minMs: 1600, maxMs: 1800 } } } });
+    expect(evaluateGates(slow)).toEqual(["dev-save: saving a contentScript takes 1700 ms to rebuild; the ceiling is 300 ms"]);
+    expect(evaluateGates(goodRun({ devSave: undefined }))).toEqual(["dev-save: not measured"]);
+  });
+
+  test("the summary shows the table, and a malformed result is rejected", () => {
+    const run = goodRun();
+    const text = renderSummary(run, evaluateGates(run));
+    expect(text).toContain("## dev-save");
+    expect(text).toContain("| contentScript | 140 | 130 | 150 | 70 |");
+    expect(() => parseRun({ ...JSON.parse(JSON.stringify(run)), devSave: { fixture: "f", saveToRebuilt: { a: { medianMs: "x" } } } })).toThrow("malformed");
+    expect(parseRun(JSON.parse(JSON.stringify(run))).devSave?.saveToRebuilt["component"]?.medianMs).toBe(130);
+  });
+});
+
+describe("case studies in dev mode", () => {
+  const withDev = (dev: NonNullable<NonNullable<CiRun["caseStudies"]>["results"][number]["dev"]>) => {
+    const run = goodRun();
+    run.caseStudies!.results[0] = { ...run.caseStudies!.results[0]!, dev };
+    return run;
+  };
+  test("a project that cannot be built the way dev builds it, or whose manifest changes on a save, fails the run", () => {
+    expect(evaluateGates(withDev({ ok: true, firstMs: 80, rebuildMs: 20, manifestStable: true }))).toEqual([]);
+    expect(evaluateGates(withDev({ ok: false, error: "Multiple files share the same output path" }))).toEqual([
+      "case-studies: wxt/react does not build the way extkit dev builds it",
+    ]);
+    expect(evaluateGates(withDev({ ok: true, manifestStable: false }))).toEqual([
+      "case-studies: wxt/react gets a different manifest when one saved file is rebuilt",
+    ]);
   });
 });

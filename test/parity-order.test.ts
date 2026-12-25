@@ -159,3 +159,30 @@ test("optional permissions are compared", async () => {
   expect(report.permissions.removed).toEqual(["(optional) tabs"]);
   expect(report.hostPermissions.removed).toEqual(["(optional) https://a.com/*"]);
 });
+
+test("parity --why folds the packages beyond the first twelve into one row, and counts bytes not characters", async () => {
+  const { explainSizeByPackage } = await import("../src/quality/parity");
+  const exp = await mkdtemp(join(tmpdir(), "extkit-why3-exp-"));
+  const act = await mkdtemp(join(tmpdir(), "extkit-why3-act-"));
+  try {
+    // 15 packages, one line each; 14 are 1 byte bigger on the actual side (the first is equal); "é" is two bytes.
+    const lines = (n: number, pad: number) => Array.from({ length: n }, (_, i) => "x".repeat(pad + (i === 0 ? 1 : 0)) + "é").join("\n");
+    const sources = Array.from({ length: 15 }, (_, i) => `../node_modules/pkg${i}/i.js`);
+    // Each line maps to the next source: one segment per line, source index +1 each time.
+    const mappings = Array.from({ length: 15 }, (_, i) => (i === 0 ? "AAAA" : "ACAA")).join(";");
+    const map = JSON.stringify({ version: 3, sources, mappings });
+    await Bun.write(join(exp, "a.js"), lines(15, 4));
+    await Bun.write(join(exp, "a.js.map"), map);
+    await Bun.write(join(act, "a.js"), Array.from({ length: 15 }, () => "x".repeat(5) + "é").join("\n"));
+    await Bun.write(join(act, "a.js.map"), map);
+    const why = await explainSizeByPackage(exp, act);
+    expect(why.rows.length).toBe(13);
+    expect(why.rows.at(-1)!.name).toBe("(2 smaller differences)");
+    const sum = why.rows.reduce((n, r) => n + r.deltaBytes, 0);
+    expect(sum).toBe(why.actualScriptBytes! - why.expectedScriptBytes!);
+    expect(why.expectedScriptBytes).toBe(Buffer.byteLength(lines(15, 4)));
+  } finally {
+    await rm(exp, { recursive: true, force: true });
+    await rm(act, { recursive: true, force: true });
+  }
+});

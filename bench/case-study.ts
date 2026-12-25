@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { cp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { buildExtension } from "../src/build";
 import { loadConfig } from "../src/config";
 import { migrateCrxjsProject, migrateExtensionJsProject, migrateViteWebExtProject } from "../src/migrate/extensionjs-migrate";
 import { migratePlasmoProject } from "../src/compat/plasmo";
@@ -59,6 +60,8 @@ export interface CaseResult {
   migration?: { actions: number; warnings: string[]; ms: number };
   extkit?: { coldMs: number[]; stats: DirStats; error?: string };
   manifest?: ManifestDiff;
+  /** The same project built the way `extkit dev` builds it, then rebuilt after one saved file. */
+  dev?: { ok: boolean; firstMs?: number; rebuildMs?: number; manifestStable?: boolean; error?: string };
 }
 
 const bin = (dir: string, name: string) => join(dir, "node_modules", ".bin", name);
@@ -138,6 +141,31 @@ async function runCase(c: Case): Promise<CaseResult> {
     if (originalManifest) result.manifest = diffManifests(originalManifest, readManifest(cfg.outDir));
   } catch (e) {
     result.extkit = { coldMs: [], stats: { files: 0, bytes: 0 }, error: failure(e) };
+  }
+
+  // 4. `extkit dev`: its build differs from `extkit build` (stable chunk names, the reload client), and a project that
+  // builds fine can still fail there. Build it that way, then save one file and rebuild from the cache.
+  if (result.extkit && !result.extkit.error) {
+    try {
+      const sessionCache = {};
+      const devOptions = { devReloadPort: 5173, sessionCache } as const;
+      let t = performance.now();
+      const first = await buildExtension(dir, devOptions);
+      const firstMs = Math.round(performance.now() - t);
+      const manifestBefore = await Bun.file(first.manifestPath).text();
+      const saved = first.entrypoints.find((e) => e.inputPath.startsWith(dir) && /\.[cm]?[tj]sx?$/.test(e.inputPath))?.inputPath;
+      let rebuildMs: number | undefined;
+      let manifestStable: boolean | undefined;
+      if (saved) {
+        t = performance.now();
+        const second = await buildExtension(dir, { ...devOptions, changedFiles: [saved] });
+        rebuildMs = Math.round(performance.now() - t);
+        manifestStable = (await Bun.file(second.manifestPath).text()) === manifestBefore;
+      }
+      result.dev = { ok: true, firstMs, ...(rebuildMs === undefined ? {} : { rebuildMs }), ...(manifestStable === undefined ? {} : { manifestStable }) };
+    } catch (e) {
+      result.dev = { ok: false, error: failure(e) };
+    }
   }
   return result;
 }

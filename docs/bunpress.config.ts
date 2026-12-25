@@ -4,7 +4,20 @@ import { join } from "node:path";
 const pkgPath = join(import.meta.dir, "..", "package.json");
 const docsPkgPath = join(import.meta.dir, "package.json");
 // A deploy that is not built from a committed version (a canary is numbered by CI, after the commit) sets this.
-const envVersion = process.env.EXTKIT_DOCS_VERSION?.trim();
+// A host that builds the docs by itself (the live site is built by Cloudflare, not by a workflow here) sets nothing, so the
+// newest published version comes from the npm registry. Offline or on a registry error, the committed version is used.
+async function latestPublishedVersion(): Promise<string | undefined> {
+  if (process.env.EXTKIT_DOCS_OFFLINE === "1") return undefined;
+  try {
+    const res = await fetch("https://registry.npmjs.org/extkitjs/latest", { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return undefined;
+    const version = ((await res.json()) as { version?: unknown }).version;
+    return typeof version === "string" && /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version) ? version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const envVersion = process.env.EXTKIT_DOCS_VERSION?.trim() || (await latestPublishedVersion());
 const pkgVersion: string = envVersion
   ? envVersion
   : existsSync(pkgPath)
