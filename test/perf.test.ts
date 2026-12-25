@@ -25,8 +25,9 @@ test("runPerf measures both builds the given number of times and formats one rep
       return dir.includes("baseline") ? { backgroundMs: 10, pageMs: 50, page: "popup" } : { backgroundMs: 15, pageMs: 50, page: "popup" };
     },
   });
-  expect(calls.filter((d) => d.endsWith("/actual"))).toHaveLength(3);
-  expect(calls.filter((d) => d.endsWith("/baseline"))).toHaveLength(3);
+  // A resolved path ends in a backslash-separated name on Windows.
+  expect(calls.filter((d) => /[\\/]actual$/.test(d))).toHaveLength(3);
+  expect(calls.filter((d) => /[\\/]baseline$/.test(d))).toHaveLength(3);
   const text = formatPerfReport(report);
   expect(text).toContain("background against baseline: 10.0 ms -> 15.0 ms (+5.0 ms, +50%)");
   expect(text).toContain("popup load: 50.0 ms");
