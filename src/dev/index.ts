@@ -1,3 +1,4 @@
+import { createChangeFilter } from "./change-filter";
 import { describeError } from "../cli/help";
 import { existsSync, statSync, watch } from "node:fs";
 import { planDevReload } from "./plan";
@@ -106,6 +107,8 @@ export function shouldIgnoreDevFile(normalizedPath: string): boolean {
   return (
     norm.includes(".__extkit_stage_") ||
     norm.includes(".__extkit_prev_") ||
+    // The config is evaluated through a short-lived file next to it; its creation and removal are not edits.
+    /(?:^|\/)\.extkit-eval-[^/]*\.cjs$/.test(norm) ||
     // Windows also reports the folder itself ("dist") when something inside it changes. Rebuilding for that rewrites
     // the folder and reports it again, round and round.
     norm === "dist" ||
@@ -140,7 +143,8 @@ export function formatBuildErrorSummary(err: unknown): string {
   return parts.length > 0 ? `${parts.join(" | ")}\n\n${raw}` : raw;
 }
 
-function formatDevSaveSummary(
+/** One line per save: what was saved, what was rebuilt, how many passes were reused, and why the browser reloaded the way it did. */
+export function formatDevSaveSummary(
   changedFile: string | undefined,
   result: BuildResult,
   change: ReturnType<typeof classifyDevChange>,
@@ -150,13 +154,16 @@ function formatDevSaveSummary(
     return `[extkit dev] built in ${result.durationMs}ms -> ${result.outDir}`;
   }
   const label = change.target ?? "extension";
-  const skipped = result.stageTimings?.skippedPasses ?? [];
-  const skipNote =
-    skipped.length > 0
-      ? ` · skipped ${skipped.slice(0, 3).join(", ")}${skipped.length > 3 ? ` (+${skipped.length - 3})` : ""}`
-      : "";
+  const skipped = new Set(result.stageTimings?.skippedPasses ?? []);
+  const rebuilt = Object.keys(result.stageTimings?.passes ?? {}).filter((p) => !skipped.has(p));
+  const passNote =
+    rebuilt.length > 0
+      ? ` · rebuilt ${rebuilt.join(", ")}${skipped.size > 0 ? ` (reused ${skipped.size})` : ""}`
+      : skipped.size > 0
+        ? ` · nothing rebuilt (reused ${skipped.size})`
+        : "";
   const why = reason ? ` · ${change.kind.replace("-reload", "")} reload: ${reason}` : "";
-  return `[extkit dev] ${label} updated · ${result.durationMs}ms${skipNote}${why} -> ${result.outDir}`;
+  return `[extkit dev] ${label} updated · ${result.durationMs}ms · saved ${changedFile}${passNote}${why} -> ${result.outDir}`;
 }
 
 export async function startDevServer(
@@ -639,8 +646,9 @@ export async function startDevServer(
 
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   const pendingChangedFiles = new Set<string>();
+  const isRealEdit = createChangeFilter();
 
-  watcher = watch(config.rootDir, { recursive: true }, (_event, filename) => {
+  watcher = watch(config.rootDir, { recursive: true }, (event, filename) => {
     if (!filename) return;
     const normalized = filename.replaceAll("\\", "/");
     const absOut = resolve(activeOutDir);
@@ -650,6 +658,7 @@ export async function startDevServer(
     ) {
       return;
     }
+    if (!isRealEdit(resolve(config.rootDir, normalized), event)) return;
     pendingChangedFiles.add(normalized);
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {

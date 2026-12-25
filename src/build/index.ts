@@ -348,7 +348,15 @@ export async function buildExtension(
     runBatchedClassicContent(),
     Promise.all(unlistedJsEntries.map(runUnlistedPass)),
   ]);
-  state.contentOutputs.push(...sharedContent, ...parallelContent, ...batchedContent);
+  // Discovery order, whichever pass built each script. A rebuild splits the scripts into passes differently from the
+  // first build (to reuse earlier output), and the manifest order must not follow that: it changes what runs first on a
+  // page, and a different manifest makes `dev` reload the whole extension instead of just the content script.
+  const discoveryIndex = new Map(contentEntries.map((e, i) => [e.name, i]));
+  state.contentOutputs.push(
+    ...[...sharedContent, ...parallelContent, ...batchedContent].sort(
+      (a, b) => (discoveryIndex.get(a.entry.name) ?? 0) - (discoveryIndex.get(b.entry.name) ?? 0),
+    ),
+  );
   passesMs = Math.round((performance.now() - tPassesStart) * 100) / 100;
 
   // Pass 3B / 3C: bundle collected ?worker and ?script entrypoints
