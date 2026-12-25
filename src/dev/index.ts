@@ -345,6 +345,8 @@ export async function startDevServer(
 
   let pendingChecks: Promise<unknown> = Promise.resolve();
 
+  // False until one build has finished: a failure before that has no "last good build" to fall back on.
+  let hasGoodBuild = false;
   const rebuild = (changed?: string | string[]) => {
     const changedList = Array.isArray(changed) ? changed : changed ? [changed] : [];
     const primaryChanged = changedList.length === 1 ? changedList[0] : undefined;
@@ -365,6 +367,7 @@ export async function startDevServer(
         });
         if (result.checksDone) pendingChecks = result.checksDone;
         activeOutDir = result.outDir;
+        hasGoodBuild = true;
         lastBuildError = undefined;
         lastBuildSummary = {
           durationMs: result.durationMs,
@@ -465,7 +468,11 @@ export async function startDevServer(
         }
       } catch (err) {
         lastBuildError = formatBuildErrorSummary(err);
-        console.error("[extkit dev] rebuild error (serving last good build):\n" + lastBuildError);
+        console.error(
+          (hasGoodBuild
+            ? "[extkit dev] rebuild error (serving last good build):\n"
+            : "[extkit dev] the first build failed, so there is nothing to serve yet. Fix the error and save a file:\n") + lastBuildError,
+        );
       }
     });
     buildChain = run.catch(() => {});

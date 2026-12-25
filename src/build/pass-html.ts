@@ -112,8 +112,9 @@ export async function runHtmlPass(ctx: BuildPassContext, input: HtmlPassInput): 
       plugins: filterPluginsForFormat([createDepTrackerPlugin(deps), ...clientPlugins], "esm", "html"),
       naming: {
         entry: allInBuildRoot ? "[dir]/[name].[ext]" : "[name].[ext]",
-        chunk: devReloadPort ? "chunks/[name].[ext]" : "chunks/[name]-[hash].[ext]",
-        asset: devReloadPort ? "assets/[name].[ext]" : "assets/[name]-[hash].[ext]",
+        // Hashed in dev too: two modules with the same file name (locales/ar.json and locales/background/ar.json, several index.ts) would share one output path.
+        chunk: "chunks/[name]-[hash].[ext]",
+        asset: "assets/[name]-[hash].[ext]",
       },
       define: {
         ...envDefine,

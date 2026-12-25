@@ -86,8 +86,9 @@ if (typeof (Mod as any).default === "function") {
     plugins: filterPluginsForFormat(clientPlugins, "iife", "html"),
     naming: {
       entry: "[dir]/[name].[ext]",
-      chunk: devReloadPort ? "chunks/[name].[ext]" : "chunks/[name]-[hash].[ext]",
-      asset: devReloadPort ? "assets/[name].[ext]" : "assets/[name]-[hash].[ext]",
+      // Hashed in dev too: two modules with the same file name (locales/ar.json and locales/background/ar.json, several index.ts) would share one output path.
+        chunk: "chunks/[name]-[hash].[ext]",
+      asset: "assets/[name]-[hash].[ext]",
     },
     define: {
       ...envDefine,
