@@ -69,8 +69,8 @@ export async function testCommand(rootDir: string): Promise<string[]> {
   return real ? [process.execPath, "run", "test"] : [process.execPath, "test"];
 }
 
-async function spawnBunTest(rootDir: string, timeoutMs: number): Promise<{ code: number; output: string; timedOut: boolean }> {
-  const proc = Bun.spawn(await testCommand(rootDir), { cwd: rootDir, stdout: "pipe", stderr: "pipe", env: { ...process.env, CI: "1" } });
+export async function spawnBunTest(rootDir: string, timeoutMs: number): Promise<{ code: number; output: string; timedOut: boolean }> {
+  const proc = Bun.spawn(await testCommand(rootDir), { cwd: rootDir, stdout: "pipe", stderr: "pipe", env: { ...process.env, CI: "1", NODE_ENV: "test" } });
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;

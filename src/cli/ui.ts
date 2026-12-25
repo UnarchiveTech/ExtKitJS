@@ -352,6 +352,9 @@ export function formatSizeCauses(report: SizeCauseReport): string {
   const lines = ["", "  Size difference by package (actual against expected):"];
   for (const r of report.rows) lines.push(`    ${kb(r.deltaBytes).padStart(10)}  ${r.name}${r.expectedBytes === 0 ? " (only in actual)" : r.actualBytes === 0 ? " (only in expected)" : ""}`);
   if (report.rows.length === 0) lines.push("    none: both builds contain the same source per package");
+  if (report.expectedScriptBytes !== undefined && report.actualScriptBytes !== undefined) {
+    lines.push(`  Scripts with a source map: ${(report.expectedScriptBytes / 1024).toFixed(0)} KB expected, ${(report.actualScriptBytes / 1024).toFixed(0)} KB actual (${kb(report.actualScriptBytes - report.expectedScriptBytes)}). The rows above are the biggest shares of that difference; they can also add up to more than it, where one package grew and another shrank.`);
+  }
   lines.push(`  ${report.note}`);
   return lines.join("\n");
 }

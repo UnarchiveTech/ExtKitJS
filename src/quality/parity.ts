@@ -602,15 +602,20 @@ export interface SizeCauseReport {
   /** False when a side has no source maps, so sizes cannot be told apart by package. */
   available: boolean;
   rows: SizeCauseRow[];
+  /** Total size of the scripts that have a source map, on each side; the rows add up to the difference of these. */
+  expectedScriptBytes?: number;
+  actualScriptBytes?: number;
   note: string;
 }
 
 /** Bytes per package in the output, read from the `.map` files in a build folder. */
-async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes: Map<string, number> }> {
+async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes: Map<string, number>; outputTotal: number }> {
   const bytes = new Map<string, number>();
   let maps = 0;
-  if (!existsSync(dir)) return { maps, bytes };
-  for await (const rel of new Bun.Glob("**/*.map").scan({ cwd: dir, onlyFiles: true })) {
+  let outputTotal = 0;
+  if (!existsSync(dir)) return { maps, bytes, outputTotal };
+  // JavaScript only: a `.css.map` is not part of what a package adds to the scripts.
+  for await (const rel of new Bun.Glob("**/*.{js,mjs,cjs}.map").scan({ cwd: dir, onlyFiles: true })) {
     let map: { sources?: string[]; sourcesContent?: Array<string | null> };
     try {
       map = JSON.parse(await Bun.file(join(dir, rel)).text());
@@ -624,7 +629,9 @@ async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes:
     const mappings = (map as { mappings?: string }).mappings;
     let perSource: Map<number, number> | undefined;
     if (typeof mappings === "string" && mappings && (await generated.exists())) {
-      perSource = outputBytesBySource(mappings, await generated.text());
+      const text = await generated.text();
+      perSource = outputBytesBySource(mappings, text);
+      outputTotal += text.length;
     }
     if (!perSource && !Array.isArray(map.sourcesContent)) continue;
     maps++;
@@ -635,7 +642,7 @@ async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes:
       bytes.set(name, (bytes.get(name) ?? 0) + size);
     });
   }
-  return { maps, bytes };
+  return { maps, bytes, outputTotal };
 }
 
 /**
@@ -652,6 +659,11 @@ export async function explainSizeByPackage(expectedDir: string, actualDir: strin
       note: `No source maps in the ${missing} build, so sizes cannot be split by package. Build both with source maps (extkit: sourcemap: "linked" in extkit.config; WXT: set vite: () => ({ build: { sourcemap: true } }) in wxt.config.ts), then run this again.`,
     };
   }
+  // Output no mapping points at (wrappers, generated names, helpers) is shown as its own row, so the rows add up to the
+  // real difference in script size and the two builds can be compared fairly even when their maps are mapped differently.
+  const attributed = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+  if (exp.outputTotal > 0) exp.bytes.set("(not mapped to a source)", Math.max(0, exp.outputTotal - attributed(exp.bytes)));
+  if (act.outputTotal > 0) act.bytes.set("(not mapped to a source)", Math.max(0, act.outputTotal - attributed(act.bytes)));
   const names = new Set([...exp.bytes.keys(), ...act.bytes.keys()]);
   const rows = [...names]
     .map((name) => {
@@ -662,7 +674,7 @@ export async function explainSizeByPackage(expectedDir: string, actualDir: strin
     .filter((r) => r.deltaBytes !== 0)
     .sort((x, y) => Math.abs(y.deltaBytes) - Math.abs(x.deltaBytes))
     .slice(0, 12);
-  return { available: true, rows, note: "Bytes each package contributes to the output, from the source maps." };
+  return { available: true, rows, expectedScriptBytes: exp.outputTotal, actualScriptBytes: act.outputTotal, note: "Bytes each package contributes to the output, from the source maps." };
 }
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

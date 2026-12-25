@@ -109,3 +109,28 @@ test("outputBytesBySource counts what each source adds to the output, not the si
   expect(bytes.get(0)).toBe(5 + 8);
   expect(bytes.get(1)).toBe(7);
 });
+
+test("parity --why shows output that no mapping points at, so the rows add up to the script size", async () => {
+  const { explainSizeByPackage } = await import("../src/quality/parity");
+  const exp = await mkdtemp(join(tmpdir(), "extkit-why2-exp-"));
+  const act = await mkdtemp(join(tmpdir(), "extkit-why2-act-"));
+  try {
+    // The first line is mapped to source 0; the second line has no mapping.
+    const map = (sources: string[], mappings: string) => JSON.stringify({ version: 3, sources, mappings });
+    await Bun.write(join(exp, "a.js"), "x".repeat(10) + "\n" + "z".repeat(9));
+    await Bun.write(join(exp, "a.js.map"), map(["../node_modules/lib/i.js"], "AAAA"));
+    // The same script with a longer unmapped second line: only the unmapped part grew.
+    await Bun.write(join(act, "a.js"), "x".repeat(10) + "\n" + "z".repeat(19));
+    await Bun.write(join(act, "a.js.map"), map(["../node_modules/lib/i.js"], "AAAA"));
+    // A css map next to it is not counted as script bytes.
+    await Bun.write(join(act, "a.css"), "y".repeat(500));
+    await Bun.write(join(act, "a.css.map"), map(["../src/a.css"], "AAAA"));
+    const why = await explainSizeByPackage(exp, act);
+    expect(why.expectedScriptBytes).toBe(20);
+    expect(why.actualScriptBytes).toBe(30);
+    expect(why.rows).toEqual([{ name: "(not mapped to a source)", expectedBytes: 10, actualBytes: 20, deltaBytes: 10 }]);
+  } finally {
+    await rm(exp, { recursive: true, force: true });
+    await rm(act, { recursive: true, force: true });
+  }
+});

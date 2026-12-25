@@ -21,8 +21,13 @@ export function summarizeVerification(verification: VerifyMigrationResult, loop?
   if (!built) problems.push(`The build failed: ${first(verification.errors[0] ?? "no reason given")}`);
 
   if (verification.parity) {
-    const ok = verification.parity.compatible;
-    checks.push({ name: "parity with the old output", status: ok ? "pass" : "fail", ...(ok ? {} : { note: first(verification.parity.summary[0] ?? "differences found") }) });
+    const ok = verification.parity.runtimeCompatible;
+    const bundlerOnly = ok && !verification.parity.compatible;
+    checks.push({
+      name: "parity with the old output",
+      status: ok ? "pass" : "fail",
+      ...(ok ? (bundlerOnly ? { note: verification.parity.background.note ?? "only bundler differences, such as the background as a module" } : {}) : { note: first(verification.parity.summary[0] ?? "differences found") }),
+    });
     if (!ok) problems.push(`The build differs from the old output: ${verification.parity.summary.slice(0, 3).join("; ")}`);
   } else {
     checks.push({ name: "parity with the old output", status: "skipped", note: "no earlier build output to compare with" });

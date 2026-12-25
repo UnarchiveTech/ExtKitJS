@@ -70,3 +70,35 @@ test("the project's own test script is what runs, not plain bun test", async () 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a bundler-only parity difference (background as a module) does not fail the verdict", () => {
+  const parity = {
+    compatible: false,
+    runtimeCompatible: true,
+    background: { match: false, note: "Expected ESM bundler difference" },
+    summary: ["Parity: RUNTIME COMPATIBLE (expected bundler diffs)"],
+  } as unknown as NonNullable<VerifyMigrationResult["parity"]>;
+  const v = summarizeVerification({ ...built, parity }, loop());
+  expect(v.passed).toBe(true);
+  expect(v.checks.find((c) => c.name === "parity with the old output")).toMatchObject({ status: "pass", note: "Expected ESM bundler difference" });
+});
+
+test("the project's tests run with NODE_ENV=test even when this process was left at production", async () => {
+  const { spawnBunTest } = await import("../src/mcp/agent-loop");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "extkit-testenv-"));
+  const previous = process.env.NODE_ENV;
+  try {
+    await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "t" }));
+    await Bun.write(join(dir, "env.test.ts"), `import { test, expect } from "bun:test";\ntest("env", () => { expect(process.env.NODE_ENV).toBe("test"); });\n`);
+    process.env.NODE_ENV = "production";
+    const res = await spawnBunTest(dir, 30_000);
+    expect(res.code).toBe(0);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+    await rm(dir, { recursive: true, force: true });
+  }
+});

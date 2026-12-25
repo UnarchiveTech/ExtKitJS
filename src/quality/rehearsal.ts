@@ -633,7 +633,8 @@ export async function verifyMigration(
     const wxtOut = join(absRoot, ".output", `${browser}-mv${mv}`);
     if (existsSync(join(wxtOut, "manifest.json"))) {
       parity = await compareBuildOutputs(wxtOut, built.outDir);
-      if (!parity.compatible) {
+      // A difference that only comes from the bundler (the background as a module, for example) does not break the extension.
+      if (!parity.runtimeCompatible) {
         errors.push(...parity.summary);
       }
     }
