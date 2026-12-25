@@ -207,7 +207,7 @@ export async function loadConfig(
   );
   const userManifest =
     typeof effectiveConfig.manifest === "function"
-      ? effectiveConfig.manifest({ browser, manifestVersion, mode, vendorVersion })
+      ? effectiveConfig.manifest({ browser, manifestVersion, mode, command: mode === "development" ? "serve" : "build", vendorVersion })
       : (effectiveConfig.manifest ?? {});
   const resolvedManifest = isPlasmoProject(absRoot)
     ? { ...readPlasmoPackageManifest(absRoot), ...userManifest }

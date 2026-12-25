@@ -893,7 +893,7 @@ test("P0/P1 fixes: init prepare+guard, CLI flag validation, secure storage migra
   }
 });
 
-test("standalone WXT migrate: no node_modules/extkit, .svelte + wxt/utils/storage rewrites, multi-browser manifest(env), no localhost leak, and flattened HTML", async () => {
+test("standalone WXT migrate: no node_modules/extkit, .svelte + wxt/utils/storage rewrites, multi-browser manifest(env) kept as written (dev-only entry out of production builds), and flattened HTML", async () => {
   const { migrateWxtProject } = await import("../src/index");
   const tmpDir = join(import.meta.dir, ".tmp-wxt-standalone-migrate");
   await rm(tmpDir, { recursive: true, force: true });
@@ -937,7 +937,9 @@ console.log(browser, storage);
 
     const cfgText = await Bun.file(join(tmpDir, "extkit.config.ts")).text();
     expect(cfgText).not.toContain('from "extkitjs"');
-    expect(cfgText).not.toContain("localhost");
+    // The function is copied as written: the dev-only entry stays, and the production build below still leaves it out.
+    expect(cfgText).toContain("localhost");
+    expect(cfgText).toContain("process.env.NODE_ENV");
 
     const svelteText = await Bun.file(join(tmpDir, "entrypoints", "View.svelte")).text();
     expect(svelteText).not.toContain("wxt/browser");

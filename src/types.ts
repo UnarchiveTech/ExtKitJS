@@ -11,6 +11,8 @@ export interface ManifestEnv {
   browser: BrowserTarget;
   manifestVersion: ManifestVersion;
   mode: BuildMode;
+  /** "serve" while `extkit dev` runs, "build" otherwise: the same values WXT passes, so a migrated manifest function keeps working. */
+  command?: "build" | "serve";
   vendorVersion?: string | undefined;
 }
 

@@ -9,6 +9,7 @@ import { packedLocalesPlugin } from "../frameworks";
 import { prepareProject } from "../project/prepare";
 import type { ExtkitConfig, ExtkitPlugin } from "../types";
 import { mapWxtModules, renderModules, type WxtModuleMapping } from "../compat/wxt-modules";
+import { extractManifestSource } from "./wxt-config-source";
 import { DEFAULT_OUT_ROOT } from "../build/out-dir";
 
 const WXT_CONFIG_FILES = [
@@ -265,7 +266,22 @@ export async function migrateWxtProject(
     if (wxtCfg.srcDir) serialized.srcDir = wxtCfg.srcDir;
     if (wxtCfg.alias) serialized.alias = wxtCfg.alias;
     let dynamicManifestCode: string | undefined;
-    if (typeof wxtCfg.manifest === "object" && wxtCfg.manifest) {
+    let manifestPreamble: string[] = [];
+    // A manifest that is a function, or reads process.env or a constant, is copied as written. Running it here and
+    // writing down what it returned would fix `version`, drop the dev-only entries and lose the per-browser switches.
+    const wxtConfigName = WXT_CONFIG_FILES.find((f) => existsSync(join(absRoot, f)));
+    const manifestSource = wxtConfigName
+      ? extractManifestSource(await readFile(join(absRoot, wxtConfigName), "utf8").catch(() => ""), wxtConfigName)
+      : undefined;
+    if (manifestSource) {
+      dynamicManifestCode = manifestSource.expression;
+      manifestPreamble = manifestSource.preamble;
+      if (manifestSource.droppedWxtNames.length > 0) {
+        warnings.push(
+          `The manifest in ${wxtConfigName} uses ${manifestSource.droppedWxtNames.join(", ")} from wxt. It was copied as written; replace those types with ManifestEnv from "extkitjs" (or remove them).`,
+        );
+      }
+    } else if (typeof wxtCfg.manifest === "object" && wxtCfg.manifest) {
       serialized.manifest = wxtCfg.manifest;
     } else if (typeof wxtCfg.manifest === "function") {
       try {
@@ -296,6 +312,9 @@ export async function migrateWxtProject(
         }
       } catch {
         warnings.push("Dynamic wxt.config.ts manifest() threw during static evaluation; review extkit.config.ts.");
+      }
+      {
+        warnings.push("The manifest() in wxt.config could not be copied as written, so extkit.config.ts holds what it returned when you migrated: check version, dev-only permissions and per-browser differences.");
       }
     }
     let shouldPackLocales = false;
@@ -392,7 +411,7 @@ export async function migrateWxtProject(
       : (shouldPackLocales || mappedModules.length > 0) && hasLocalFramework
         ? `{\n  ${extraPluginEntry}${Object.entries(serialized).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v, null, 2)}`).join(",\n  ")}\n}`
         : JSON.stringify(serialized, null, 2);
-    const configCode = `${header}export default defineConfig(${body});\n`;
+    const configCode = `${header}${manifestPreamble.length > 0 ? `${manifestPreamble.join("\n")}\n\n` : ""}export default defineConfig(${body});\n`;
     actions.push({
       kind: "create",
       to: configOut,
@@ -411,11 +430,22 @@ export async function migrateWxtProject(
     ? join(absRoot, "src")
     : absRoot;
   const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,svelte,vue,d.ts}");
+  // `from "wxt/x"`, `import("wxt/x")`, `require("wxt/x")` and the test mocks of it: mock.module (bun:test), vi.mock and
+  // vi.importActual (vitest), jest.mock and jest.requireActual. A mock left on "wxt/browser" would stop replacing the
+  // module the source now imports.
   const wxtImportTargetRe =
-    /(from\s+|import\s*\(\s*)(["'])wxt\/(?:browser|storage|sandbox|client|utils\/(?:storage|define-background|define-content-script|define-unlisted-script|inject-script|content-script-context))\2/g;
-  for (const rel of await scanSorted(glob, { cwd: scanRoot, onlyFiles: true })) {
+    /(from\s+|import\s*\(\s*|\brequire\s*\(\s*|\b(?:mock|doMock|unmock|importActual|importMock|requireActual|requireMock)(?:\.module)?\s*\(\s*)(["'])wxt\/(?:browser|storage|sandbox|client|utils\/(?:storage|define-background|define-content-script|define-unlisted-script|inject-script|content-script-context))\2/g;
+  // Sources, plus test folders next to src/ (tests that mock wxt/* live there as often as beside the code).
+  const scanFiles: Array<{ full: string; rel: string }> = [];
+  for (const rel of await scanSorted(glob, { cwd: scanRoot, onlyFiles: true })) scanFiles.push({ full: join(scanRoot, rel), rel });
+  if (scanRoot !== absRoot) {
+    for (const dir of ["test", "tests", "__tests__", "e2e"]) {
+      if (!existsSync(join(absRoot, dir))) continue;
+      for (const rel of await scanSorted(glob, { cwd: join(absRoot, dir), onlyFiles: true })) scanFiles.push({ full: join(absRoot, dir, rel), rel: `${dir}/${rel}` });
+    }
+  }
+  for (const { full, rel } of scanFiles) {
     if (rel.includes("node_modules") || rel.startsWith(".") || rel.endsWith("config.ts")) continue;
-    const full = join(scanRoot, rel);
     const raw = await readFile(full, "utf8");
     const rewritten = raw.replace(wxtImportTargetRe, '$1"extkitjs/client"');
     if (rewritten !== raw) {

@@ -45,6 +45,8 @@ bunx extkit dev --open
 Most WXT projects work almost identically in `extkit`:
 
 * **Check before migrating (optional):** Run `bunx extkit check-wxt .` to spot any Vite-only plugins and see 1-to-1 Bun equivalents.
+* **Your `manifest` function is copied as you wrote it.** A `manifest` that is a function, or that reads `process.env` or a constant, goes into `extkit.config.ts` unchanged, together with the constants and imports it uses. Your `version` from `process.env.VERSION_OVERRIDE`, the dev-only `localhost` permissions (`env.command === "serve"` works, as in WXT) and the per-browser switches are decided when you build, not when you migrate. Types imported from `wxt` are not copied; the report lists them, so swap them for `ManifestEnv` from `extkitjs`.
+* **Test mocks follow the imports.** `mock.module("wxt/browser")`, `vi.mock`, `jest.mock`, `vi.importActual` and `require("wxt/...")` are rewritten like `import` lines, in `src/` and in `test/`, `tests/`, `__tests__/` and `e2e/` next to it.
 * **`wxt.config.ts` & `entrypoints/`:** Kept compatible (`manifest`, `modules`, `hooks`, `publicDir`, `entrypointsDir`, `filterEntrypoints`, `outDirTemplate`, `webExt`).
 * **Shadow DOM UI (`createShadowRootUi`):** Both WXT's `(ctx, options)` and `extkit`'s `(options)` signatures are supported. For `cssInjectionMode: "ui"`, import CSS with `?inline` and pass it via `css`:
 
