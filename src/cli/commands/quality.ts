@@ -9,6 +9,9 @@ import { join, resolve } from "node:path";
 import { loadConfig } from "../../config";
 import { formatLoopReport, runAgentLoop } from "../../mcp/agent-loop";
 import { rehearseMigration, rehearseUpgrade, runSmokeCheck } from "../../quality/rehearsal";
+import { explainSizeByPackage } from "../../quality/parity";
+import { formatPerfReport, runPerf } from "../../quality/perf";
+import { formatSizeCauses } from "../ui";
 import { runDoctor } from "../../quality/doctor";
 import type { CliContext } from "./context";
 
@@ -73,7 +76,9 @@ export async function runParity(ctx: CliContext): Promise<void> {
   const actualDir =
     positionals[1] ?? (await loadConfig(process.cwd(), { browser, manifestVersion })).outDir;
   const report = await compareBuildOutputs(expectedDir, actualDir);
-  printReport(report, json, (data, ansi) => formatParityReport(data, ansi));
+  // --why: which packages account for the size difference (needs source maps in both builds).
+  const why = ctx.why ? await explainSizeByPackage(expectedDir, actualDir) : undefined;
+  printReport(why ? { ...report, why } : report, json, (data, ansi) => formatParityReport(data, ansi) + (why ? formatSizeCauses(why) : ""));
   if (!report.compatible) process.exit(1);
   return;
 }
@@ -125,7 +130,7 @@ export async function runSmoke(ctx: CliContext): Promise<void> {
   const builtDir = existsSync(join(targetDir, "manifest.json"))
     ? targetDir
     : (await buildExtension(targetDir, { browser, manifestVersion })).outDir;
-  const smoke = await runSmokeCheck(builtDir, { browser, headed: ctx.headed });
+  const smoke = await runSmokeCheck(builtDir, { browser, headed: ctx.headed, urls: ctx.smokeUrls, hostMap: ctx.hostMap });
   printReport(smoke, json, (data, ansi) => formatSmokeReport(data, ansi));
   if (!smoke.passed) process.exit(1);
   return;
@@ -137,4 +142,14 @@ export async function runVerifyDeterminism(ctx: CliContext): Promise<void> {
   printReport(det, json, (data, ansi) => formatDeterminismReport(data, ansi));
   if (!det.deterministic) process.exit(1);
   return;
+}
+
+/** `extkit perf [dir] [--baseline <dir>] [--runs n]`: startup timing of a build, against a baseline build. */
+export async function runPerfCommand(ctx: CliContext): Promise<void> {
+  const { targetDir, browser, manifestVersion, json } = ctx;
+  const builtDir = existsSync(join(targetDir, "manifest.json"))
+    ? targetDir
+    : (await buildExtension(targetDir, { browser, manifestVersion })).outDir;
+  const report = await runPerf(builtDir, { baseline: ctx.baselinePath, runs: ctx.perfRuns, browser });
+  printReport(report, json, (data) => formatPerfReport(data));
 }

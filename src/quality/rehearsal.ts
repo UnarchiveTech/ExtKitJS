@@ -675,6 +675,68 @@ export interface SmokeCheckResult {
   popupJsBytes: number;
   popupCssBytes: number;
   fixture: BrowserFixtureResult;
+  /** One entry per `--url`: did the manifest cover the page, and did a content script run there. */
+  urls?: SmokeUrlCheck[];
+}
+
+export interface SmokeUrlCheck {
+  url: string;
+  /** A content script in the manifest applies to this URL. */
+  covered: boolean;
+  /** "yes": a content script ran. "no": the page loaded and none ran. "unknown": the page did not load, or the script runs in the page world. */
+  injected: "yes" | "no" | "unknown";
+  passed: boolean;
+  note: string;
+}
+
+/**
+ * Opens `url` in Chrome with the extension loaded and says whether a content script ran there. `hostMap` sends a host name
+ * to another address (`app.example.com` -> `127.0.0.1:4000`), so a page served from this computer can stand in for a site.
+ */
+export async function checkContentScriptOnUrl(
+  dir: string,
+  url: string,
+  options: { hostMap?: Record<string, string>; headed?: boolean; browser?: BrowserTarget; waitMs?: number } = {},
+): Promise<SmokeUrlCheck> {
+  const browser = options.browser ?? "chrome";
+  const manifest = (await Bun.file(join(dir, "manifest.json")).json()) as RehearsalManifest;
+  const scripts = contentScriptsCovering(manifest, url);
+  if (scripts.length === 0) {
+    return { url, covered: false, injected: "no", passed: false, note: "no content script in the manifest matches this URL, so nothing would run there" };
+  }
+  if (browser === "firefox") {
+    return { url, covered: true, injected: "unknown", passed: true, note: "the manifest covers this URL; running pages is checked in Chrome only" };
+  }
+  const rules = Object.entries(options.hostMap ?? {}).map(([host, to]) => `MAP ${host} ${to}`).join(",");
+  const profileDir = await mkdtemp(join(tmpdir(), "extkit-smoke-url-"));
+  let launched: Awaited<ReturnType<typeof launchExtensionBrowser>> | undefined;
+  let client: WebDriverBiDiClient | undefined;
+  try {
+    launched = await launchExtensionBrowser(dir, dir, browser, undefined, {
+      profileDir,
+      ...(options.headed ? {} : { headless: true }),
+      ...(rules ? { webExt: { chromiumArgs: [`--host-resolver-rules=${rules}`] } } : {}),
+    });
+    if (!launched?.debugPort || !launched.extensionId) {
+      return { url, covered: true, injected: "unknown", passed: false, note: `could not start ${browser} with the extension` };
+    }
+    const ver = (await (await fetch(`http://127.0.0.1:${launched.debugPort}/json/version`)).json()) as { webSocketDebuggerUrl: string };
+    client = await WebDriverBiDiClient.connect(ver.webSocketDebuggerUrl, 5000);
+    await client.send("Target.createTarget", { url });
+    if (scripts.every((s) => s.world === "MAIN")) {
+      return { url, covered: true, injected: "unknown", passed: true, note: "the manifest covers this URL; the script runs in the page world (world: MAIN), which cannot be observed" };
+    }
+    const seen = await extensionWorldSeen(launched.debugPort, url, launched.extensionId, options.waitMs ?? 8000);
+    if (seen === "yes") return { url, covered: true, injected: "yes", passed: true, note: "a content script ran on this page" };
+    if (seen === "no") return { url, covered: true, injected: "no", passed: false, note: "the page loaded, but the content script did not run (check run_at, frames and the match pattern)" };
+    return { url, covered: true, injected: "unknown", passed: false, note: "the page did not load in the browser (login, network or certificate?); try --host-map with a local copy of the page" };
+  } catch (err) {
+    return { url, covered: true, injected: "unknown", passed: false, note: err instanceof Error ? err.message : String(err) };
+  } finally {
+    client?.close();
+    launched?.kill();
+    await rm(profileDir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 /**
@@ -683,7 +745,7 @@ export interface SmokeCheckResult {
  */
 export async function runSmokeCheck(
   builtDir: string,
-  options: BrowserFixtureOptions & { expectedBgReply?: unknown } = {},
+  options: BrowserFixtureOptions & { expectedBgReply?: unknown; urls?: string[]; hostMap?: Record<string, string> } = {},
 ): Promise<SmokeCheckResult> {
   const absDir = resolve(builtDir);
   let popupJsBytes = 0;
@@ -732,11 +794,16 @@ export async function runSmokeCheck(
       },
       options,
     );
+    const urls: SmokeUrlCheck[] = [];
+    for (const url of options.urls ?? []) {
+      urls.push(await checkContentScriptOnUrl(absDir, url, { ...(options.hostMap ? { hostMap: options.hostMap } : {}), ...(options.headed ? { headed: true } : {}), ...(options.browser ? { browser: options.browser } : {}) }));
+    }
     return {
-      passed: fixture.passed,
+      passed: fixture.passed && urls.every((u) => u.passed),
       popupJsBytes,
       popupCssBytes,
       fixture,
+      ...(urls.length > 0 ? { urls } : {}),
     };
   } finally {
     server.stop(true);

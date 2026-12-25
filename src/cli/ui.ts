@@ -1,3 +1,4 @@
+import type { SizeCauseReport } from "../quality/parity";
 import type { AuditReport } from "../quality";
 import { formatReleaseDiff } from "../quality/release-diff";
 import type { MigrationCheckReport } from "../quality/check-wxt";
@@ -338,5 +339,19 @@ export function formatSmokeReport(report: SmokeCheckResult, c: AnsiPalette = cre
   for (const line of report.fixture.summary) {
     lines.push(`  ${c.dim("-")} ${line}`);
   }
+  for (const u of report.urls ?? []) {
+    lines.push(`  ${u.passed ? c.green("PASS") : c.red("FAIL")} ${u.url}: ${u.note}`);
+  }
+  return lines.join("\n");
+}
+
+/** The `parity --why` section: packages that account for the size gap, biggest first. */
+export function formatSizeCauses(report: SizeCauseReport): string {
+  if (!report.available) return `\n  ${report.note}`;
+  const kb = (n: number) => `${n >= 0 ? "+" : "-"}${(Math.abs(n) / 1024).toFixed(1)} KB`;
+  const lines = ["", "  Size difference by package (actual against expected):"];
+  for (const r of report.rows) lines.push(`    ${kb(r.deltaBytes).padStart(10)}  ${r.name}${r.expectedBytes === 0 ? " (only in actual)" : r.actualBytes === 0 ? " (only in expected)" : ""}`);
+  if (report.rows.length === 0) lines.push("    none: both builds contain the same source per package");
+  lines.push(`  ${report.note}`);
   return lines.join("\n");
 }

@@ -229,3 +229,37 @@ describe("background and page size", () => {
     }
   });
 });
+
+describe("which file to put import() in", () => {
+  const meta = {
+    inputs: {
+      "src/panel.ts": { imports: [{ path: "node_modules/chart.js/dist/chart.js", kind: "import-statement" }, { path: "src/util.ts", kind: "import-statement" }] },
+      "src/lazy.ts": { imports: [{ path: "node_modules/zod/index.js", kind: "dynamic-import" }] },
+      "node_modules/chart.js/dist/chart.js": { imports: [{ path: "node_modules/@kurkle/color/index.js", kind: "import-statement" }] },
+    },
+    outputs: {
+      "dist/content.js": {
+        bytes: 400_000,
+        entryPoint: "src/panel.ts",
+        inputs: { "node_modules/chart.js/dist/chart.js": { bytesInOutput: 300_000 }, "src/panel.ts": { bytesInOutput: 1000 } },
+      },
+    },
+  };
+
+  test("the metafile's import graph gives the own files that import a package statically", () => {
+    const [o] = outputsFromMetafile(meta);
+    expect(o!.importers).toEqual({ "chart.js": ["src/panel.ts"] });
+  });
+
+  test("the large content script finding names the importing file", () => {
+    const outputs = outputsFromMetafile(meta);
+    const findings = analyzeContentSize({
+      outDir: "/nonexistent",
+      manifest: { content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }] },
+      outputs,
+    });
+    const large = findings.find((f) => f.code === "LARGE_CONTENT_SCRIPT");
+    expect(large?.message).toContain("Imported statically by src/panel.ts (chart.js)");
+    expect(large?.message).toContain("import()");
+  });
+});

@@ -17,6 +17,8 @@ export interface OutputInputs {
   entryPoint?: string;
   /** Outputs this one loads with a static `import` (dynamic ones are not paid up front). */
   imports?: string[];
+  /** Package -> your own files that import it with a static `import` (the places to switch to `import()`). */
+  importers?: Record<string, string[]>;
 }
 
 export interface SizeOptions {
@@ -35,6 +37,19 @@ export function outputsFromMetafile(meta: unknown): OutputInputs[] {
   type Raw = { bytes?: number; entryPoint?: string; imports?: Array<{ path?: string; kind?: string }>; inputs?: Record<string, { bytesInOutput?: number }> };
   const outputs = (meta as { outputs?: Record<string, Raw> } | undefined)?.outputs;
   if (!outputs) return [];
+  // Which of your files import which package: the metafile lists what every input imports, and a dynamic import is not one to fix.
+  const inputsMeta = ((meta as { inputs?: Record<string, { imports?: Array<{ path?: string; kind?: string }> }> }).inputs ?? {});
+  const importers: Record<string, string[]> = {};
+  for (const [from, info] of Object.entries(inputsMeta)) {
+    if (packageOf(from)) continue;
+    for (const imp of info.imports ?? []) {
+      if (imp.kind !== "import-statement" || !imp.path) continue;
+      const pkg = packageOf(imp.path);
+      if (!pkg) continue;
+      const list = (importers[pkg] ??= []);
+      if (!list.includes(from)) list.push(from);
+    }
+  }
   return Object.entries(outputs)
     .filter(([file]) => file.endsWith(".js") || file.endsWith(".mjs"))
     .map(([file, o]) => ({
@@ -44,6 +59,7 @@ export function outputsFromMetafile(meta: unknown): OutputInputs[] {
       inputs: Object.fromEntries(Object.entries(o.inputs ?? {}).map(([p, v]) => [p, v.bytesInOutput ?? 0])),
       ...(o.entryPoint ? { entryPoint: o.entryPoint } : {}),
       imports: (o.imports ?? []).filter((i) => i.kind === "import-statement" && i.path).map((i) => i.path!),
+      importers,
     }));
 }
 
@@ -129,7 +145,7 @@ export function analyzeContentSize(input: {
         const where = everywhere
           ? "It is injected on every page the user opens."
           : `It is injected on every page matching ${matches.slice(0, 3).join(", ")}${matches.length > 3 ? ` and ${matches.length - 3} more` : ""}.`;
-        const makeup = top.length > 0 ? ` Largest parts: ${top.slice(0, 3).map((p) => `${p.name} (${kb(p.bytes)})`).join(", ")}.` : "";
+        const makeup = top.length > 0 ? ` Largest parts: ${top.slice(0, 3).map((p) => `${p.name} (${kb(p.bytes)})`).join(", ")}.${importedByText(detail!, top.slice(0, 3).map((p) => p.name))}` : "";
         findings.push({
           level: "warn",
           code: "LARGE_CONTENT_SCRIPT",
@@ -184,7 +200,9 @@ const makeup = (outs: OutputInputs[]): string => {
   const sums = new Map<string, number>();
   for (const o of outs) for (const p of packageBytes(o)) sums.set(p.name, (sums.get(p.name) ?? 0) + p.bytes);
   const top = [...sums].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return top.length > 0 ? ` Largest parts: ${top.map(([n, b]) => `${n} (${kb(b)})`).join(", ")}.` : "";
+  const importers = outs.find((o) => o.importers)?.importers;
+  const where = importers ? importedByText({ importers } as OutputInputs, top.map(([n]) => n)) : "";
+  return top.length > 0 ? ` Largest parts: ${top.map(([n, b]) => `${n} (${kb(b)})`).join(", ")}.${where}` : "";
 };
 
 /**
@@ -250,4 +268,15 @@ export function analyzePageSize(input: { outputs: OutputInputs[]; options?: Size
     findings.push(...dependencyFindings(label, loaded));
   }
   return findings;
+}
+
+/** "Imported by: src/a.ts (chart.js), src/b.ts (chart.js, zod)": where to put an `import()`; empty when nothing is known. */
+export function importedByText(o: OutputInputs, packages: string[]): string {
+  const byFile = new Map<string, string[]>();
+  for (const pkg of packages) {
+    for (const file of o.importers?.[pkg] ?? []) byFile.set(file, [...(byFile.get(file) ?? []), pkg]);
+  }
+  if (byFile.size === 0) return "";
+  const shown = [...byFile].slice(0, 3).map(([file, pkgs]) => `${file} (${pkgs.join(", ")})`);
+  return ` Imported statically by ${shown.join(", ")}${byFile.size > 3 ? ` and ${byFile.size - 3} more` : ""}; load it there with import() when it is needed.`;
 }

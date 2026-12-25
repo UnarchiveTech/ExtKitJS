@@ -9,6 +9,8 @@ import { migrateRollupExtensionProject } from "../../migrate/rollup-ext-migrate"
 import { migrateToolboxProject } from "../../migrate/toolbox-migrate";
 import { migrateWxtProject } from "../../migrate/wxt-migrate";
 import { verifyMigration } from "../../quality/rehearsal";
+import { runAgentLoop } from "../../mcp/agent-loop";
+import { formatVerification, summarizeVerification } from "../../quality/migrate-verdict";
 import { applyOutputDirChoice, askOutputDirChoice, shouldAskOutputDir, sourceOutputDir, type OutputDirChoice } from "../../migrate/migrate-output-dir";
 import { applyBunCheckChoice, askBunCheckChoice, projectTscScripts } from "../../migrate/migrate-typecheck";
 import type { CliContext } from "./context";
@@ -100,8 +102,18 @@ export async function runMigrate(ctx: CliContext): Promise<void> {
   );
   if (verify && !cliDryRun) {
     const verification = await verifyMigration(effectiveTargetDir, { browser, skipMigrate: true });
-    console.log(JSON.stringify({ verification }, null, 2));
-    if (!verification.passed) process.exit(1);
+    // Prepare, build and parity are above. When they hold, the build is also loaded in a browser and the project's own
+    // tests run (extkit loop), and the whole thing ends in one verdict.
+    const loop = verification.builtOutDir
+      ? await runAgentLoop(effectiveTargetDir, { browser, smoke: ctx.smokeFlag ?? "auto", tests: ctx.testsFlag ?? true })
+      : undefined;
+    const verdict = summarizeVerification(verification, loop);
+    if (json) {
+      console.log(JSON.stringify({ verification, ...(loop ? { loop } : {}), verdict }, null, 2));
+    } else {
+      console.log(formatVerification(verification, loop, verdict));
+    }
+    if (!verdict.passed) process.exit(1);
   }
   return;
 }

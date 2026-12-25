@@ -94,6 +94,10 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
   let bunCheck: boolean | undefined;
   let wrapVitePlugins = false;
   let headed = false;
+  let perfRuns: number | undefined;
+  let why = false;
+  const smokeUrls: string[] = [];
+  const hostMap: Record<string, string> = {};
   let smokeFlag: boolean | undefined;
   let testsFlag: boolean | undefined;
   let nativeHost = false;
@@ -263,6 +267,21 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
       write = true;
     } else if (arg === "--headed") {
       headed = true;
+    } else if (arg === "--runs") {
+      perfRuns = Number(requireValue(arg, i++));
+
+    } else if (arg === "--why") {
+      why = true;
+    } else if (arg === "--url") {
+      smokeUrls.push(requireValue(arg, i++));
+    } else if (arg === "--host-map") {
+      const val = requireValue(arg, i++);
+      const eq = val.indexOf("=");
+      if (eq < 1 || eq === val.length - 1) {
+        console.error(`Invalid --host-map "${val}". Expected: host=address:port, for example app.example.com=127.0.0.1:4000`);
+        process.exit(2);
+      }
+      hostMap[val.slice(0, eq)] = val.slice(eq + 1);
     } else if (arg === "--smoke" || arg === "--no-smoke") {
       smokeFlag = arg === "--smoke";
     } else if (arg === "--tests" || arg === "--no-tests") {
@@ -441,6 +460,10 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
     bunCheck,
     wrapVitePlugins,
     headed,
+    smokeUrls,
+    perfRuns,
+    why,
+    hostMap,
     smokeFlag,
     testsFlag,
     nativeHost,

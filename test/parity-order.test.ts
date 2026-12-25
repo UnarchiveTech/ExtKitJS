@@ -70,3 +70,31 @@ test("parity lists the files that account for the size difference, biggest first
     await rm(act, { recursive: true, force: true });
   }
 });
+
+test("parity --why splits the size difference by package from the source maps", async () => {
+  const { explainSizeByPackage } = await import("../src/quality/parity");
+  const exp = await mkdtemp(join(tmpdir(), "extkit-why-exp-"));
+  const act = await mkdtemp(join(tmpdir(), "extkit-why-act-"));
+  try {
+    const map = (sources: Record<string, string>) =>
+      JSON.stringify({ version: 3, sources: Object.keys(sources), sourcesContent: Object.values(sources), mappings: "" });
+    await Bun.write(join(exp, "app.js.map"), map({ "../src/main.ts": "a".repeat(100), "../node_modules/dayjs/index.js": "b".repeat(2000) }));
+    await Bun.write(join(act, "app.js.map"), map({ "../src/main.ts": "a".repeat(100), "../node_modules/moment/moment.js": "c".repeat(60000), "../node_modules/dayjs/index.js": "b".repeat(2000) }));
+    const why = await explainSizeByPackage(exp, act);
+    expect(why.available).toBe(true);
+    expect(why.rows).toHaveLength(1);
+    expect(why.rows[0]).toMatchObject({ name: "moment", expectedBytes: 0, actualBytes: 60000, deltaBytes: 60000 });
+    // No maps on one side: it says how to get them instead of guessing.
+    const none = await mkdtemp(join(tmpdir(), "extkit-why-none-"));
+    try {
+      const missing = await explainSizeByPackage(none, act);
+      expect(missing.available).toBe(false);
+      expect(missing.note).toContain("source maps");
+    } finally {
+      await rm(none, { recursive: true, force: true });
+    }
+  } finally {
+    await rm(exp, { recursive: true, force: true });
+    await rm(act, { recursive: true, force: true });
+  }
+});

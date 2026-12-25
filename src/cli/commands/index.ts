@@ -22,6 +22,7 @@ export const commandHandlers: Record<string, () => Promise<Handler>> = {
   "rehearse": async () => (await import("./quality")).runRehearse,
   "upgrade-rehearse": async () => (await import("./quality")).runUpgradeRehearse,
   "loop": async () => (await import("./quality")).runLoop,
+  "perf": async () => (await import("./quality")).runPerfCommand,
   "smoke": async () => (await import("./quality")).runSmoke,
   "verify-determinism": async () => (await import("./quality")).runVerifyDeterminism,
   "env": async () => (await import("./project")).runEnv,

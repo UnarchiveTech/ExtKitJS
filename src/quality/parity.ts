@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { buildExtension } from "../build";
 import { loadConfig, type LoadConfigOverrides } from "../config";
+import { packageOf } from "../build/size";
 import { explainManifestPermissions } from "../build/manifest";
 import type { BrowserTarget, BuildPluginPassReport, EntrypointKind, ManifestVersion } from "../types";
 
@@ -587,4 +588,70 @@ export function pairMovedFiles(
     }
   }
   return { onlyInExpected: [...exp].sort(), onlyInActual: [...act].sort(), movedFiles: moved.sort((x, y) => x.expected.localeCompare(y.expected)) };
+}
+
+export interface SizeCauseRow {
+  /** A package name, or "(your code)". */
+  name: string;
+  expectedBytes: number;
+  actualBytes: number;
+  deltaBytes: number;
+}
+
+export interface SizeCauseReport {
+  /** False when a side has no source maps, so sizes cannot be told apart by package. */
+  available: boolean;
+  rows: SizeCauseRow[];
+  note: string;
+}
+
+/** Original source bytes per package, read from the `.map` files in a build folder (their `sourcesContent`). */
+async function packageBytesFromMaps(dir: string): Promise<{ maps: number; bytes: Map<string, number> }> {
+  const bytes = new Map<string, number>();
+  let maps = 0;
+  if (!existsSync(dir)) return { maps, bytes };
+  for await (const rel of new Bun.Glob("**/*.map").scan({ cwd: dir, onlyFiles: true })) {
+    let map: { sources?: string[]; sourcesContent?: Array<string | null> };
+    try {
+      map = JSON.parse(await Bun.file(join(dir, rel)).text());
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(map.sources) || !Array.isArray(map.sourcesContent)) continue;
+    maps++;
+    map.sources.forEach((source, i) => {
+      const content = map.sourcesContent?.[i];
+      if (typeof content !== "string") return;
+      const name = packageOf(source.replaceAll("\\", "/")) ?? "(your code)";
+      bytes.set(name, (bytes.get(name) ?? 0) + Buffer.byteLength(content));
+    });
+  }
+  return { maps, bytes };
+}
+
+/**
+ * Which packages make one build bigger than the other, from the source maps of both. The numbers are the original source
+ * size of each package, not the bytes left after minifying, so they show where to look and are not exact.
+ */
+export async function explainSizeByPackage(expectedDir: string, actualDir: string): Promise<SizeCauseReport> {
+  const [exp, act] = await Promise.all([packageBytesFromMaps(resolve(expectedDir)), packageBytesFromMaps(resolve(actualDir))]);
+  if (exp.maps === 0 || act.maps === 0) {
+    const missing = [exp.maps === 0 ? "expected" : "", act.maps === 0 ? "actual" : ""].filter(Boolean).join(" and ");
+    return {
+      available: false,
+      rows: [],
+      note: `No source maps in the ${missing} build, so sizes cannot be split by package. Build both with source maps (extkit: sourcemap: "linked" in extkit.config; WXT: build with --sourcemap), then run this again.`,
+    };
+  }
+  const names = new Set([...exp.bytes.keys(), ...act.bytes.keys()]);
+  const rows = [...names]
+    .map((name) => {
+      const e = exp.bytes.get(name) ?? 0;
+      const a = act.bytes.get(name) ?? 0;
+      return { name, expectedBytes: e, actualBytes: a, deltaBytes: a - e };
+    })
+    .filter((r) => r.deltaBytes !== 0)
+    .sort((x, y) => Math.abs(y.deltaBytes) - Math.abs(x.deltaBytes))
+    .slice(0, 12);
+  return { available: true, rows, note: "Original source size per package from the source maps; minified output is smaller, so read the order, not the exact bytes." };
 }

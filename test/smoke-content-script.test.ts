@@ -84,3 +84,26 @@ test("a passing smoke run says when no content script matched the test page", as
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("smoke --url fails when no content script in the manifest matches the page", async () => {
+  const { checkContentScriptOnUrl } = await import("../src/quality/rehearsal");
+  const dir = await mkdtemp(join(tmpdir(), "extkit-smoke-url-"));
+  try {
+    await Bun.write(join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1", content_scripts: [{ matches: ["https://shop.example/*"], js: ["c.js"] }] }));
+    const miss = await checkContentScriptOnUrl(dir, "https://other.example/cart");
+    expect(miss).toMatchObject({ covered: false, passed: false });
+    expect(miss.note).toContain("no content script in the manifest matches");
+    // Covered, and Firefox pages are not run: the manifest answer stands.
+    const ff = await checkContentScriptOnUrl(dir, "https://shop.example/cart", { browser: "firefox" });
+    expect(ff).toMatchObject({ covered: true, passed: true, injected: "unknown" });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("--url and --host-map are read from the command line", async () => {
+  const proc = Bun.spawn([process.execPath, "src/cli.ts", "smoke", "--host-map", "bad"], { stdout: "pipe", stderr: "pipe" });
+  const err = await new Response(proc.stderr).text();
+  expect(await proc.exited).toBe(2);
+  expect(err).toContain("Invalid --host-map");
+});

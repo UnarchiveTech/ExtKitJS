@@ -31,6 +31,8 @@ On a small WXT project, `--write` added `extkit.config.ts` and added `extkitjs` 
 
 Commit before you run it with `--write`, so the result is one diff you can review or revert.
 
+`--verify` runs the whole check after migrating: prepare and build, a comparison with the old output, a real-browser smoke test and your own tests (`--no-smoke` and `--no-tests` skip those two). It prints each check and ends with `MIGRATION VERIFIED` or `MIGRATION NOT VERIFIED`, and exits `1` when it fails. Checks that could not run (no browser installed, no old output to compare) are named, not counted as passed.
+
 Then run `bun install`, `extkit prepare` and `extkit build`, and compare the output with the old build using [`extkit parity`](/cli/verify). The guides cover what each framework needs: [WXT](/guide/migration-from-wxt), [Plasmo](/guide/migration-from-plasmo), [Extension.js](/guide/migration-from-extensionjs) and [CRXJS](/guide/migration-from-crxjs).
 
 ## Where the build goes

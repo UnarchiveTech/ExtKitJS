@@ -59,7 +59,7 @@ Builds twice and compares every output file. Prints `"deterministic": true` when
 extkit parity .output/chrome-mv3 dist/chrome-mv3
 ```
 
-Compares two build folders: permissions and host permissions added or removed, and whether the result is compatible. It is how you check a migration against the old tool's output. Content scripts are compared whatever their order. A file that only has another folder or hash (`popup.html` and `popup/index.html`, `assets/popup-AbC123.css` and `chunks/index-xyz789.css`) is listed as "Same files under another name or hash", not as missing. Only files with no counterpart show as "Only in expected" or "Only in actual". "Biggest size differences" lists the files that account for most of the size gap (a file on both sides, a pair that moved, or one that exists on one side only), biggest first; `--json` has them as `sizeDiffs`.
+Compares two build folders: permissions and host permissions added or removed, and whether the result is compatible. It is how you check a migration against the old tool's output. Content scripts are compared whatever their order. A file that only has another folder or hash (`popup.html` and `popup/index.html`, `assets/popup-AbC123.css` and `chunks/index-xyz789.css`) is listed as "Same files under another name or hash", not as missing. Only files with no counterpart show as "Only in expected" or "Only in actual". `--why` also lists the packages that make one build bigger than the other (`moment +58 KB`), read from the source maps of both builds, so build both with source maps first (`sourcemap: "linked"` in `extkit.config.ts`; `wxt build --sourcemap`). The sizes are original source sizes, so read the order, not the exact bytes. "Biggest size differences" lists the files that account for most of the size gap (a file on both sides, a pair that moved, or one that exists on one side only), biggest first; `--json` has them as `sizeDiffs`.
 
 ## `extkit smoke`
 
@@ -73,7 +73,24 @@ Loads the built extension into a real browser and checks that:
 - the popup, options and side panel pages open without errors,
 - the content scripts in the manifest cover a local test page and do not cover a second page that should be excluded. In Chrome it also checks that the script really ran: the page gets a JavaScript world that belongs to the extension. A script with `world: "MAIN"` leaves no such world, so only the manifest is read for it. If the test page never loads (a firewall that blocks the browser from this computer's local server, for example), the check falls back to the manifest and says nothing about the script. Firefox reads the manifest only. It applies only when a content script covers the test page (for example `<all_urls>`), and is skipped otherwise.
 
+To check one real page, pass `--url`:
+
+```bash
+extkit smoke --url https://shop.example/cart
+extkit smoke --url http://shop.example/cart --host-map shop.example=127.0.0.1:4000
+```
+
+It opens the page in Chrome with the extension and checks that a content script runs there. It fails when no content script in the manifest matches the URL, when the page loads and none ran, or when the page does not load (a login, for example). `--host-map host=address:port` sends a host name to another address, so a copy of the page served on your computer can stand in for a site that needs a login. `--url` can be repeated. This shows that the script was injected on that page. It does not show that what it does (autofill, for example) is right, so test that by hand before a release.
+
 It exits with `1` when a check fails, so it can gate CI. It needs Chrome (or Firefox with `--browser firefox`) installed.
+
+## `extkit perf [dir]`
+
+```bash
+extkit perf dist/chrome-mv3 --baseline old/chrome-mv3 --runs 5
+```
+
+Starts the build in Chrome with a fresh profile, `--runs` times (default 5), and reports the median time for the background service worker to appear and for the popup (or options page) to finish loading. With `--baseline` it measures that build too and prints the change in milliseconds and percent. Chrome only. The numbers depend on the computer, so compare builds measured in the same session; a difference under about 10% is noise.
 
 ## `extkit capabilities [target]`
 
