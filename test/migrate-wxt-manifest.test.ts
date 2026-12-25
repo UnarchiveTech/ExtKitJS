@@ -98,3 +98,40 @@ test("test mocks of wxt/* follow the source imports, also in a test folder next 
   }
   expect(await Bun.file(join(dir, "src/a.test.ts")).text()).toContain(`mock.module("extkitjs/client"`);
 });
+
+const WXT_WITH_PLUGIN = `import { defineConfig } from "wxt";
+import { jsoncAsJsonPlugin } from "./plugins/jsonc";
+
+export default defineConfig({
+  srcDir: "src",
+  vite: () => ({ plugins: [jsoncAsJsonPlugin({ strip: true })] }),
+});
+`;
+
+async function pluginProject(): Promise<string> {
+  const dir = await wxtProject(WXT_WITH_PLUGIN, { "plugins/jsonc.ts": "export const jsoncAsJsonPlugin = (o: unknown) => ({ name: 'jsonc', o });\n" });
+  // extkitjs is a dependency, so the new config may import from it.
+  await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "p", version: "1.0.0", devDependencies: { wxt: "^0.21.5", extkitjs: "^1.0.0" } }));
+  return dir;
+}
+
+test("a Vite plugin that is not carried over gets a note with where it comes from and the line to add", async () => {
+  const dir = await pluginProject();
+  const res = await migrateWxtProject(dir, { dryRun: false });
+  const text = res.warnings.join("\n");
+  expect(text).toContain("jsoncAsJsonPlugin (from ./plugins/jsonc)");
+  expect(text).toContain("by its name it reads or rewrites JSON files");
+  expect(text).toContain("fromVitePlugin(jsoncAsJsonPlugin({ strip: true }))");
+  expect(text).toContain("--wrap-vite-plugins");
+  expect(await Bun.file(join(dir, "extkit.config.ts")).text()).not.toContain("fromVitePlugin");
+});
+
+test("--wrap-vite-plugins adds the plugin to the new config inside fromVitePlugin, with its import", async () => {
+  const dir = await pluginProject();
+  const res = await migrateWxtProject(dir, { dryRun: false, wrapVitePlugins: true });
+  const config = await Bun.file(join(dir, "extkit.config.ts")).text();
+  expect(config).toContain('import { defineConfig, fromVitePlugin } from "extkitjs";');
+  expect(config).toContain('import { jsoncAsJsonPlugin } from "./plugins/jsonc";');
+  expect(config).toContain("plugins: [fromVitePlugin(jsoncAsJsonPlugin({ strip: true }))]");
+  expect(res.warnings.join("\n")).toContain("added to extkit.config.ts as fromVitePlugin(");
+});

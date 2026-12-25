@@ -21,6 +21,8 @@ export interface BuildPassState {
   backgroundFile: string | undefined;
   /** Whether the background is an ES module (manifest "type": "module"). False when it was built as a classic script. */
   backgroundModule: boolean;
+  /** "classic" or "module (why)": how the background was built, for the build log. */
+  backgroundNote: string | undefined;
   hasWasm: boolean;
   contentOutputs: BuiltContentOutput[];
   /** What went into each content script file, for the size advice. */
@@ -42,6 +44,7 @@ export function createBuildPassState(): BuildPassState {
     affectedPasses: [],
     backgroundFile: undefined,
     backgroundModule: true,
+    backgroundNote: undefined,
     hasWasm: false,
     contentOutputs: [],
     contentSizes: [],

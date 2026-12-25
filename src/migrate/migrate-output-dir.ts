@@ -116,14 +116,41 @@ export async function applyOutputDirChoice(
       out.changedFiles.push(gitignore);
     }
   }
-  // CI and scripts that still name the old folder.
+  // CI workflows, helper scripts and tests that name the old folder are rewritten the same way; what is left (docs, a
+  // README) is listed with its line numbers for you to read.
+  const hidden = oldDir.startsWith(".");
+  const oldRef = new RegExp(`(?<![\\w./-])${escapeRe(oldDir)}/`, "g");
+  const rewritten: string[] = [];
+  for (const pattern of [
+    ".github/workflows/*.{yml,yaml}",
+    "scripts/**/*.{ts,js,mjs,cjs,sh}",
+    "{test,tests,__tests__,e2e}/**/*.{ts,tsx,js,mjs}",
+    "src/**/*.{test,spec}.{ts,tsx,js}",
+  ]) {
+    for await (const rel of new Bun.Glob(pattern).scan({ cwd: rootDir, onlyFiles: true, dot: true })) {
+      if (rel.includes("node_modules")) continue;
+      const full = join(rootDir, rel);
+      const text = await readFile(full, "utf8");
+      // A hidden folder (.output) is only ever the build folder; a plain one (build) is rewritten only where a browser folder follows.
+      const next = hidden ? text.replace(oldRef, `${DEFAULT_OUT_ROOT}/`) : text.replace(ref, `${DEFAULT_OUT_ROOT}/$1`);
+      if (next === text) continue;
+      if (!dryRun) await writeFile(full, next, "utf8");
+      out.changedFiles.push(full);
+      rewritten.push(rel.replaceAll("\\", "/"));
+    }
+  }
+  if (rewritten.length > 0) {
+    out.manualSteps.push(`${verb === "Did" ? "Pointed" : "Would point"} ${rewritten.length} file(s) at ${DEFAULT_OUT_ROOT}/ instead of ${oldDir}/: ${rewritten.slice(0, 6).join(", ")}${rewritten.length > 6 ? ", ..." : ""}.`);
+  }
   const leftovers: string[] = [];
-  const glob = new Bun.Glob(".github/workflows/*.{yml,yaml}");
-  for await (const rel of glob.scan({ cwd: rootDir, onlyFiles: true, dot: true })) {
-    const lines = (await readFile(join(rootDir, rel), "utf8")).split(/\r?\n/);
-    lines.forEach((line, i) => {
-      if (new RegExp(`(?<![\\w./-])${escapeRe(oldDir)}/`).test(line)) leftovers.push(`${rel.replaceAll("\\", "/")}:${i + 1}`);
-    });
+  for (const pattern of [".github/workflows/*.{yml,yaml}", "*.md", "docs/**/*.md"]) {
+    for await (const rel of new Bun.Glob(pattern).scan({ cwd: rootDir, onlyFiles: true, dot: true })) {
+      if (rel.includes("node_modules")) continue;
+      const lines = (await readFile(join(rootDir, rel), "utf8")).split(/\r?\n/);
+      lines.forEach((line, i) => {
+        if (new RegExp(`(?<![\\w./-])${escapeRe(oldDir)}/`).test(line)) leftovers.push(`${rel.replaceAll("\\", "/")}:${i + 1}`);
+      });
+    }
   }
   if (leftovers.length > 0) out.warnings.push(`These still name ${oldDir}/ (ExtKit now builds into ${DEFAULT_OUT_ROOT}/): ${leftovers.join(", ")}`);
   return out;

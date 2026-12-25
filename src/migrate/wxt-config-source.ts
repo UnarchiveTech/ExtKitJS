@@ -144,3 +144,85 @@ export function extractManifestSource(configText: string, fileName = "wxt.config
     droppedWxtNames: [...new Set(droppedWxtNames)],
   };
 }
+
+export interface VitePluginSource {
+  /** The plugin function's name (`jsoncAsJsonPlugin` for `jsoncAsJsonPlugin({ ... })`). */
+  name: string;
+  /** The element as written: `jsoncAsJsonPlugin({ ... })`. */
+  code: string;
+  /** Where the name is imported from, when it is imported. */
+  from?: string;
+}
+
+/**
+ * The plugins in `vite: () => ({ plugins: [ ... ] })` of a wxt.config, each with its source text, plus the top-level
+ * statements (imports, constants) they use. Wrappers that only add types (`asWxtPlugin(x())`) are unwrapped.
+ */
+export function extractVitePlugins(
+  configText: string,
+  fileName = "wxt.config.ts",
+): { plugins: VitePluginSource[]; preamble: string[] } | undefined {
+  let program: Node;
+  try {
+    const parsed = parseSync(fileName, configText);
+    if (parsed.errors.length > 0) return undefined;
+    program = parsed.program as unknown as Node;
+  } catch {
+    return undefined;
+  }
+  const obj = configObject(program);
+  const viteProp = ((obj?.["properties"] as Node[]) ?? []).find(
+    (p) => p.type === "Property" && p["computed"] !== true && (p["key"] as Node | undefined)?.["name"] === "vite",
+  );
+  const viteValue = viteProp?.["value"] as Node | undefined;
+  if (!viteValue) return undefined;
+  let list: Node | undefined;
+  walk(viteValue, (n) => {
+    if (list || n.type !== "Property" || n["computed"] === true) return;
+    if ((n["key"] as Node | undefined)?.["name"] === "plugins" && (n["value"] as Node | undefined)?.type === "ArrayExpression") list = n["value"] as Node;
+  });
+  if (!list) return undefined;
+
+  const statements = ((program["body"] as Node[]) ?? []).filter((s) => s.type !== "ExportDefaultDeclaration");
+  const owner = new Map<string, Node>();
+  for (const stmt of statements) for (const name of declaredNames(stmt)) owner.set(name, stmt);
+  const plugins: VitePluginSource[] = [];
+  const needed = new Set<Node>();
+  const queue: string[] = [];
+  for (const el of (list["elements"] as Node[]) ?? []) {
+    if (!el || el.type === "SpreadElement") continue;
+    let call = el;
+    while (call.type === "CallExpression" && /^(?:as\w*Plugin|definePlugin)$/.test(String((call["callee"] as Node)["name"] ?? "")) && Array.isArray(call["arguments"]) && isNode(call["arguments"][0])) {
+      call = call["arguments"][0] as Node;
+    }
+    const callee = call.type === "CallExpression" ? (call["callee"] as Node) : call;
+    const name = callee.type === "Identifier" ? String(callee["name"]) : undefined;
+    if (!name) continue;
+    const decl = owner.get(name);
+    const from = decl?.type === "ImportDeclaration" ? String((decl["source"] as Node)["value"]) : undefined;
+    plugins.push({ name, code: configText.slice(call.start, call.end), ...(from ? { from } : {}) });
+    for (const dep of referencedNames(call)) queue.push(dep);
+  }
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const name = queue.pop()!;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const stmt = owner.get(name);
+    if (!stmt || needed.has(stmt)) continue;
+    const from = stmt.type === "ImportDeclaration" ? String((stmt["source"] as Node)["value"]) : "";
+    if (from === "wxt" || from.startsWith("wxt/") || from.startsWith("@wxt-dev/")) continue;
+    needed.add(stmt);
+    for (const dep of referencedNames(stmt)) queue.push(dep);
+  }
+  return { plugins, preamble: statements.filter((s) => needed.has(s)).map((s) => configText.slice(s.start, s.end)) };
+}
+
+/** What a plugin probably does, from its name alone; said as a guess. */
+export function vitePluginHint(name: string): string {
+  if (/json/i.test(name)) return "by its name it reads or rewrites JSON files, so imports of those files may fail or ship differently";
+  if (/(compress|minif|pack|locale)/i.test(name)) return "by its name it changes how files are packed, so output size can differ";
+  if (/(svg|image|asset|icon|font)/i.test(name)) return "by its name it handles images or other assets, so those files may be missing or unprocessed";
+  if (/(env|define|replace|inject)/i.test(name)) return "by its name it injects build-time values, so those values may be missing";
+  return "it runs during the Vite build, so whatever it changes in your files is missing from the extkit build";
+}

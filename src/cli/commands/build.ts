@@ -100,6 +100,7 @@ export async function runBuild(ctx: CliContext): Promise<void> {
         console.log(
           `extkit build (${b ?? "default"}${mv ? ` mv${mv}` : ""}) complete in ${result.durationMs}ms -> ${result.outDir} (${result.outputs.length} files)`,
         );
+        if (result.background) console.log(`  background: ${result.background}`);
         if (result.sincePrevious) console.log(`  ${describeChange(result.sincePrevious)}`);
       }
     if (analyze) {

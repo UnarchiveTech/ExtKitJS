@@ -134,3 +134,20 @@ test("hasDynamicImport reads the code, not the text", async () => {
   expect(hasDynamicImport("a.js", `this is not code (`)).toBe(false); // no import in it at all
   expect(hasDynamicImport("a.js", `import("x" (`)).toBe(true); // unreadable and mentions import: take the safe side
 });
+
+test("the build result says how the background was built and why", async () => {
+  const classic = await buildExtension(await project(LISTENER), { browser: "chrome" });
+  expect(classic.background).toBe("classic");
+
+  const dir = await project(
+    `export default defineBackground(() => { chrome.runtime.onInstalled.addListener(async () => { await import("left-alone-pkg"); }); });\n`,
+    `external: ["left-alone-pkg"]`,
+  );
+  const mod = await buildExtension(dir, { browser: "chrome" });
+  expect(mod.background).toBe('module (it calls import("left-alone-pkg"), which a classic service worker cannot)');
+
+  const forced = await buildExtension(await project(LISTENER, `background: { type: "module" }`), { browser: "chrome" });
+  expect(forced.background).toBe('module (background.type is "module")');
+  const mv2 = await buildExtension(await project(LISTENER), { browser: "chrome", manifestVersion: 2 });
+  expect(mv2.background).toBe("classic (Manifest V2)");
+});

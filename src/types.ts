@@ -369,6 +369,8 @@ export interface BuildResult {
   durationMs: number;
   /** What changed compared with the build before this one (production builds only; absent for a first build). */
   sincePrevious?: import("./build/build-info").BuildChange | undefined;
+  /** How the background was built: "classic", or "module (why)". Absent when there is no background. */
+  background?: string | undefined;
   pluginReport?: BuildPluginPassReport[] | undefined;
   stageTimings?: BuildStageTimings;
   permissionSources?: Record<string, string[]> | undefined;

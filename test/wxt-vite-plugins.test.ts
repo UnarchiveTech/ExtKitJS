@@ -52,7 +52,7 @@ test("migrate names the custom Vite plugins it does not carry over", async () =>
   const w = dropped(warnings);
   expect(w).toContain("inlineImagesPlugin, jsoncAsJsonPlugin");
   expect(w).not.toContain("tailwindcss");
-  expect(w).toContain("fromVitePlugin()");
+  expect(w).toContain("fromVitePlugin(");
   expect(w).toContain('bundler: "vite"');
   expect(w).toContain("larger");
 });

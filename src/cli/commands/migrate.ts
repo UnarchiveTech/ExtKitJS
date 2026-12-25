@@ -14,7 +14,7 @@ import { applyBunCheckChoice, askBunCheckChoice, projectTscScripts } from "../..
 import type { CliContext } from "./context";
 
 export async function runMigrate(ctx: CliContext): Promise<void> {
-  const { targetDir, browser, json, from, write, mv2ToMv3, verify, keepOutputDir, bunCheck } = ctx;
+  const { targetDir, browser, json, from, write, mv2ToMv3, verify, keepOutputDir, bunCheck, wrapVitePlugins } = ctx;
   const effectiveTargetDir = resolveExtensionPackageRoot(targetDir);
   let sourceFramework = from;
   if (!sourceFramework) {
@@ -77,7 +77,7 @@ export async function runMigrate(ctx: CliContext): Promise<void> {
                     ? await migrateRollupExtensionProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
                     : sourceFramework === "extension"
                       ? await migrateExtensionJsProject(effectiveTargetDir, { dryRun: cliDryRun, mv2ToMv3 })
-                      : await migrateWxtProject(effectiveTargetDir, { dryRun: cliDryRun, keepOutputDir: outputChoice === "keep" });
+                      : await migrateWxtProject(effectiveTargetDir, { dryRun: cliDryRun, keepOutputDir: outputChoice === "keep", wrapVitePlugins });
   const outputDir = await applyOutputDirChoice(effectiveTargetDir, sourceFramework, outputChoice, cliDryRun);
   // tsc --noEmit scripts: --bun-check / --no-bun-check decide; otherwise a terminal is asked when writing, and anything
   // else only gets a hint in the report.

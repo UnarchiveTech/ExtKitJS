@@ -92,6 +92,7 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
   let write = false;
   let keepOutputDir = false;
   let bunCheck: boolean | undefined;
+  let wrapVitePlugins = false;
   let headed = false;
   let smokeFlag: boolean | undefined;
   let testsFlag: boolean | undefined;
@@ -266,6 +267,8 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
       smokeFlag = arg === "--smoke";
     } else if (arg === "--tests" || arg === "--no-tests") {
       testsFlag = arg === "--tests";
+    } else if (arg === "--wrap-vite-plugins") {
+      wrapVitePlugins = true;
     } else if (arg === "--bun-check" || arg === "--no-bun-check") {
       bunCheck = arg === "--bun-check";
     } else if (arg === "--keep-output-dir") {
@@ -436,6 +439,7 @@ export function parseFlags(command: string, args: string[], allowUnknown = false
     write,
     keepOutputDir,
     bunCheck,
+    wrapVitePlugins,
     headed,
     smokeFlag,
     testsFlag,

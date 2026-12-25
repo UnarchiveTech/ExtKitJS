@@ -9,7 +9,7 @@ import { packedLocalesPlugin } from "../frameworks";
 import { prepareProject } from "../project/prepare";
 import type { ExtkitConfig, ExtkitPlugin } from "../types";
 import { mapWxtModules, renderModules, type WxtModuleMapping } from "../compat/wxt-modules";
-import { extractManifestSource } from "./wxt-config-source";
+import { extractManifestSource, extractVitePlugins, vitePluginHint } from "./wxt-config-source";
 import { DEFAULT_OUT_ROOT } from "../build/out-dir";
 
 const WXT_CONFIG_FILES = [
@@ -240,7 +240,7 @@ export function viteHookPluginNames(text: string): string[] {
 
 export async function migrateWxtProject(
   rootDir = process.cwd(),
-  options: { dryRun?: boolean; keepOutputDir?: boolean } = {},
+  options: { dryRun?: boolean; keepOutputDir?: boolean; wrapVitePlugins?: boolean } = {},
 ): Promise<WxtMigrateResult> {
   const absRoot = resolve(rootDir);
   const dryRun = options.dryRun ?? false;
@@ -384,10 +384,23 @@ export async function migrateWxtProject(
     const lostPlugins = viteHookPlugins.filter(
       (name) => !(name === "packedLocalesPlugin" && shouldPackLocales && hasLocalFramework),
     );
+    // With --wrap-vite-plugins the plugins are added to the new config inside fromVitePlugin(); otherwise each is described
+    // with the line to add by hand.
+    const viteSource = viteHookConfigName
+      ? extractVitePlugins(await readFile(join(absRoot, viteHookConfigName), "utf8").catch(() => ""), viteHookConfigName)
+      : undefined;
+    const wrappable = options.wrapVitePlugins && hasLocalFramework
+      ? (viteSource?.plugins ?? []).filter((p) => lostPlugins.includes(p.name))
+      : [];
+    const wrapped = new Set(wrappable.map((p) => p.name));
     if (lostPlugins.length > 0) {
-      warnings.push(
-        `Vite plugins in ${viteHookConfigName} that are not carried over: ${lostPlugins.join(", ")}. Whatever they do (transforms, generated files, size savings) is missing from the extkit build, so output can differ and be larger. Wrap each with fromVitePlugin() in extkit.config.ts, or set bundler: "vite".`,
-      );
+      const lines = lostPlugins.map((name) => {
+        const src = viteSource?.plugins.find((p) => p.name === name);
+        const where = src?.from ? ` (from ${src.from})` : "";
+        if (wrapped.has(name)) return `  - ${name}${where}: added to extkit.config.ts as fromVitePlugin(${src!.code}). Check that the build output is the same.`;
+        return `  - ${name}${where}: ${vitePluginHint(name)}. To keep it, add plugins: [fromVitePlugin(${src?.code ?? `${name}()`})] to extkit.config.ts (import fromVitePlugin from "extkitjs"), or run migrate again with --wrap-vite-plugins.`;
+      });
+      warnings.push(`Vite plugins in ${viteHookConfigName} that are not carried over: ${lostPlugins.join(", ")}.\n${lines.join("\n")}\nWithout them the extkit output can differ and be larger. Setting bundler: "vite" runs them all.`);
     }
     const mappedModules = wxtMapping.modules;
     warnings.push(...wxtMapping.warnings);
@@ -401,17 +414,22 @@ export async function migrateWxtProject(
     }
     const rendered = renderModules(mappedModules);
     const header = hasLocalFramework
-      ? `import { defineConfig${shouldPackLocales ? ", packedLocalesPlugin" : ""} } from "${localPkgName}";\n${rendered.imports ? rendered.imports + "\n" : ""}\n`
+      ? `import { defineConfig${shouldPackLocales ? ", packedLocalesPlugin" : ""}${wrappable.length > 0 ? ", fromVitePlugin" : ""} } from "${localPkgName}";\n${rendered.imports ? rendered.imports + "\n" : ""}\n`
       : `const defineConfig = <T,>(c: T): T => c;\n\n`;
+    const pluginExprs = [
+      ...(shouldPackLocales && hasLocalFramework ? ["packedLocalesPlugin()"] : []),
+      ...wrappable.map((p) => `fromVitePlugin(${p.code})`),
+    ];
     const extraPluginEntry =
-      (shouldPackLocales && hasLocalFramework ? `plugins: [packedLocalesPlugin()],\n  ` : "") +
+      (pluginExprs.length > 0 ? `plugins: [${pluginExprs.join(", ")}],\n  ` : "") +
       (mappedModules.length > 0 ? `modules: ${rendered.expression},\n  ` : "");
     const body = dynamicManifestCode
       ? `{\n  ${extraPluginEntry}${Object.entries(serialized).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v, null, 2)},`).join("\n  ")}${Object.keys(serialized).length ? "\n  " : ""}manifest: ${dynamicManifestCode},\n}`
-      : (shouldPackLocales || mappedModules.length > 0) && hasLocalFramework
+      : (shouldPackLocales || mappedModules.length > 0 || wrappable.length > 0) && hasLocalFramework
         ? `{\n  ${extraPluginEntry}${Object.entries(serialized).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v, null, 2)}`).join(",\n  ")}\n}`
         : JSON.stringify(serialized, null, 2);
-    const configCode = `${header}${manifestPreamble.length > 0 ? `${manifestPreamble.join("\n")}\n\n` : ""}export default defineConfig(${body});\n`;
+    const preamble = [...new Set([...manifestPreamble, ...(wrappable.length > 0 ? (viteSource?.preamble ?? []) : [])])];
+    const configCode = `${header}${preamble.length > 0 ? `${preamble.join("\n")}\n\n` : ""}export default defineConfig(${body});\n`;
     actions.push({
       kind: "create",
       to: configOut,

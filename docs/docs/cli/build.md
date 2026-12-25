@@ -50,6 +50,8 @@ Every production build writes a record next to the build folder, for example `di
   since the last build: 1 added, 2 changed (+1.2 KB)
 ```
 
+The build also prints how the background was built: `background: classic`, or `background: module (why)`, for example `module (it calls import("pkg"), which a classic service worker cannot)`. A classic background starts faster; see [Background script](/guide/essentials/configuration#background-script-classic-or-module).
+
 The record also lists which files were added, removed and changed. `extkit dev` does not write it, because it rebuilds on every save.
 
 To keep the build before this one, set `keepPreviousBuild: true` in `extkit.config`. Each build then leaves the one before it as `dist/chrome-mv3-backup`. Only one earlier build is kept, and the folder is replaced on the next build. It is off by default, since it doubles the size of `dist/`.

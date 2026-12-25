@@ -96,6 +96,7 @@ export interface CachedPassRecord {
   backgroundRel?: string | undefined;
   /** The background was built as an ES module; absent in records from before this was kept (treated as a module). */
   backgroundModule?: boolean | undefined;
+  backgroundNote?: string | undefined;
   htmlFiles?: Record<string, string>;
   unlistedHtmlRels?: string[];
   unlistedJsRel?: string;
@@ -490,6 +491,7 @@ export async function buildExtension(
     outputs: finalOutputs,
     durationMs: Math.round((performance.now() - started) * 100) / 100,
     ...(sincePrevious ? { sincePrevious } : {}),
+    ...(state.backgroundNote ? { background: state.backgroundNote } : {}),
     pluginReport,
     permissionSources,
     findings,

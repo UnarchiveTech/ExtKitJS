@@ -86,7 +86,7 @@ test("migration, keep: outDir is written so builds go on landing in the old fold
   expect(await Bun.file(join(dry, "extkit.config.ts")).text()).toBe(before);
 });
 
-test("migration, switch: scripts and .gitignore move to dist, and CI files that still name the old folder are listed", async () => {
+test("migration, switch: scripts and .gitignore move to dist, and CI files that name the old folder are rewritten", async () => {
   const dir = await project({
     ".gitignore": "node_modules/\n",
     "package.json": JSON.stringify({ name: "p", scripts: { check: "ls build/chrome-mv3-prod", ship: "web-ext build -s build/firefox-mv3-dev", tsc: "tsc --outDir dist" } }),
@@ -98,7 +98,9 @@ test("migration, switch: scripts and .gitignore move to dist, and CI files that 
   expect(scripts.ship).toBe("web-ext build -s dist/firefox-mv3");
   expect(scripts.tsc).toBe("tsc --outDir dist"); // not a browser build folder: left alone
   expect(await Bun.file(join(dir, ".gitignore")).text()).toContain("dist/");
-  expect(res.warnings.join("\n")).toContain(".github/workflows/ci.yml:4");
+  // The CI file is rewritten too (the next test covers what is left over).
+  expect(await Bun.file(join(dir, ".github/workflows/ci.yml")).text()).toContain("zip -r x.zip dist/chrome-mv3");
+  expect(res.manualSteps.join("\n")).toContain(".github/workflows/ci.yml");
   // Nothing is written in a dry run.
   const dry = await project({ "package.json": JSON.stringify({ name: "p", scripts: { check: "ls build/chrome-mv3-prod" } }) });
   await applyOutputDirChoice(dry, "plasmo", "switch", true);
@@ -153,4 +155,32 @@ test("a project with an old .extension folder is told once that it is no longer 
   }
   expect(seen).toHaveLength(1);
   expect(seen[0]).toContain(".extension");
+});
+
+test("with --write, switching rewrites the old folder in CI, scripts and tests, and lists what is left", async () => {
+  const dir = await project({
+    ".github/workflows/ci.yml": "steps:\n  - run: zip -r out.zip .output/chrome-mv3\n",
+    "scripts/release.sh": "cp -r .output/firefox-mv3 release/\n",
+    "tests/build.test.ts": 'expect(existsSync(".output/chrome-mv3/manifest.json")).toBe(true);\n',
+    "README.md": "Load `.output/chrome-mv3` in Chrome.\n",
+    "package.json": JSON.stringify({ name: "p", version: "1.0.0", scripts: { zip: "zip .output/chrome-mv3" } }),
+  });
+  const dry = await applyOutputDirChoice(dir, "wxt", "switch", true);
+  expect(dry.changedFiles.some((f) => f.endsWith("ci.yml"))).toBe(true);
+  expect(await Bun.file(join(dir, ".github/workflows/ci.yml")).text()).toContain(".output/chrome-mv3"); // a dry run writes nothing
+  const res = await applyOutputDirChoice(dir, "wxt", "switch", false);
+  expect(await Bun.file(join(dir, ".github/workflows/ci.yml")).text()).toContain("dist/chrome-mv3");
+  expect(await Bun.file(join(dir, "scripts/release.sh")).text()).toContain("dist/firefox-mv3");
+  expect(await Bun.file(join(dir, "tests/build.test.ts")).text()).toContain('"dist/chrome-mv3/manifest.json"');
+  expect(await Bun.file(join(dir, "README.md")).text()).toContain(".output/chrome-mv3"); // docs are listed, not edited
+  expect(res.warnings.join("\n")).toContain("README.md:1");
+  expect(res.manualSteps.join("\n")).toContain("file(s) at dist/");
+});
+
+test("a plain old folder such as build is rewritten only where a browser folder follows", async () => {
+  const dir = await project({
+    "scripts/x.sh": "cp -r build/chrome-mv3-prod out/ && ls build/other\n",
+  });
+  await applyOutputDirChoice(dir, "plasmo", "switch", false);
+  expect(await Bun.file(join(dir, "scripts/x.sh")).text()).toBe("cp -r dist/chrome-mv3 out/ && ls build/other\n");
 });

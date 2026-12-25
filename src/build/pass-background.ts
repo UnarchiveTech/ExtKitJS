@@ -26,6 +26,7 @@ export async function runBackgroundPass(
   if (cached) {
     if (cached.backgroundRel) state.backgroundFile = join(config.outDir, cached.backgroundRel);
     state.backgroundModule = cached.backgroundModule ?? true;
+    state.backgroundNote = cached.backgroundNote;
     return;
   }
   const t0 = performance.now();
@@ -65,7 +66,16 @@ export async function runBackgroundPass(
   });
 
   // The locale packer is an ES module plugin, so a project that uses it keeps a module background.
-  if (input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales")) noteModuleBackground("the locale packer plugin needs a module");
+  const needsLocalePacker = input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales");
+  let note = needsLocalePacker
+    ? "module (the locale packer plugin needs a module)"
+    : input.type === "module"
+      ? "module (background.type is \"module\")"
+      : config.manifestVersion === 2
+        ? "classic (Manifest V2)"
+        : input.type === "classic"
+          ? "classic (background.type is \"classic\")"
+          : "classic";
   let format: "esm" | "iife" =
     input.type === "module" || (input.type === "auto" && plugins.some((p) => p.name === "extkit-packed-locales")) ? "esm" : "iife";
   // Bun throws when a build has errors (top-level await in an IIFE is one); only the first, classic attempt of "auto" may fall back.
@@ -82,17 +92,19 @@ export async function runBackgroundPass(
     let reason = classicFailed || !bgResult?.success ? "the classic build failed (top-level await, for example, needs a module)" : "";
     if (!reason && bgResult?.success) {
       for (const out of bgResult.outputs) {
-        if (out.path.endsWith(".js") && hasDynamicImport(out.path, await Bun.file(out.path).text())) reason = "it calls import(), which a classic service worker cannot";
+        const found = out.path.endsWith(".js") ? findDynamicImport(out.path, await Bun.file(out.path).text()) : undefined;
+        if (found) reason = `it calls import(${found.specifier ?? ""}), which a classic service worker cannot`;
       }
     }
 
     if (reason) {
-      noteModuleBackground(reason);
+      note = `module (${reason})`;
       format = "esm";
       bgResult = await buildAs("esm");
     }
   }
   state.backgroundModule = format === "esm";
+  state.backgroundNote = note;
   if (!bgResult) throw new Error("Background build failed");
 
   if (!bgResult.success) {
@@ -129,30 +141,36 @@ export async function runBackgroundPass(
     relOutputs,
     backgroundRel: state.backgroundFile ? relative(config.outDir, state.backgroundFile).replaceAll("\\", "/") : undefined,
     backgroundModule: state.backgroundModule,
+    backgroundNote: state.backgroundNote,
     hasWasm: bgWasm,
   });
 }
 
-/** True when the script has a real `import(...)` call. Read from the parsed code, so a string such as "too large to import (50 MB)" does not count. */
-export function hasDynamicImport(fileName: string, code: string): boolean {
-  if (!code.includes("import")) return false;
+/**
+ * The first real `import(...)` call in the script, read from the parsed code, so a string such as "too large to import
+ * (50 MB)" does not count. `specifier` is the module name when it is a plain string. Code that cannot be parsed but
+ * mentions import counts as a call, so the background takes the safe side and becomes a module.
+ */
+export function findDynamicImport(fileName: string, code: string): { specifier?: string } | undefined {
+  if (!code.includes("import")) return undefined;
   let program: unknown;
   try {
     const parsed = parseSync(fileName, code, { sourceType: "script" });
-    if (parsed.errors.length > 0) return true; // cannot tell: stay on the safe side and build a module
+    if (parsed.errors.length > 0) return {};
     program = parsed.program;
   } catch {
-    return true;
+    return {};
   }
-  let found = false;
+  let found: { specifier?: string } | undefined;
   const visit = (node: unknown): void => {
     if (found || typeof node !== "object" || node === null) return;
     if (Array.isArray(node)) {
       for (const item of node) visit(item);
       return;
     }
-    if ((node as { type?: string }).type === "ImportExpression") {
-      found = true;
+    const n = node as { type?: string; source?: { type?: string; value?: unknown } };
+    if (n.type === "ImportExpression") {
+      found = n.source?.type === "Literal" && typeof n.source.value === "string" ? { specifier: JSON.stringify(n.source.value) } : {};
       return;
     }
     for (const [key, value] of Object.entries(node)) if (key !== "parent") visit(value);
@@ -161,11 +179,4 @@ export function hasDynamicImport(fileName: string, code: string): boolean {
   return found;
 }
 
-const notedModuleReasons = new Set<string>();
-
-/** Says once why the background is a module, since a module starts slower than a classic script. */
-function noteModuleBackground(reason: string): void {
-  if (notedModuleReasons.has(reason)) return;
-  notedModuleReasons.add(reason);
-  console.info(`[extkit] background built as an ES module because ${reason}. A classic script starts faster; set background.type to choose.`);
-}
+export const hasDynamicImport = (fileName: string, code: string): boolean => findDynamicImport(fileName, code) !== undefined;

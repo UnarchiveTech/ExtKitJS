@@ -1,7 +1,7 @@
 # extkit migrate
 
 ```bash
-extkit migrate [dir] [--from <framework>] [--write] [--keep-output-dir] [--bun-check] [--mv2-to-mv3]
+extkit migrate [dir] [--from <framework>] [--write] [--keep-output-dir] [--bun-check] [--wrap-vite-plugins] [--mv2-to-mv3]
 ```
 
 Moves a project from any of ten tools (WXT, Plasmo, Extension.js, CRXJS and six more) to extkit. **Without `--write` it changes nothing.** It prints the list of changes it would make, as JSON, and you read it first.
@@ -23,6 +23,7 @@ Read `warnings` before you write. They name what extkit could not convert for yo
 | `--from <framework>` | `wxt`, `plasmo`, `extension.js`, `crxjs`, `vite-web-extension`, `bedframe`, `webextension-toolbox`, `rollup-chrome-extension`, `parcel` or `chrome-extension-boilerplate`. When left out, extkit works it out from the project. See [Migrating to ExtKitJS](/guide/migration-overview) |
 | `--write` | Apply the changes |
 | `--keep-output-dir` | Keep building into the old tool's folder (`.output` for WXT, `build` for Plasmo, `dist` for the rest). extkit writes `outDir` into `extkit.config.ts` for it |
+| `--wrap-vite-plugins` | WXT only. Add the project's own Vite plugins to `extkit.config.ts` inside `fromVitePlugin()`, with their imports, instead of only listing them. |
 | `--bun-check`, `--no-bun-check` | Switch `tsc --noEmit` scripts in package.json to `bun check`, Bun's own type checker (the same errors, much faster), or leave them. Without either, a terminal asks when you write. Only plain `tsc --noEmit` commands change; ones with other flags are left alone. Without a terminal the report only suggests it. |
 | `--mv2-to-mv3` | Also convert a Manifest V2 project to V3 |
 

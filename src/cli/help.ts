@@ -180,6 +180,7 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
       ["--write", "Apply the changes (without it, migrate only shows what it would do)"],
       ["--keep-output-dir", "Keep building into the old tool's folder (.output, build or dist) instead of ExtKit's dist"],
       ["--bun-check", "Switch tsc --noEmit scripts to bun check (Bun's own type checker, much faster); --no-bun-check leaves them. Without either, a terminal asks"],
+      ["--wrap-vite-plugins", "WXT only: add the project's own Vite plugins to extkit.config inside fromVitePlugin(), instead of only listing them"],
       ["--mv2-to-mv3", "Also convert a Manifest V2 project to V3"],
     ],
     examples: ["extkit migrate --from wxt", "extkit migrate --from plasmo --write"],
