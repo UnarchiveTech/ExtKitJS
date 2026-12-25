@@ -3,7 +3,7 @@
 // and a sidebar page that /llms.txt does not list.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import siteConfig from "../bunpress.config";
+import siteConfig, { docsVersion } from "../bunpress.config";
 
 const rootDir = join(import.meta.dir, "..");
 const docsDir = join(rootDir, "docs");
@@ -84,6 +84,13 @@ if (existsSync(llmsPath)) {
     if (!pages.has(link)) continue;
     if (!llms.includes(`: ${link}\n`) && !llms.includes(`: ${link}`)) problems.push(`llms.txt: does not list ${link}`);
   }
+}
+
+// The version in the header and the tab title is the version being released, not a stale number.
+for (const route of ["/guide/introduction", "/guide/migration-from-wxt"]) {
+  const html = pages.get(route);
+  if (html === undefined) continue;
+  if (!html.includes(`extkit v${docsVersion}`)) problems.push(`${route}: the header does not show extkit v${docsVersion}`);
 }
 
 if (problems.length) {

@@ -3,11 +3,16 @@ import { join } from "node:path";
 
 const pkgPath = join(import.meta.dir, "..", "package.json");
 const docsPkgPath = join(import.meta.dir, "package.json");
-const pkgVersion: string = existsSync(pkgPath)
+// A deploy that is not built from a committed version (a canary is numbered by CI, after the commit) sets this.
+const envVersion = process.env.EXTKIT_DOCS_VERSION?.trim();
+const pkgVersion: string = envVersion
+  ? envVersion
+  : existsSync(pkgPath)
   ? JSON.parse(readFileSync(pkgPath, "utf8")).version
   : JSON.parse(readFileSync(docsPkgPath, "utf8")).version;
 
 const pkg = { version: pkgVersion };
+export const docsVersion = pkgVersion;
 
 export default {
   name: "ExtKitJS",
