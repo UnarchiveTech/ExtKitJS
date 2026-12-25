@@ -41,6 +41,12 @@ export async function runTest(ctx: CliContext): Promise<void> {
     }
   }
   if (!hasTestFile) {
+    // A starter test is written only inside an extension project: not into an empty folder, and not into the wrong one
+    // after a mistyped folder name.
+    if (!existsSync(join(testCwd, "entrypoints")) && !existsSync(join(testCwd, "package.json"))) {
+      console.error(`No extension project in ${testCwd} (no entrypoints/ folder and no package.json), so no starter test was written. Run this inside the project, or pass its folder.`);
+      process.exit(2);
+    }
     const scaffoldPath = join(testCwd, "test", "extension.test.ts");
     await mkdir(join(testCwd, "test"), { recursive: true });
     await Bun.write(

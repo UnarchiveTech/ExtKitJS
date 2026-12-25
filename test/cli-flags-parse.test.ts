@@ -286,7 +286,7 @@ describe("unknown flags and positionals", () => {
   });
 
   test("the last positional is the project folder, resolved", () => {
-    const f = parse(["one", "two"]);
+    const f = parse(["one", "two"], "reload");
     expect(f.positionals).toEqual(["one", "two"]);
     expect(f.targetDir).toBe(resolve("two"));
     expect(parse([]).targetDir).toBe(process.cwd());

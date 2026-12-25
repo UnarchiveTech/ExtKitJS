@@ -80,6 +80,26 @@ function i18nBrowserApi(): I18nBrowserApi | undefined {
   return g.browser ?? g.chrome;
 }
 
+/**
+ * A registered message for `locale`, or for the nearest one: `pt_BR` and `pt-BR` are the same, case does not matter,
+ * `de-DE` falls back to `de`, and `de` to a registered `de-AT` or `de-CH` when there is no plain `de`.
+ */
+function lookupRegistered(locale: string, key: string): string | undefined {
+  const norm = (s: string) => s.toLowerCase().replace(/_/g, "-");
+  const wanted = norm(locale);
+  const language = wanted.split("-")[0]!;
+  const byName = new Map<string, Record<string, string>>();
+  for (const [name, messages] of customMessages) byName.set(norm(name), messages);
+  for (const candidate of [wanted, language]) {
+    const found = byName.get(candidate)?.[key];
+    if (found !== undefined) return found;
+  }
+  for (const [name, messages] of byName) {
+    if (name.startsWith(`${language}-`) && messages[key] !== undefined) return messages[key];
+  }
+  return undefined;
+}
+
 export const i18n = {
   registerMessages(locale: string, messages: Record<string, string>): void {
     customMessages.set(locale, { ...(customMessages.get(locale) || {}), ...messages });
@@ -104,7 +124,7 @@ export const i18n = {
       raw = api.i18n.getMessage(key, chromeSubs) || "";
     }
     if (!raw) {
-      raw = customMessages.get(locale)?.[key] ?? customMessages.get("en")?.[key] ?? "";
+      raw = lookupRegistered(locale, key) ?? lookupRegistered("en", key) ?? "";
     }
     if (!raw) return key;
 

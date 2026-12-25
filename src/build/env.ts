@@ -26,6 +26,8 @@ export function createBuildDefines(
         : JSON.stringify(v);
   }
   const envDefine: Record<string, string> = {
+    // The whole object, for `const { BROWSER } = import.meta.env` and `import.meta.env["BROWSER"]`; the dotted names below win where they match.
+    "import.meta.env": JSON.stringify(envObj),
     "import.meta.env.BROWSER": JSON.stringify(envObj.BROWSER),
     "import.meta.env.MANIFEST_VERSION": JSON.stringify(envObj.MANIFEST_VERSION),
     "import.meta.env.MODE": JSON.stringify(envObj.MODE),

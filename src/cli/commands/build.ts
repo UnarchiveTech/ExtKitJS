@@ -95,7 +95,22 @@ export async function runBuild(ctx: CliContext): Promise<void> {
       });
       if (ctx.json) {
         // One line per build, for scripts (the Playwright helper reads `outDir` from it).
-        console.log(JSON.stringify({ browser: b ?? null, manifestVersion: mv ?? null, outDir: result.outDir, manifestPath: result.manifestPath, durationMs: result.durationMs, files: result.outputs.length }));
+        // The browser and manifest version that were built, also when the flags were not given.
+        const built = (await Bun.file(result.manifestPath).json().catch(() => ({}))) as { manifest_version?: number };
+        console.log(
+          JSON.stringify({
+            browser: b ?? result.browser,
+            manifestVersion: mv ?? built.manifest_version ?? null,
+            outDir: result.outDir,
+            manifestPath: result.manifestPath,
+            durationMs: result.durationMs,
+            files: result.outputs.length,
+            // --analyze with --json: the sizes are part of the same line, so stdout stays one JSON document per build.
+            ...(analyze
+              ? { sizes: result.outputs.map((p) => ({ file: p.slice(result.outDir.length + 1).replaceAll("\\", "/"), bytes: Bun.file(p).size })).sort((x, y) => y.bytes - x.bytes) }
+              : {}),
+          }),
+        );
       } else {
         console.log(
           `extkit build (${b ?? "default"}${mv ? ` mv${mv}` : ""}) complete in ${result.durationMs}ms -> ${result.outDir} (${result.outputs.length} files)`,
@@ -103,7 +118,7 @@ export async function runBuild(ctx: CliContext): Promise<void> {
         if (result.background) console.log(`  background: ${result.background}`);
         if (result.sincePrevious) console.log(`  ${describeChange(result.sincePrevious)}`);
       }
-    if (analyze) {
+    if (analyze && !ctx.json) {
       let total = 0;
       const rows = result.outputs.map((p) => {
         const size = Bun.file(p).size;
@@ -225,7 +240,8 @@ async function runPackOne(ctx: CliContext, sessionCache?: BuildSessionCache): Pr
     outZip = `${packOutDir}.${ext}`;
   }
   await zipDirectory(packOutDir, outZip);
-  console.log(`extkit pack complete -> ${outZip}`);
+  if (ctx.json) console.log(JSON.stringify({ browser: effectiveBrowser ?? null, archive: outZip, outDir: packOutDir }));
+  else console.log(`extkit pack complete -> ${outZip}`);
   return;
 }
 

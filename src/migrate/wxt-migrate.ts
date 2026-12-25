@@ -137,6 +137,12 @@ async function readWxtConfigAndModules(
       }
     })();
     const autoPlugins = detectWxtFallbackPlugins(rootDir, wxtConfigText);
+    // The config is the project's own code and may print (a banner, a debug line). That output goes to stderr, so
+    // `migrate --json` still prints one JSON document on stdout.
+    const realLog = console.log;
+    const realInfo = console.info;
+    console.log = (...a: unknown[]) => console.error(...a);
+    console.info = (...a: unknown[]) => console.error(...a);
     try {
       process.chdir(rootDir);
       const mod = await import(`${pathToFileURL(fullPath).href}?t=${Date.now()}`);
@@ -173,6 +179,7 @@ async function readWxtConfigAndModules(
         raw as Record<string, unknown>,
         typeof defaultLocale === "string" ? defaultLocale : undefined,
       );
+      mapping.warnings.push(...droppedWxtOptions(raw as Record<string, unknown>, file));
       if (mapping.modules.length > 0) out.modules = mapping.modules.map((m) => m.create());
       return { config: out, mapping };
     } catch (err) {
@@ -188,6 +195,8 @@ async function readWxtConfigAndModules(
         return undefined;
       }
     } finally {
+      console.log = realLog;
+      console.info = realInfo;
       try {
         process.chdir(prevCwd);
       } catch { /* ignore */ }
@@ -465,7 +474,7 @@ export async function migrateWxtProject(
   // vi.importActual (vitest), jest.mock and jest.requireActual. A mock left on "wxt/browser" would stop replacing the
   // module the source now imports.
   const wxtImportTargetRe =
-    /(from\s+|import\s*\(\s*|\brequire\s*\(\s*|\b(?:mock|doMock|unmock|importActual|importMock|requireActual|requireMock)(?:\.module)?\s*\(\s*)(["'])wxt\/(?:browser|storage|sandbox|client|utils\/(?:storage|define-background|define-content-script|define-unlisted-script|inject-script|content-script-context))\2/g;
+    /(from\s+|import\s*\(\s*|\brequire\s*\(\s*|\b(?:mock|doMock|unmock|importActual|importMock|requireActual|requireMock)(?:\.module)?\s*\(\s*)(["'])wxt\/(?:browser|storage|sandbox|client|utils\/(?:storage|define-background|define-content-script|define-unlisted-script|inject-script|content-script-context|shadow-root-ui|integrated-ui|iframe-ui|match-patterns|define-wxt-plugin|define-app-config|app-config|content-script-ui\/[\w-]+))\2/g;
   // Sources, plus test folders next to src/ (tests that mock wxt/* live there as often as beside the code).
   const scanFiles: Array<{ full: string; rel: string }> = [];
   for (const rel of await scanSorted(glob, { cwd: scanRoot, onlyFiles: true })) scanFiles.push({ full: join(scanRoot, rel), rel });
@@ -476,9 +485,12 @@ export async function migrateWxtProject(
     }
   }
   for (const { full, rel } of scanFiles) {
-    if (rel.includes("node_modules") || rel.startsWith(".") || rel.endsWith("config.ts")) continue;
+    if (rel.includes("node_modules") || rel.startsWith(".") || /(?:^|\/)(?:wxt|vite|vitest|tailwind|postcss|eslint)\.config\.[cm]?[jt]s$/.test(rel)) continue;
     const raw = await readFile(full, "utf8");
-    const rewritten = raw.replace(wxtImportTargetRe, '$1"extkitjs/client"');
+    const rewritten = raw
+      .replace(wxtImportTargetRe, '$1"extkitjs/client"')
+      // The test helpers (`fakeBrowser`) live in extkitjs/testing.
+      .replace(/(from\s+|import\s*\(\s*|\brequire\s*\(\s*)(["'])wxt\/testing(?:\/[\w-]+)?\2/g, '$1"extkitjs/testing"');
     if (rewritten !== raw) {
       actions.push({
         kind: "transform",
@@ -857,4 +869,34 @@ export function translateWxtFlags(command: string): string {
     .replace(/(?<=\s)--sources(?=\s|$)/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/[ \t]+$/, "");
+}
+
+/** wxt.config options that have a place in extkit.config.ts (or are handled elsewhere: `modules`, `vite`, `manifest`). */
+const CARRIED_WXT_OPTIONS = new Set([
+  "srcDir", "publicDir", "entrypointsDir", "filterEntrypoints", "outDirTemplate", "webExt", "dev", "alias", "manifest",
+  "modules", "vite", "extensionApi",
+]);
+
+const WXT_OPTION_HINTS: Record<string, string> = {
+  outDir: "extkit builds into dist/; use outDirTemplate to change the folder names",
+  zip: "the archive name is set with --filename on extkit pack",
+  runner: "the dev browser is set with webExt or the --chromium-binary / --gecko-binary flags",
+  hooks: "move the logic into an extkit module or plugin",
+  imports: "auto-imports are not generated; add explicit imports",
+  manifestVersion: "pass --mv 2 or --mv 3",
+  browser: "pass -b <browser>",
+  suffix: "no equivalent",
+  transformManifest: "use a manifest function in extkit.config.ts",
+  analysis: "run extkit build --analyze",
+};
+
+/** One warning per wxt.config option that was not carried over, so a dropped setting is not found out later. */
+export function droppedWxtOptions(raw: Record<string, unknown>, file: string): string[] {
+  const out: string[] = [];
+  for (const key of Object.keys(raw)) {
+    if (CARRIED_WXT_OPTIONS.has(key) || raw[key] === undefined) continue;
+    const hint = WXT_OPTION_HINTS[key];
+    out.push(`${file}: the option "${key}" is not carried over to extkit.config.ts${hint ? ` (${hint})` : ""}. Check that nothing depends on it.`);
+  }
+  return out;
 }

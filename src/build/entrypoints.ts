@@ -275,13 +275,15 @@ export async function discoverEntrypoints(entrypointsDir: string): Promise<Disco
         : !isHtml && (kind === "content" || kind === "unlisted" || kind === "dnr")
           ? `${kind}:${name}`
           : `${kind}:${name}:${isHtml ? "html" : "script"}`;
-    const prev = outputOwners.get(outputKey);
+    // Compared without case: `Popup.html` and `popup.html` are one file on macOS and Windows.
+    const ownerKey = outputKey.toLowerCase();
+    const prev = outputOwners.get(ownerKey);
     if (prev) {
       throw new Error(
-        `Entrypoint output collision for "${outputKey}": "${prev}" and "${inputPath}" would overwrite each other.`,
+        `Entrypoint output collision for "${outputKey}": "${prev}" and "${inputPath}" would overwrite each other${prev.toLowerCase() === inputPath.toLowerCase() ? "" : " (names that differ only by letter case count as the same)"}.`,
       );
     }
-    outputOwners.set(outputKey, inputPath);
+    outputOwners.set(ownerKey, inputPath);
 
     const entry: DiscoveredEntrypoint = { kind, name, inputPath, isHtml };
     if (kind === "content") {

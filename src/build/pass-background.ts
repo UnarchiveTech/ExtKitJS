@@ -91,6 +91,9 @@ export async function runBackgroundPass(
     // Top-level await cannot be an IIFE (the build fails), and a classic service worker cannot call import().
     let reason = classicFailed || !bgResult?.success ? "the classic build failed (top-level await, for example, needs a module)" : "";
     if (!reason && bgResult?.success) {
+      // `import.meta` is replaced in a classic script, so it must be before the check: it would otherwise fail to parse
+      // as a script and be taken for an import() call.
+      await sanitizeIifeImportMeta(bgResult.outputs.filter((o) => o.path.endsWith(".js")).map((o) => o.path), envObj);
       for (const out of bgResult.outputs) {
         const found = out.path.endsWith(".js") ? findDynamicImport(out.path, await Bun.file(out.path).text()) : undefined;
         if (found) reason = `it calls import(${found.specifier ?? ""}), which a classic service worker cannot`;

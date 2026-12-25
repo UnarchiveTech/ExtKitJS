@@ -65,15 +65,21 @@ export function createDepTrackerPlugin(deps: Set<string>): import("bun").BunPlug
 }
 
 /** True when sources branch on `import.meta.env.BROWSER`, so HTML output cannot be shared across browsers. */
+/**
+ * Any use of `import.meta.env` other than the members that never differ between browsers: a dotted `BROWSER`, a
+ * destructuring, the object passed on. Reading one of the safe members does not count.
+ */
+export const BROWSER_ENV_USE = /\bimport\.meta\.env\b(?!\.(?:MODE|DEV|PROD|SSR|BASE_URL)\b)/;
+
 export async function detectBrowserEnvBranching(srcDir: string): Promise<boolean> {
   if (!existsSync(srcDir)) return false;
   const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,vue,svelte}");
   for await (const rel of glob.scan({ cwd: srcDir, onlyFiles: true })) {
     const norm = rel.replaceAll("\\", "/");
-    if (norm.includes("node_modules/") || norm.startsWith("dist/") || norm.startsWith(".extension/") || norm.startsWith(".extkit/")) continue;
+    if (norm.includes("node_modules/") || norm.includes(".git/") || norm.startsWith("dist/") || norm.startsWith(".extension/") || norm.startsWith(".extkit/")) continue;
     try {
       const txt = await Bun.file(join(srcDir, rel)).text();
-      if (/\bimport\.meta\.env\.(?:BROWSER|CHROME|FIREFOX|SAFARI|EDGE|OPERA)\b/.test(txt)) {
+      if (BROWSER_ENV_USE.test(txt)) {
         return true;
       }
     } catch { /* ignore */ }

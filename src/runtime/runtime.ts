@@ -333,18 +333,24 @@ export function createShadowRootUi(
 
   const shadow = host.attachShadow({ mode: options.mode ?? "open" });
 
+  // The page-level part of the CSS (such as @font-face) is added on every mount and removed with the UI, so a UI that is
+  // removed and mounted again keeps its fonts.
   let documentStyle: HTMLStyleElement | undefined;
+  let documentCssText = "";
   if (options.css) {
     const remBasePx = options.remBasePx === undefined ? 16 : options.remBasePx;
     const { documentCss, shadowCss } = splitShadowRootCss(options.css, { remBasePx });
-    if (documentCss && typeof document !== "undefined" && document.head) {
-      documentStyle = document.createElement("style");
-      documentStyle.dataset.extkitShadowHost = options.name;
-      documentStyle.textContent = documentCss;
-      document.head.appendChild(documentStyle);
-    }
+    documentCssText = documentCss ?? "";
     if (shadowCss) applyShadowCss(shadow, shadowCss);
   }
+  const ensureDocumentStyle = () => {
+    if (!documentCssText || documentStyle?.isConnected || typeof document === "undefined" || !document.head) return;
+    documentStyle = document.createElement("style");
+    documentStyle.dataset.extkitShadowHost = options.name;
+    documentStyle.textContent = documentCssText;
+    document.head.appendChild(documentStyle);
+  };
+  ensureDocumentStyle();
 
   const container = document.createElement("div");
   shadow.appendChild(container);
@@ -378,6 +384,7 @@ export function createShadowRootUi(
     observer = undefined;
     detach();
     documentStyle?.remove();
+    documentStyle = undefined;
     const registry = extkitGlobals.__extkitShadowHosts;
     if (registry?.get(options.name) === remove) {
       registry.delete(options.name);
@@ -385,10 +392,13 @@ export function createShadowRootUi(
   };
 
   const mount = () => {
+    // A content script whose extension was reloaded must not put UI back on the page.
+    if (ctx?.isInvalid) return;
     // Clean up any previous Shadow DOM host with the same name during dev hot-swaps
     const registry = (extkitGlobals.__extkitShadowHosts ??= new Map<string, () => void>());
     registry.get(options.name)?.();
     registry.set(options.name, remove);
+    ensureDocumentStyle();
 
     const target = resolveAnchor();
     if (target) {

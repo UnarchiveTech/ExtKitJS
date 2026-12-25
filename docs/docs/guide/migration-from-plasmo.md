@@ -15,6 +15,7 @@ The same steps work for every tool: see [Migrating to ExtKitJS](/guide/migration
 ## What `extkit` Converts Automatically
 
 * **Entrypoints:** Moves `popup.tsx`, `options.tsx`, `sidepanel.tsx`, `newtab.tsx`, `devtools.tsx`, `background.ts`, and `contents/*` into `entrypoints/`.
+* **Environment values in the manifest:** a `$NAME` in a `package.json` manifest string becomes `process.env.NAME` in the generated `extkit.config.ts`, read when you build (Bun loads `.env`, `.env.local` and `.env.<NODE_ENV>` first), so a production build does not carry development values. A value that is only one variable is left out of the manifest when it is not set.
 * **Content Script UI (CSUI):** Wraps Plasmo CSUI exports (`config`, `getStyle`, `getInlineAnchor`, `getInlineAnchorList`, `getOverlayAnchor`, `getOverlayAnchorList`, `mountShadowHost`, `render`) with `extkit`'s Shadow DOM runtime.
 * **Messaging & Ports:** Rewrites `@plasmohq/messaging` (`sendToBackground`, `sendToContentScript`, `sendToBackgroundViaExtension`, `relayMessage`, `useMessage`, `usePort`) and `background/ports/*.ts` handlers.
 * **Storage & Hooks:** Maps `@plasmohq/storage` (`Storage`, `SecureStorage`, `useStorage`) and `@plasmohq/persistent` to `extkitjs/storage` and `extkitjs/react`.

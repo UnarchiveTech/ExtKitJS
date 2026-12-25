@@ -37,6 +37,8 @@ export default defineConfig({
 });
 ```
 
+The config file may also be `extkit.config.js`, `.mjs`, `.cjs`, `.mts`, `.cts`, `.jsonc`, `.json` or `.toml`. A script file can export the object, or a function (sync or async) that returns it; the function receives `{ command: "build", mode }`. A file that exports anything else stops the build with an error that names it.
+
 ## Background script: classic or module
 
 A Manifest V3 background (a service worker in Chrome, `scripts` in Firefox) is built as a **classic script**, with no `export` and no `"type": "module"` in the manifest. A classic script starts faster than an ES module, so the background wakes sooner after it has been stopped.

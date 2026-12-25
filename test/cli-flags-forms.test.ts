@@ -26,3 +26,10 @@ test("the smoke, perf and migrate flags are read", () => {
   expect(f.bunCheck).toBe(false);
   expect(f.keepOutputDir).toBe(true);
 });
+
+test("a second project folder is an error, not a silent replacement", async () => {
+  const proc = Bun.spawn(["bun", `${import.meta.dir}/../src/cli.ts`, "build", "a", "b"], { stdout: "pipe", stderr: "pipe" });
+  const err = await new Response(proc.stderr).text();
+  expect(await proc.exited).toBe(2);
+  expect(err).toContain('Too many arguments for "build"');
+}, 30_000);

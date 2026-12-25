@@ -20,6 +20,9 @@ const CONFIG_FILES = [
   "extkit.config.ts",
   "extkit.config.js",
   "extkit.config.mjs",
+  "extkit.config.cjs",
+  "extkit.config.mts",
+  "extkit.config.cts",
   "extkit.config.jsonc",
   "extkit.config.json",
   "extkit.config.toml",
@@ -76,7 +79,10 @@ export async function loadConfig(
   if (existsSync(rcPath)) {
     try {
       rcDefaults = Bun.JSONC.parse(await Bun.file(rcPath).text()) as Partial<ExtkitConfig>;
-    } catch { /* ignore */ }
+    } catch (err) {
+      // A broken file is reported, not skipped as if it were empty.
+      console.warn(`[extkit] Warning: .extkitrc.json is not valid JSON, so its defaults were ignored (${err instanceof Error ? err.message : String(err)}).`);
+    }
   }
   let userConfig: ExtkitConfig = {};
 
@@ -135,10 +141,20 @@ export async function loadConfig(
           const js = await built.outputs[0].text();
           mod = evaluateCjsBundle(js, fullPath, req);
         } else {
-          throw err;
+          // A syntax or import error in the config: say which file it is.
+          const message = err instanceof Error ? err.message : String(err);
+          throw new Error(`Could not load ${file}: ${message}`, { cause: err });
         }
       }
-      userConfig = ((mod as { default?: unknown } | null | undefined)?.default ?? mod) as ExtkitConfig;
+      let exported: unknown = (mod as { default?: unknown } | null | undefined)?.default ?? mod;
+      // `export default () => ({ ... })` or an async one (the shape WXT configs take): called with the build environment.
+      if (typeof exported === "function") {
+        exported = await (exported as (env: Record<string, unknown>) => unknown)({ command: "build", mode });
+      }
+      if (exported === null || typeof exported !== "object" || Array.isArray(exported)) {
+        throw new Error(`${file} must export a config object (or a function that returns one), but it exports ${exported === null ? "null" : Array.isArray(exported) ? "an array" : typeof exported}.`);
+      }
+      userConfig = exported as ExtkitConfig;
     }
     break;
   }

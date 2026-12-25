@@ -81,7 +81,7 @@ export function createAutoImportsPlugin(): BunPlugin {
       builder.onResolve(
         {
           filter:
-            /^wxt\/(browser|storage|client|sandbox|utils\/(?:define-background|define-content-script|define-unlisted-script|inject-script|content-script-context|shadow-root-ui|integrated-ui|iframe-ui|match-patterns|define-wxt-plugin|storage))$/,
+            /^wxt\/(browser|storage|client|sandbox|utils\/(?:define-background|define-content-script|define-unlisted-script|inject-script|content-script-context|shadow-root-ui|integrated-ui|iframe-ui|match-patterns|define-wxt-plugin|define-app-config|app-config|content-script-ui\/[\w-]+|storage))$/,
         },
         (args) => ({
           path: args.path,
@@ -123,6 +123,9 @@ export function createAutoImportsPlugin(): BunPlugin {
         }
         if (args.path === "wxt/utils/match-patterns") {
           return { contents: `export { MatchPattern } from ${quoted};`, loader: "ts" };
+        }
+        if (args.path === "wxt/utils/define-app-config" || args.path === "wxt/utils/app-config") {
+          return { contents: `export { defineAppConfig, useAppConfig } from ${quoted};`, loader: "ts" };
         }
         if (args.path === "wxt/utils/define-wxt-plugin") {
           return { contents: `export { defineWxtPlugin } from ${quoted};`, loader: "ts" };

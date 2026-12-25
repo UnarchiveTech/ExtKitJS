@@ -17,6 +17,8 @@ const LEADING_ARGS: Record<string, number> = { navigate: 1, open: 1, telemetry: 
 /** Same idea, but the arguments are open-ended, so only an existing folder at the end is a project folder. */
 const OPEN_ENDED_ARGS = new Set(["eval", "storage"]);
 
+const SINGLE_FOLDER_COMMANDS = new Set(["build", "dev", "init", "pack", "doctor", "audit", "prepare", "clean", "start", "preview", "smoke", "perf"]);
+
 function isDirectory(p: string): boolean {
   try {
     return existsSync(p) && statSync(p).isDirectory();
@@ -426,6 +428,11 @@ export function parseFlags(command: string, argv: string[], allowUnknown = false
     }
   }
   positionals.push(...afterDoubleDash);
+  // These commands take one folder. A second one used to replace the first without a word (`build a b` built only b).
+  if (!allowUnknown && SINGLE_FOLDER_COMMANDS.has(command) && positionals.length > 1) {
+    console.error(`Too many arguments for "${command}": it takes one project folder, but got ${positionals.map((p) => `"${p}"`).join(", ")}.`);
+    process.exit(2);
+  }
   if (command in LEADING_ARGS || OPEN_ENDED_ARGS.has(command)) {
     const dir = projectDirFromPositionals(command, positionals);
     if (dir) positionals.pop(); // the folder is not one of the command's own arguments

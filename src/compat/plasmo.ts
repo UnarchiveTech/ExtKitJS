@@ -199,13 +199,14 @@ function interpolateManifestEnv(value: unknown, envMap: Record<string, string>):
  * Reads Plasmo `package.json` `"manifest"` overrides plus basic metadata,
  * interpolating `$ENV_VAR` placeholders (omitting keys whose env var is unset).
  */
-export function readPlasmoPackageManifest(rootDir: string): Record<string, unknown> {
+export function readPlasmoPackageManifest(rootDir: string, options: { keepEnv?: boolean } = {}): Record<string, unknown> {
   const pkg = readPackageJsonSync(rootDir);
   if (!pkg) return {};
   const envMap = loadPlasmoEnvMap(rootDir);
   const rawManifest =
     pkg.manifest && typeof pkg.manifest === "object" ? { ...pkg.manifest } : {};
-  const m = (interpolateManifestEnv(rawManifest, envMap) ?? {}) as Record<string, unknown>;
+  // `keepEnv` leaves `$NAME` in the strings, for a config file that reads them when it is built.
+  const m = (options.keepEnv ? rawManifest : (interpolateManifestEnv(rawManifest, envMap) ?? {})) as Record<string, unknown>;
   if (!m.name && (pkg.displayName || pkg.name)) m.name = pkg.displayName ?? pkg.name;
   if (!m.version && pkg.version) m.version = pkg.version;
   if (!m.description && pkg.description) m.description = pkg.description;
@@ -987,14 +988,14 @@ export async function migratePlasmoProject(
   warnings.push(...detectPlasmoFeatureWarnings(absRoot));
 
   const tildeFiles: Array<{ from: string; rel: string }> = [];
-  const manifest = rewritePlasmoManifestPaths(readPlasmoPackageManifest(absRoot), absRoot, tildeFiles);
+  const manifest = rewritePlasmoManifestPaths(readPlasmoPackageManifest(absRoot, { keepEnv: true }), absRoot, tildeFiles);
   const configOut = join(absRoot, "extkit.config.ts");
   if (!existsSync(configOut)) {
     const hasLocalExtkit = existsSync(join(absRoot, "node_modules", "extkitjs"));
     const header = hasLocalExtkit
       ? `import { defineConfig } from "extkitjs";\n\n`
       : `const defineConfig = <T,>(c: T): T => c;\n\n`;
-    const configCode = `${header}export default defineConfig({\n  manifest: ${JSON.stringify(manifest, null, 2)},\n});\n`;
+    const configCode = `${header}export default defineConfig({\n  manifest: ${manifestSourceWithEnv(manifest)},\n});\n`;
     actions.push({
       kind: "create",
       to: configOut,
@@ -1093,4 +1094,28 @@ export async function migratePlasmoProject(
     actions,
     warnings,
   };
+}
+
+/**
+ * The manifest as source code, with every `$NAME` in a string turned into `process.env.NAME`. Plasmo fills these in from
+ * the environment files when it builds; copying the values of whichever file was read at migration time would make a
+ * production build carry the development values. Bun loads `.env`, `.env.local` and `.env.<NODE_ENV>` into
+ * `process.env` before the config runs.
+ */
+export function manifestSourceWithEnv(manifest: Record<string, unknown>): string {
+  const json = JSON.stringify(manifest, null, 2);
+  return json.replace(/"((?:[^"\\]|\\.)*)"/g, (literal, body: string) => {
+    if (!/\$[A-Z0-9_]+/.test(body)) return literal;
+    let text: string;
+    try {
+      text = JSON.parse(literal) as string;
+    } catch {
+      return literal;
+    }
+    // A value that is only one variable is left out of the manifest when the variable is not set, like Plasmo does.
+    const only = /^\$([A-Z0-9_]+)$/.exec(text);
+    if (only) return `process.env.${only[1]}`;
+    const escaped = text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+    return `\`${escaped.replace(/\$([A-Z0-9_]+)/g, (_m, name: string) => `\${process.env.${name} ?? ""}`)}\``;
+  });
 }

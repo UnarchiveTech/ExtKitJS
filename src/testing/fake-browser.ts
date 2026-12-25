@@ -114,16 +114,28 @@ export function createFakeBrowserApi(
       },
       sendMessage: (msg, cb) =>
         new Promise((resolve) => {
+          // Messages and answers are copied, as they are between real extension contexts: a listener that changes
+          // the object it receives does not change the sender's object.
+          const copy = <T,>(value: T): T => {
+            try {
+              return structuredClone(value);
+            } catch {
+              return value;
+            }
+          };
+          // With nothing listening the promise resolves undefined (not the browser's "Receiving end does not exist"
+          // error), so a test that sends before the background is set up does not have to catch it.
           let responded = false;
           let asyncPending = false;
           const sendResponse = (res: unknown) => {
             if (responded) return;
             responded = true;
-            cb?.(res);
-            resolve(res);
+            const answer = copy(res);
+            cb?.(answer);
+            resolve(answer);
           };
           for (const fn of listeners) {
-            const ret = fn(msg, { id: extensionId }, sendResponse);
+            const ret = fn(copy(msg), { id: extensionId }, sendResponse);
             if (ret === true) asyncPending = true;
           }
           if (!responded && !asyncPending) {
@@ -133,7 +145,13 @@ export function createFakeBrowserApi(
         }),
     },
     i18n: {
-      getMessage: (messageName: string) => messages[messageName] ?? messageName,
+      // Like the browser: a name that is not in the messages gives "", and $1..$9 take the substitutions ($$ is a dollar sign).
+      getMessage: (messageName: string, substitutions?: string | string[]) => {
+        const text = messages[messageName];
+        if (text === undefined) return "";
+        const subs = substitutions === undefined ? [] : Array.isArray(substitutions) ? substitutions : [substitutions];
+        return text.replace(/\$(\$|[1-9])/g, (_m, c: string) => (c === "$" ? "$" : (subs[Number(c) - 1] ?? "")));
+      },
       getUILanguage: () => uiLanguage,
     },
     storage: {

@@ -51,10 +51,12 @@ export async function runHtmlPass(ctx: BuildPassContext, input: HtmlPassInput): 
   let cached = shared ? undefined : await ctx.tryRestorePass("html");
   let sourceDir = input.finalOutDir;
   if (!cached && !shared && input.changedAbsList.length === 0 && input.cache?.crossBrowserHtml?.key === input.crossBrowserKey) {
-    let hasBranching = input.cache.hasBrowserBranchingByDir?.get(config.srcDir);
+    // The whole project folder, not only srcDir: a helper or a shared package outside it can read the browser too.
+    const scanDir = config.rootDir;
+    let hasBranching = input.cache.hasBrowserBranchingByDir?.get(scanDir);
     if (hasBranching === undefined) {
-      hasBranching = await detectBrowserEnvBranching(config.srcDir);
-      (input.cache.hasBrowserBranchingByDir ??= new Map()).set(config.srcDir, hasBranching);
+      hasBranching = await detectBrowserEnvBranching(scanDir);
+      (input.cache.hasBrowserBranchingByDir ??= new Map()).set(scanDir, hasBranching);
     }
     if (!hasBranching) {
       const xb = input.cache.crossBrowserHtml;
