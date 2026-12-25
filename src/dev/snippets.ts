@@ -25,7 +25,11 @@ export function createDevReloadSnippet(port: number): string {
             if (chrome.scripting?.executeScript && chrome.tabs?.query) {
               for (const s of msg.scripts) {
                 chrome.tabs.query({ url: s.matches || ["<all_urls>"] }, (tabs) => {
-                  if (chrome.runtime.lastError || !tabs) return;
+                  // Nothing to inject: say so, so extkit does not wait for an injection that will never come.
+                  if (chrome.runtime.lastError || !tabs || tabs.length === 0) {
+                    emitEv({ kind: "content-injection-skipped", target: s.file });
+                    return;
+                  }
                   for (const tab of tabs) {
                     if (tab.id == null) continue;
                     const target = { tabId: tab.id, allFrames: Boolean(s.allFrames) };

@@ -1,3 +1,4 @@
+import { waitForInjections } from "./reload-wait";
 import { createChangeFilter } from "./change-filter";
 import { describeError } from "../cli/help";
 import { existsSync, statSync, watch } from "node:fs";
@@ -24,7 +25,7 @@ export interface DevOptions extends BuildOptions {
 
 export interface DevTimelineEvent {
   timestamp: string;
-  kind: "build" | "reload" | "sw-startup" | "popup-error" | "content-injection" | "content-injection-failed";
+  kind: "build" | "reload" | "sw-startup" | "popup-error" | "content-injection" | "content-injection-failed" | "content-injection-skipped";
   target?: string | undefined;
   url?: string;
   frame?: string;
@@ -451,6 +452,9 @@ export async function startDevServer(
             reloadOverDevTools = true;
           }
         }
+        const injectionEvents = () => timeline.filter((e) => e.kind === "content-injection" || e.kind === "content-injection-failed" || e.kind === "content-injection-skipped").length;
+        const injectionsBefore = injectionEvents();
+        const heardBy = clients.size;
         for (const client of clients) {
           client.send(payload);
         }
@@ -469,9 +473,14 @@ export async function startDevServer(
         }
         recordEvent({ kind: "reload", target: change.target ?? "all" });
         if (reloadOverDevTools && chromeDebugPort) {
-          const refreshed = refreshUnpackedExtension(chromeDebugPort, resolve(activeOutDir));
-          if (reloadPagesAfter) void refreshed.then((loaded) => (loaded ? reloadWebPages(chromeDebugPort) : undefined));
-          else void refreshed;
+          // The reload stops the worker, so it waits for the worker's injections to finish; every other reload starts at once
+          // (the worker ignores an external reload, so nothing races it).
+          const afterInjections = payload.includes('"content-hmr"') && heardBy > 0;
+          void (async () => {
+            if (afterInjections) await waitForInjections(injectionEvents, injectionsBefore);
+            const loaded = await refreshUnpackedExtension(chromeDebugPort, resolve(activeOutDir), 0);
+            if (loaded && reloadPagesAfter) await reloadWebPages(chromeDebugPort);
+          })();
         }
       } catch (err) {
         lastBuildError = formatBuildErrorSummary(err);
