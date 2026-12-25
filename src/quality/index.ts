@@ -1,7 +1,7 @@
 import { addManifestPermissions } from "./config-patch";
 import { existsSync } from "node:fs";
 import { scanSorted } from "../util/sorted-fs";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { readBuiltLocales, resolveManifestMsg } from "../build/assets";
 import { loadConfig, type LoadConfigOverrides } from "../config";
 import type { DiscoveredEntrypoint, ResolvedExtkitConfig } from "../types";
@@ -77,6 +77,31 @@ export interface AuditReport {
   findings: AuditFinding[];
 }
 
+const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,vue,svelte,astro}";
+
+/** Whether a file under the source folder is part of the extension (not a build output, dependency, test, mock or type file). */
+/** The folder under `srcDir` that holds the build output (`dist-extkit/` for `outDir: "dist-extkit/chrome-mv3"`), or undefined. */
+function outputFolderUnder(srcDir: string, outDir: string): string | undefined {
+  const rel = relative(resolve(srcDir), resolve(outDir)).replaceAll("\\", "/");
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return undefined;
+  return rel.split("/")[0];
+}
+
+function isAuditedSource(rel: string, outputFolder?: string): boolean {
+  if (outputFolder && (rel === outputFolder || rel.startsWith(`${outputFolder}/`))) return false;
+  return !(
+    rel.startsWith("dist/") ||
+    rel.startsWith("dist\\") ||
+    rel.startsWith(".extension") ||
+    rel.includes("node_modules") ||
+    rel.includes(".extkit") ||
+    // Tests, mocks, stories and type files are not part of the extension: a mock of `chrome.cookies` needs no permission.
+    /(^|\/)(tests?|__tests__|__mocks__|e2e)\//.test(rel) ||
+    /\.(?:test|spec|stories)\.[cm]?[jt]sx?$/.test(rel) ||
+    rel.endsWith(".d.ts")
+  );
+}
+
 export async function auditExtension(
   rootDir = process.cwd(),
   options: AuditOptions = {},
@@ -99,23 +124,13 @@ export async function auditExtension(
 
   /** The project uses the extkitjs storage wrapper, which needs "storage" without calling it directly. */
   let usesStorageWrapper = false;
-  const glob = new Bun.Glob("**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,vue,svelte,astro}");
+  const glob = new Bun.Glob(SOURCE_GLOB);
+  const outputFolder = outputFolderUnder(config.srcDir, config.outDir);
   // Sorted, so the "first use" a finding points at is the same on every machine, and with forward slashes.
   for (const rawRel of await scanSorted(glob, { cwd: config.srcDir, onlyFiles: true })) {
     const rel = rawRel.replaceAll("\\", "/");
-    if (
-      rel.startsWith("dist/") ||
-      rel.startsWith("dist\\") ||
-      rel.startsWith(".extension") ||
-      rel.includes("node_modules") ||
-      rel.includes(".extkit") ||
-      // Tests, mocks, stories and type files are not part of the extension: a mock of `chrome.cookies` needs no permission.
-      /(^|\/)(tests?|__tests__|__mocks__|e2e)\//.test(rel) ||
-      /\.(?:test|spec|stories)\.[cm]?[jt]sx?$/.test(rel) ||
-      rel.endsWith(".d.ts")
-    ) {
-      continue;
-    }
+    // A build output inside the source folder (a custom `outDir`) is generated code, not the extension's own.
+    if (!isAuditedSource(rel, outputFolder)) continue;
 
     const fullPath = join(config.srcDir, rel);
     const code = scriptCodeOf(rel, await Bun.file(fullPath).text());

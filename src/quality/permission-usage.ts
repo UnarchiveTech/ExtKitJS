@@ -302,6 +302,36 @@ export function analyzeApiUsage(filename: string, code: string): FileApiUsage {
     }
   };
 
+  // A file that declares its own `chrome` or `browser` (a function parameter, a local object, a mock) is not calling the
+  // extension API through that name. Names the file also binds to the real API (`const browser = chrome`) stay.
+  const mentionsRoot = (n: unknown): boolean => {
+    if (Array.isArray(n)) return n.some(mentionsRoot);
+    if (!isNode(n)) return false;
+    if (n.type === "Identifier" && ROOTS.has(n.name as string)) return true;
+    return Object.keys(n).some((k) => k !== "type" && mentionsRoot(n[k]));
+  };
+  const shadowed = new Set<string>();
+  const bindingNames = (p: unknown): string[] => {
+    if (!isNode(p)) return [];
+    if (p.type === "Identifier") return [p.name as string];
+    if (p.type === "AssignmentPattern") return bindingNames(p.left);
+    if (p.type === "RestElement") return bindingNames(p.argument);
+    return [];
+  };
+  /** A binding of `chrome` or `browser` in this node (parameter, declaration, import) means the name is not the extension API. */
+  const noteShadow = (n: Node): void => {
+    if (/Function/.test(n.type) && Array.isArray(n.params)) {
+      for (const p of n.params as unknown[]) for (const name of bindingNames(p)) if (ROOTS.has(name)) shadowed.add(name);
+    } else if (n.type === "VariableDeclarator") {
+      if (isNode(n.id) && n.id.type === "Identifier" && ROOTS.has(n.id.name as string) && !mentionsRoot(n.init)) shadowed.add(n.id.name as string);
+    } else if (n.type === "ImportDeclaration" && !/webextension-polyfill|^extkitjs|^extkit\//.test(String((n.source as Node | undefined)?.value ?? ""))) {
+      for (const spec of (n.specifiers as Node[] | undefined) ?? []) {
+        const local = (spec.local as Node | undefined)?.name as string | undefined;
+        if (local && ROOTS.has(local)) shadowed.add(local);
+      }
+    }
+  };
+
   // `globalThis.chrome.x` / `self.chrome.x` / `window.chrome.x`: treat `globalThis.chrome` as the root.
   const body = parsed.program as unknown as Node;
   const normalize = (n: unknown): void => {
@@ -321,44 +351,11 @@ export function analyzeApiUsage(filename: string, code: string): FileApiUsage {
       delete n.object;
       delete n.property;
     }
+    noteShadow(n);
     for (const key of Object.keys(n)) if (key !== "type") normalize(n[key]);
   };
   normalize(body);
 
-  // A file that declares its own `chrome` or `browser` (a function parameter, a local object, a mock) is not calling the
-  // extension API through that name. Names the file also binds to the real API (`const browser = chrome`) stay.
-  const mentionsRoot = (n: unknown): boolean => {
-    if (Array.isArray(n)) return n.some(mentionsRoot);
-    if (!isNode(n)) return false;
-    if (n.type === "Identifier" && ROOTS.has(n.name as string)) return true;
-    return Object.keys(n).some((k) => k !== "type" && mentionsRoot(n[k]));
-  };
-  const shadowed = new Set<string>();
-  const bindingNames = (p: unknown): string[] => {
-    if (!isNode(p)) return [];
-    if (p.type === "Identifier") return [p.name as string];
-    if (p.type === "AssignmentPattern") return bindingNames(p.left);
-    if (p.type === "RestElement") return bindingNames(p.argument);
-    return [];
-  };
-  const findShadows = (n: unknown): void => {
-    if (Array.isArray(n)) return void n.forEach(findShadows);
-    if (!isNode(n)) return;
-    if (/Function/.test(n.type) && Array.isArray(n.params)) {
-      for (const p of n.params as unknown[]) for (const name of bindingNames(p)) if (ROOTS.has(name)) shadowed.add(name);
-    }
-    if (n.type === "VariableDeclarator" && isNode(n.id) && n.id.type === "Identifier" && ROOTS.has(n.id.name as string) && !mentionsRoot(n.init)) {
-      shadowed.add(n.id.name as string);
-    }
-    if (n.type === "ImportDeclaration" && !/webextension-polyfill|^extkitjs|^extkit\//.test(String((n.source as Node | undefined)?.value ?? ""))) {
-      for (const spec of (n.specifiers as Node[] | undefined) ?? []) {
-        const local = (spec.local as Node | undefined)?.name as string | undefined;
-        if (local && ROOTS.has(local)) shadowed.add(local);
-      }
-    }
-    for (const key of Object.keys(n)) if (key !== "type") findShadows(n[key]);
-  };
-  findShadows(body);
   for (const name of shadowed) rootAliases.delete(name);
   visit(body);
   return { uses, fetches, dynamic };

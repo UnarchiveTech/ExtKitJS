@@ -78,3 +78,17 @@ test("scriptCodeOf keeps line numbers", () => {
   expect(out.split("\n").map((l) => l.trim())).toEqual(["", "", "", "let x;", "", ""]);
   expect(scriptCodeOf("a.ts", "<script>x</script>")).toBe("<script>x</script>");
 });
+
+test("a build output inside the source folder is not scanned as source", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "extkit-permout-"));
+  try {
+    await Bun.write(join(dir, "extkit.config.jsonc"), JSON.stringify({ outDir: "out-build/chrome-mv3", manifest: { permissions: ["storage"] } }));
+    await Bun.write(join(dir, "entrypoints", "background.ts"), "export default { main() {} };\n");
+    // Minified output that mentions an API: it is generated code, so it must not ask for a permission.
+    await Bun.write(join(dir, "out-build", "chrome-mv3", "background.js"), "chrome.cookies.getAll({});\n");
+    const report = await auditExtension(dir);
+    expect(report.findings.filter((f) => /MISSING_PERMISSION/.test(f.code))).toEqual([]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
