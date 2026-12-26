@@ -107,6 +107,8 @@ export interface CachedPassRecord {
 export interface BuildSessionCache {
   entrypointsByDir?: Map<string, Awaited<ReturnType<typeof discoverEntrypoints>>>;
   tailwindPlugins?: Map<string, Awaited<ReturnType<typeof loadBunTailwindPlugin>>>;
+  /** Tailwind class scans kept for the dev session (by folder scanned), so a save reads only the files that changed. */
+  tailwindScans?: Map<string, import("../util/tailwind-scan").TailwindScan>;
   autoFrameworks?: Map<string, ReturnType<typeof loadAutoFrameworkPlugins>>;
   passCache?: Map<string, CachedPassRecord>;
   hasBrowserBranchingByDir?: Map<string, boolean>;

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { installedVersion, isPackageInstalled, resolveInstalled } from "./util/installed";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { tailwindCandidates, type TailwindScanning } from "./util/tailwind-scan";
 import type { BunPlugin, OnLoadCallback, PluginBuilder, PluginConstraints } from "bun";
 
 // Minimal shapes for the optional compilers this file drives. Each lists only what is called here; members that
@@ -387,6 +388,7 @@ function rewriteCssAliasImports(
 export async function loadBunTailwindPlugin(
   rootDir: string,
   alias: Record<string, string> = {},
+  scanning?: TailwindScanning,
 ): Promise<BunPlugin | undefined> {
   try {
     const resolved = resolveInstalled("bun-plugin-tailwind", rootDir);
@@ -444,12 +446,13 @@ export async function loadBunTailwindPlugin(
   } catch {
     // bun-plugin-tailwind not installed; fall back to @tailwindcss/node + @tailwindcss/oxide if installed
   }
-  return loadTailwindV4NodePlugin(rootDir, alias);
+  return loadTailwindV4NodePlugin(rootDir, alias, scanning);
 }
 
 async function loadTailwindV4NodePlugin(
   rootDir: string,
   alias: Record<string, string> = {},
+  scanning?: TailwindScanning,
 ): Promise<BunPlugin | undefined> {
   try {
     const nodeResolved = resolveInstalled("@tailwindcss/node", rootDir);
@@ -461,22 +464,11 @@ async function loadTailwindV4NodePlugin(
     }
     const candidatesByBase = new Map<string, string[]>();
     const compiledCache = new Map<string, Promise<{ contents: string; loader: "css" } | undefined>>();
+    // Within one build every stylesheet that scans the same folder shares one result.
     const getCandidates = (scanBase: string) => {
       let cached = candidatesByBase.get(scanBase);
       if (!cached) {
-        const scanner = new oxide.Scanner({
-          sources: [
-            { base: scanBase, pattern: "**/*", negated: false },
-            { base: scanBase, pattern: "node_modules/**", negated: true },
-            { base: scanBase, pattern: ".git/**", negated: true },
-            { base: scanBase, pattern: "dist/**", negated: true },
-            { base: scanBase, pattern: ".extension/**", negated: true },
-            { base: scanBase, pattern: ".output/**", negated: true },
-            { base: scanBase, pattern: ".wxt/**", negated: true },
-            { base: scanBase, pattern: "build/**", negated: true },
-          ],
-        });
-        cached = scanner.scan() as string[];
+        cached = tailwindCandidates(oxide, scanBase, scanning);
         candidatesByBase.set(scanBase, cached);
       }
       return cached;

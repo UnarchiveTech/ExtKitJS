@@ -1,6 +1,6 @@
 // Builds the Bun plugin lists each pass uses (alias, auto-imports, framework and user plugins, compat shims).
 // Split out of build.ts.
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { BunPlugin } from "bun";
 import {
   createAliasPlugin,
@@ -36,14 +36,21 @@ export interface BuildPluginSets {
 /** Also prints the Plasmo and Extension.js compatibility warnings, once per build. */
 export async function createBuildPluginSets(
   config: ResolvedExtkitConfig,
-  options: Pick<BuildOptions, "plugins">,
+  options: Pick<BuildOptions, "plugins" | "changedFiles">,
   cache: BuildSessionCache | undefined,
 ): Promise<BuildPluginSets> {
   let autoTailwind: Awaited<ReturnType<typeof loadBunTailwindPlugin>>;
   if (cache?.tailwindPlugins?.has(config.rootDir)) {
     autoTailwind = cache.tailwindPlugins.get(config.rootDir);
   } else {
-    autoTailwind = await loadBunTailwindPlugin(config.rootDir, config.alias);
+    // A dev rebuild (the watcher reported which files changed) keeps the class scan from the build before.
+    const scanning =
+      cache && options.changedFiles
+        ? { scans: (cache.tailwindScans ??= new Map()), changed: options.changedFiles.map((f) => resolve(config.rootDir, f)) }
+        : cache
+          ? { scans: (cache.tailwindScans ??= new Map()), changed: undefined }
+          : undefined;
+    autoTailwind = await loadBunTailwindPlugin(config.rootDir, config.alias, scanning);
     cache?.tailwindPlugins?.set(config.rootDir, autoTailwind);
   }
   const existingPluginList = [...config.plugins, ...(options.plugins ?? [])];
