@@ -305,3 +305,54 @@ for (const browser of ["chrome", "firefox"] as const) {
     }
   }, 120_000);
 }
+
+const FOCUS_PAGE = `<!doctype html><title>f</title><input id="a" aria-label="A" value="old"><input id="b" aria-label="B"><div id="plain">x</div><pre id="log"></pre>
+<script>for (const id of ["a", "b"]) document.getElementById(id).addEventListener("input", (e) => { document.getElementById("log").textContent += id + ":" + e.isTrusted + ";"; });</script>`;
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: focus, a trusted fill, bringToFront, a long click timeout, stopBackground twice`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-focus-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "foc", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Foc", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "foc@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const server = Bun.serve({ port: 0, fetch: () => new Response(FOCUS_PAGE, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      await page.focus("#b");
+      await page.expect("#b").toBeFocused();
+      await page.keyboard.type("hi");
+      await expect(page.focus("#plain", { timeoutMs: 500 })).rejects.toThrow("did not take the focus");
+      // fill makes untrusted events; fill with real: true types with the browser's keyboard and replaces what was there.
+      await page.fill("#a", "new");
+      await page.fill("#a", "newer", { real: true });
+      await page.expect("#a").toHaveValue("newer");
+      await page.fill("#b", "", { real: true });
+      await page.expect("#b").toHaveValue("");
+      const log = await page.text("#log");
+      expect(log).toContain("a:false;");
+      expect(log).toContain("a:true;");
+      expect(log).toContain("b:true;");
+      // A second page hides the first; bringToFront shows it again.
+      const other = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      await page.bringToFront();
+      expect(await page.evaluate(() => document.visibilityState)).toBe("visible");
+      await other.close();
+      // The action's own timeout may be longer than the protocol's old 5 s limit.
+      const started = Date.now();
+      await expect(page.click({ text: "does not exist" }, { timeoutMs: 6500 })).rejects.toThrow("No visible element matched");
+      expect(Date.now() - started).toBeGreaterThan(6000);
+      // Stopping what is already stopped is the wanted state, not an error.
+      await ext.stopBackground();
+      await ext.stopBackground();
+      if (browser === "firefox") await expect(ext.route("moz-extension://*/*.js", () => ({ action: "continue" }) as never)).rejects.toThrow("does not report requests for the extension's own files");
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 180_000);
+}

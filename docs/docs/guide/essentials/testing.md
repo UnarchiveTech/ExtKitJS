@@ -262,6 +262,8 @@ await page.keyboard.press("Enter");
 
 A real click on an element that something covers is an error that names what covers it (`at its centre there is <div#overlay> "overlay"`), not a click that lands on the cover. A key is a name (`Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, the arrows, `Home`, `End`, `PageUp`, `PageDown`, `F1` to `F12`, `Insert`, `ContextMenu` (Chrome only)) or one character; `Control`, `Shift`, `Alt`, `Meta` and `ControlOrMeta` can go in front with `+`. Firefox on a Mac ignores `Control+A`, so use `ControlOrMeta` for shortcuts.
 
+`page.focus(target)` moves the focus to an element, so the next `keyboard.press` goes there. `page.fill` makes the page fire `input` and `change` itself, so `event.isTrusted` is false; `page.fill(target, text, { real: true })` focuses the field, selects its text and types `text` with the browser's keyboard (trusted events, key by key). After a second page was opened, the first is hidden to the browser (no animation frames, throttled timers): `await page.bringToFront()` shows it again.
+
 ### Choosing files, the colour scheme and downloads
 
 ```ts
@@ -271,6 +273,8 @@ const dark = await launchTestExtension({ colorScheme: "dark" }); // both browser
 const file = await ext.waitForDownload(() => page.click({ text: "Export" }, { real: true }));
 expect(await Bun.file(file.path).text()).toContain("id,name"); // file.name, file.path, file.size; ext.downloadDir is removed with the test
 ```
+
+Firefox shows a Save As dialog for `downloads.download({ saveAs: true })`, and nothing can answer it. While `waitForDownload` waits, extkit calls the background's `downloads.download` without `saveAs`, so the file goes to `ext.downloadDir` (a download started from an extension page other than the background is not changed).
 
 - **Reduced motion and forced colours.** `launchTestExtension({ reducedMotion: "reduce" })` sets `prefers-reduced-motion` from the start in both browsers; `page.setReducedMotion("reduce" | "no-preference" | "system")` changes it at any time in Chrome. `page.setForcedColors("active" | "none" | "system")` is Chrome only (Firefox cannot be made to report forced colours and says so). Several settings can be combined: each call keeps the others.
 - **Files.** In Chrome the browser is handed the paths, as the file dialog would. Firefox does not allow that on an extension page, so the page is given files built from the same bytes: name, type, size and content are the same, so keep test files small.
@@ -335,7 +339,7 @@ The roots are looked for again at every try, so a UI that mounts a moment after 
 
 ### Stopping the background
 
-`ext.stopBackground()` stops the extension's background as the browser does when it has been idle, and resolves once it has stopped. The next message to the extension, or the next `ext.serviceWorker.evaluate`, starts it again, so a test can check that what the extension saved survives:
+`ext.stopBackground()` stops the extension's background as the browser does when it has been idle, and resolves once it has stopped (if it is asleep already, that is the state asked for, and it resolves at once). The next message to the extension, or the next `ext.serviceWorker.evaluate`, starts it again, so a test can check that what the extension saved survives:
 
 ```ts
 await ext.serviceWorker.evaluate(() => chrome.storage.local.set({ draft: "kept" }));
@@ -394,6 +398,8 @@ const login = await ext.route("https://api.example.com/login", { status: 401 });
 expect(login.requests).toHaveLength(1);                                                             // what it answered
 login.unroute();                                                                                    // or: await ext.unrouteAll()
 ```
+
+Firefox does not report requests for the extension's own files (`moz-extension://...`, such as its script chunks) to the protocol, so a route cannot see them; naming one in a route is an error there. Chrome sees them.
 
 A pattern is a glob (`*` is any text, `/` included), a RegExp tested against the whole address, or `{ url, method }`. The newest route that matches answers; a handler that returns nothing hands the request to the route before it, and after the last one it goes to the network. An answer is `{ status, headers, json | body, contentType }` (`body` is text or bytes; with `json` the content type is set for you), `"continue"`, or `"abort"` / `{ abort: "reason" }`. A handler that throws fails the request and logs why. `route` resolves once requests are being intercepted, and a page opened after that is answered from its first request.
 

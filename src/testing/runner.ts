@@ -114,6 +114,11 @@ export interface TestExtensionPage extends TestPageActions, TestPageNavigation, 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the shape of an event depends on its name
     on: (event: string, listener: (params: any) => void) => () => void;
   };
+  /**
+   * Brings this page's tab to the front. A browser treats the tab behind another one as hidden (`document.hidden`, no animation frames, throttled timers), so after a
+   * second page was opened, call this before a test that depends on what a visible page does. Resolves once the page reports itself visible.
+   */
+  bringToFront: () => Promise<void>;
   /** The fake clock of this page, if `ext.installClock()` was called before it was opened. See `PageClock`. */
   clock: PageClock;
   /**
@@ -488,6 +493,15 @@ function serializeEvalExpression(
   return fnOrExpr;
 }
 
+/** Waits until the page says it is visible (a tab that was brought to the front takes a moment to). */
+async function untilVisible(evaluate: (fn: string) => Promise<unknown>, timeoutMs = 3000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while ((await evaluate("document.visibilityState")) !== "visible") {
+    if (Date.now() >= deadline) throw new Error("[extkit test] bringToFront: the page still says it is hidden (document.visibilityState) after " + timeoutMs + " ms.");
+    await Bun.sleep(50);
+  }
+}
+
 /** The evaluated code threw: the target answered, so retrying elsewhere would not help (unlike a timeout). */
 class EvaluatedCodeError extends Error {}
 
@@ -668,8 +682,18 @@ async function launchTestExtensionInner(
   const openCleanups: Array<() => Promise<void> | void> = [() => rm(bridgePath, { force: true })];
   openCleanups.push(() => rm(downloadDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }));
   if (injector) openCleanups.push(() => injector.restore());
+  // Firefox shows a native Save As dialog for `downloads.download({ saveAs: true })`, which nothing can answer; the Firefox branch sets this to turn that option off.
+  let downloadHooks: { before: () => Promise<void>; after: () => Promise<void> } | undefined;
   const waitForDownload: TestExtensionHandle["waitForDownload"] = async (action, downloadOptions) => {
     const timeoutMs = downloadOptions?.timeoutMs ?? 15_000;
+    await downloadHooks?.before().catch(() => {});
+    try {
+      return await waitForDownloadInner(action, timeoutMs);
+    } finally {
+      await downloadHooks?.after().catch(() => {});
+    }
+  };
+  const waitForDownloadInner = async (action: () => Promise<unknown>, timeoutMs: number): Promise<{ name: string; path: string; size: number }> => {
     const partial = /\.(?:crdownload|part|partial|tmp)$/i;
     // A file counts as new when its name is new, or when a file of that name was written again (its size or time changed).
     const signature = async (name: string) => {
@@ -793,6 +817,12 @@ async function launchTestExtensionInner(
     await mocker?.disable();
   };
   const route = async (pattern: RoutePattern, handler: RouteHandler): Promise<RouteHandle> => {
+    const named = typeof pattern === "string" ? pattern : pattern instanceof RegExp ? "" : typeof pattern.url === "string" ? pattern.url : "";
+    if (targetBrowser === "firefox" && named.startsWith("moz-extension:")) {
+      throw new Error(
+        `[extkit test] Firefox does not report requests for the extension's own files (${named}) to WebDriver BiDi, so a route cannot see or answer them. Route a web address instead, or test the file in Chrome.`,
+      );
+    }
     const handle = routes.add(pattern, handler);
     try {
       await turnOn();
@@ -1017,7 +1047,8 @@ async function launchTestExtensionInner(
           expression: serializeEvalExpression(fnOrExpr, args),
           target: { context },
           awaitPromise: true,
-        });
+          // A page action waits inside the page for as long as its own timeout says: the request must outlast it (Chrome's evaluate allows the same 30 s).
+        }, 30_000);
         if (res.exceptionDetails) {
           throw new Error(res.exceptionDetails.text ?? "BiDi script.evaluate failed");
         }
@@ -1065,11 +1096,16 @@ async function launchTestExtensionInner(
         return outcome.v as T;
       };
       const events = createPageEvents(evaluate as never);
+    const bringToFront = async () => {
+      await bidi.send("browsingContext.activate", { context });
+      await untilVisible(evaluate as never);
+    };
     const navigation = createNavigation(evaluate as never, (u) => resolveExtensionPageUrl(u, build.browser, launched.extensionId, launched.profileDir, build.outDir, launched.extensionUuid));
     const page: TestExtensionPage = {
       ...navigation,
       on: events.on,
         url,
+        bringToFront,
         evaluate,
         evaluateWithUserGesture,
         cdp: {
@@ -1176,6 +1212,29 @@ async function launchTestExtensionInner(
     const firefoxWorker = {
       evaluate: <T = unknown>(fnOrExpr: string | ((...args: never[]) => T), ...args: unknown[]): Promise<T> =>
         bridge.evaluate(inBackground(serializeEvalExpression(fnOrExpr, args))) as Promise<T>,
+    };
+    // While a download is awaited, the background's `downloads.download` is called without `saveAs`, so the file goes to the download folder instead of a dialog nobody answers.
+    // The code runs with the background window's variables in scope (see inBackground), so `browser` and `chrome` in it are the background's own.
+    const DOWNLOAD_API = `(typeof browser !== "undefined" ? browser : chrome).downloads`;
+    downloadHooks = {
+      before: async () => {
+        await firefoxWorker.evaluate(`(() => {
+          const downloads = ${DOWNLOAD_API};
+          if (!downloads || downloads.__extkitDownload) return;
+          const original = downloads.download;
+          downloads.__extkitDownload = original;
+          downloads.download = function (options, ...rest) { return original.call(this, options && options.saveAs ? { ...options, saveAs: false } : options, ...rest); };
+        })()`);
+      },
+      after: async () => {
+        await firefoxWorker.evaluate(`(() => {
+          const downloads = ${DOWNLOAD_API};
+          if (downloads && downloads.__extkitDownload) {
+            downloads.download = downloads.__extkitDownload;
+            delete downloads.__extkitDownload;
+          }
+        })()`);
+      },
     };
     return {
       browser: build.browser,
@@ -1343,11 +1402,16 @@ async function launchTestExtensionInner(
     const cdpConnection = () => (cdpClient ??= retryAttempts(() => WebDriverBiDiClient.connect(pageWsUrl!, 3000)));
     const cdpListeners: Array<() => void> = [];
     const events = createPageEvents(evaluate as never);
+    const bringToFront = async () => {
+      await sendInput("Page.bringToFront", {});
+      await untilVisible(evaluate as never);
+    };
     const navigation = createNavigation(evaluate as never, (u) => resolveExtensionPageUrl(u, build.browser, launched.extensionId, launched.profileDir, build.outDir, launched.extensionUuid));
     const page: TestExtensionPage = {
       ...navigation,
       on: events.on,
       url,
+      bringToFront,
       evaluate,
       evaluateWithUserGesture: (fnOrExpr, ...args) => cdpEvaluate(pageWsUrl!, fnOrExpr, args, 30_000, true),
       cdp: {
@@ -1560,7 +1624,8 @@ async function launchTestExtensionInner(
       if (!debugPort || !launched.extensionId) throw new Error("[extkit test] The extension is not running, so there is no background to stop.");
       lastGoodWorker = undefined;
       const result = await killChromeServiceWorker(debugPort, launched.extensionId);
-      if (!result.killed) throw new Error("[extkit test] Chrome has no running service worker for the extension to stop (it may be asleep already).");
+      // No worker to stop is the state the call is after (it is asleep already); a worker that did not go away is the failure.
+      if (!result.killed && result.targetId !== undefined) throw new Error("[extkit test] Chrome did not stop the extension's service worker.");
     },
     killServiceWorker: async () => {
       if (targetBrowser === "firefox") {

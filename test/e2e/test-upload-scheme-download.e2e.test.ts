@@ -207,3 +207,34 @@ for (const browser of ["chrome", "firefox"] as const) {
     120_000,
   );
 }
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(
+    `${browser}: a download the background starts with saveAs: true is saved without a dialog`,
+    async () => {
+      const root = await project();
+      const config = JSON.parse(await Bun.file(join(root, "extkit.config.jsonc")).text());
+      config.manifest.permissions = ["downloads"];
+      await Bun.write(join(root, "extkit.config.jsonc"), JSON.stringify(config));
+      const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+      try {
+        const server = Bun.serve({ port: 0, fetch: () => new Response("saved", { headers: { "content-type": "application/octet-stream" } }) });
+        let file: { name: string; path: string; size: number };
+        try {
+          file = await ext.waitForDownload(() =>
+            ext.serviceWorker.evaluate((url: string) => {
+              const g = globalThis as unknown as { browser?: { downloads: { download: (o: object) => Promise<number> } }; chrome: { downloads: { download: (o: object) => Promise<number> } } };
+              return (g.browser ?? g.chrome).downloads.download({ url, filename: "saveas.txt", saveAs: true });
+            }, `http://127.0.0.1:${server.port}/saveas.txt`),
+          );
+        } finally {
+          server.stop(true);
+        }
+        expect(await Bun.file(file.path).text()).toBe("saved");
+      } finally {
+        await ext.close();
+      }
+    },
+    90_000,
+  );
+}

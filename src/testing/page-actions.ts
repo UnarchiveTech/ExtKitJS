@@ -69,8 +69,14 @@ export interface TestPageActions {
   mouse: TestMouse;
   /** The browser's own keyboard: keys and shortcuts that arrive as a person's would. See `TestKeyboard`. */
   keyboard: TestKeyboard;
-  /** Waits for the field, then replaces its value with `text` and tells the page (`input` and `change`), as typing would. */
-  fill(target: PageTarget, text: string, options?: PageActionOptions): Promise<void>;
+  /**
+   * Waits for the field, then replaces its value with `text` and tells the page (`input` and `change`), as typing would. Those events are made by the page, so
+   * they are not trusted (`event.isTrusted` is false). With `real: true` the field is focused, its text selected, and `text` typed with the browser's own keyboard
+   * (trusted events, one key at a time), as `keyboard.type` does; `fill` with `""` presses Delete on the selection.
+   */
+  fill(target: PageTarget, text: string, options?: PageActionOptions & { real?: boolean }): Promise<void>;
+  /** Waits for the element and moves the focus to it (so the next `keyboard.press` goes there). It is an error if the element cannot take the focus. */
+  focus(target: PageTarget, options?: PageActionOptions): Promise<void>;
   /** Waits for a `<select>`, then chooses the option with this value or text. */
   select(target: PageTarget, option: string, options?: PageActionOptions): Promise<void>;
   /** Sets a checkbox or radio button to `checked` (default: true). */
@@ -122,7 +128,7 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
     hidden?: boolean;
   }
   const target = JSON.parse(targetJson) as string | Target;
-  const arg = JSON.parse(argJson) as { any?: boolean; text?: string; option?: string; checked?: boolean; key?: string; state?: string; none?: boolean; attr?: string };
+  const arg = JSON.parse(argJson) as { any?: boolean; text?: string; option?: string; checked?: boolean; key?: string; state?: string; none?: boolean; attr?: string; select?: boolean };
   const frames = JSON.parse(frameJson) as string[];
   const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
   const exact = typeof target === "object" && target.exact === true;
@@ -557,6 +563,15 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
       fire(el, "input");
       fire(el, "change");
     } else throw new Error(`${describe()} is a <${el.tagName.toLowerCase()}>, not a field that can be filled in.`);
+  } else if (op === "focus") {
+    const el = (await waitForElement(true)) as HTMLElement;
+    el.focus?.();
+    if ((el.getRootNode() as Document | ShadowRoot).activeElement !== el) throw new Error(`${describe()} did not take the focus (is it a <${el.tagName.toLowerCase()}> without tabindex?).`);
+    if (arg.select === true) {
+      const w = win();
+      if (el instanceof w.HTMLInputElement || el instanceof w.HTMLTextAreaElement) el.select();
+      else if (el.isContentEditable) docNow().getSelection()?.selectAllChildren(el);
+    }
   } else if (op === "select") {
     const el = await waitForElement(true);
     if (!(el instanceof win().HTMLSelectElement)) throw new Error(`${describe()} is a <${el.tagName.toLowerCase()}>, not a <select>.`);
@@ -689,7 +704,13 @@ export function createPageActions(
     },
     mouse: input.mouse,
     keyboard: input.keyboard,
-    fill: async (target, text, options) => void (await run("fill", target, { text }, options?.timeoutMs)),
+    fill: async (target, text, options) => {
+      if (!options?.real) return void (await run("fill", target, { text }, options?.timeoutMs));
+      await run("focus", target, { select: true }, options.timeoutMs);
+      if (text === "") await input.keyboard.press("Delete");
+      else await input.keyboard.type(text);
+    },
+    focus: async (target, options) => void (await run("focus", target, {}, options?.timeoutMs)),
     select: async (target, option, options) => void (await run("select", target, { option }, options?.timeoutMs)),
     check: async (target, checked = true, options) => void (await run("check", target, { checked }, options?.timeoutMs)),
     press: async (key, target, options) => void (await run("press", target, { key }, options?.timeoutMs)),
