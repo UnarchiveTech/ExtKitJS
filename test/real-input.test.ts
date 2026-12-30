@@ -93,3 +93,17 @@ test("a tab character is the Tab key, not text", async () => {
   await keyboard.type("a\tb");
   expect(r.key.filter((e) => e.type === "down").map((e) => e.key.key)).toEqual(["a", "Tab", "b"]);
 });
+
+test("function keys, Insert and ContextMenu are named keys; Firefox says it cannot press ContextMenu", async () => {
+  expect(keyInfo("F2")).toMatchObject({ key: "F2", code: "F2", keyCode: 113, bidi: "\uE032" });
+  expect(keyInfo("F10")).toMatchObject({ keyCode: 121, bidi: "\uE03A" });
+  expect(keyInfo("F12")).toMatchObject({ keyCode: 123, bidi: "\uE03C" });
+  expect(keyInfo("Insert")).toMatchObject({ keyCode: 45 });
+  expect(parseCombo("Shift+F10")).toEqual({ modifiers: ["Shift"], key: "F10" });
+  const { keyboard } = createRealInput(bidiInputBackend(async () => {}));
+  await keyboard.press("F2");
+  await expect(keyboard.press("ContextMenu")).rejects.toThrow("Firefox cannot press ContextMenu");
+  const { key, backend } = recorder();
+  await createRealInput(backend).keyboard.press("ContextMenu");
+  expect(key[0]).toMatchObject({ type: "down", key: { key: "ContextMenu", code: "ContextMenu", keyCode: 93 } });
+});

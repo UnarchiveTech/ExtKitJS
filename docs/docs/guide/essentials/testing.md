@@ -175,6 +175,8 @@ These are DOM events sent from inside the page, not a real mouse and keyboard: a
 
 `name`, `text`, `label` and `hasText` take a string or a RegExp (`name: /delete/i`). A target that finds **more than one element** is an error that lists them, so a test never acts on the wrong one by accident; choose with `nth`, narrow with `within` or `hasText`:
 
+A `role` target works like Playwright's `getByRole`: it uses the implicit roles of the elements (`<input type=search>` is a `searchbox`, a named `<section>` a `region`, a `<fieldset>` a `group`), leaves out elements that are not visible or are inside `aria-hidden="true"` (add `hidden: true` to include them), and takes the accessible name from `aria-label`, a label, the content (without `aria-hidden` parts) and `title` last. `toBeChecked` and `check` also work on `role="switch"` and other roles with `aria-checked`.
+
 ```ts
 await page.click({ role: "button", name: "Delete", nth: 1 });                          // the second; -1 or "last" is the last, 0 or "first" the first
 await page.click({ role: "button", name: "Delete", within: { css: "li", hasText: "Alpha" } }); // inside the row that says Alpha
@@ -258,7 +260,7 @@ await page.keyboard.press("ControlOrMeta+A");                          // select
 await page.keyboard.press("Enter");
 ```
 
-A real click on an element that something covers is an error that names what covers it (`at its centre there is <div#overlay> "overlay"`), not a click that lands on the cover. A key is a name (`Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, the arrows, `Home`, `End`, `PageUp`, `PageDown`) or one character; `Control`, `Shift`, `Alt`, `Meta` and `ControlOrMeta` can go in front with `+`. Firefox on a Mac ignores `Control+A`, so use `ControlOrMeta` for shortcuts.
+A real click on an element that something covers is an error that names what covers it (`at its centre there is <div#overlay> "overlay"`), not a click that lands on the cover. A key is a name (`Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, the arrows, `Home`, `End`, `PageUp`, `PageDown`, `F1` to `F12`, `Insert`, `ContextMenu` (Chrome only)) or one character; `Control`, `Shift`, `Alt`, `Meta` and `ControlOrMeta` can go in front with `+`. Firefox on a Mac ignores `Control+A`, so use `ControlOrMeta` for shortcuts.
 
 ### Choosing files, the colour scheme and downloads
 

@@ -86,7 +86,11 @@ const NAMED: Record<string, { code: string; keyCode: number; bidi: string; text?
   Alt: { code: "AltLeft", keyCode: 18, bidi: "\uE00A" },
   Meta: { code: "MetaLeft", keyCode: 91, bidi: "\uE03D" },
   " ": { code: "Space", keyCode: 32, bidi: " ", text: " " },
+  Insert: { code: "Insert", keyCode: 45, bidi: "\uE016" },
+  // The key that opens the context menu. WebDriver has no code for it, so Firefox cannot press it (an empty code is refused there, with a message).
+  ContextMenu: { code: "ContextMenu", keyCode: 93, bidi: "" },
 };
+for (let n = 1; n <= 12; n++) NAMED[`F${n}`] = { code: `F${n}`, keyCode: 111 + n, bidi: String.fromCharCode(0xe030 + n) };
 /** `ControlOrMeta` is the shortcut key of the system: Command on a Mac (where Firefox ignores Control+A), Control elsewhere. */
 const ALIASES: Record<string, string> = { ControlOrMeta: process.platform === "darwin" ? "Meta" : "Control", Esc: "Escape", Return: "Enter", Space: " ", Ctrl: "Control", Cmd: "Meta", Command: "Meta", Option: "Alt", Del: "Delete", Up: "ArrowUp", Down: "ArrowDown", Left: "ArrowLeft", Right: "ArrowRight" };
 const MODIFIER_BITS: Record<string, number> = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
@@ -268,6 +272,7 @@ export function bidiInputBackend(perform: (actions: unknown[]) => Promise<unknow
       await pointer([{ type: "pointerMove", x: Math.round(e.x), y: Math.round(e.y) }, ...press]);
     },
     key: async (e) => {
+      if (e.key.bidi === "") throw new Error(`[extkit test] Firefox cannot press ${e.key.key}: WebDriver has no code for it. Press it in Chrome, or use Shift+F10 where the page treats it the same.`);
       await perform([{ type: "key", id: "extkit-keys", actions: [{ type: e.type === "down" ? "keyDown" : "keyUp", value: e.key.bidi }] }]);
     },
   };

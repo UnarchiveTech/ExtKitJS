@@ -246,3 +246,62 @@ for (const browser of ["chrome", "firefox"] as const) {
     }
   }, 120_000);
 }
+
+const HIDDEN_PAGE = `<!doctype html><title>h</title>
+<div role="group" aria-label="X">a</div><div style="display:none"><div role="group" aria-label="X">b</div></div>
+<div aria-hidden="true"><button>Behind</button></div><button>Behind</button>
+<button role="switch" aria-checked="true" aria-label="sw">x</button><button role="switch" aria-checked="false" aria-label="off">y</button>
+<button id="nm"><span aria-hidden="true">?</span><span>example.com</span></button>
+<article class="label-card"><span>Receipts</span><button aria-label="Rename">r</button></article><article class="label-card"><span>Other</span><button aria-label="Rename">r</button></article>
+<input id="k" aria-label="keys"><pre id="log"></pre>
+<script>document.getElementById("k").addEventListener("keydown", (e) => { document.getElementById("log").textContent += e.key + "|" + e.code + "|" + e.shiftKey + ";"; });
+document.getElementById("k").addEventListener("contextmenu", () => { document.getElementById("log").textContent += "menu;"; });
+document.querySelector('[role=switch]').addEventListener("click", (e) => e.target.setAttribute("aria-checked", e.target.getAttribute("aria-checked") === "true" ? "false" : "true"));
+document.querySelector('[aria-label=off]').addEventListener("click", (e) => e.target.setAttribute("aria-checked", "true"));</script>`;
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: role targets skip hidden elements, switches, aria-hidden names, function keys, css within itself`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-hid-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "hid", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Hid", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "hid@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const server = Bun.serve({ port: 0, fetch: () => new Response(HIDDEN_PAGE, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      // A hidden element is not a match of a role query.
+      await page.expect({ role: "group", name: "X" }).toBeVisible();
+      await page.expect({ role: "group", name: "X" }).toHaveCount(1);
+      await page.expect({ role: "group", name: "X", hidden: true }).toHaveCount(2);
+      await page.expect({ role: "button", name: "Behind" }).toHaveCount(1); // the one inside aria-hidden is left out
+      // A switch is checked by aria-checked, and check() turns it on.
+      await page.expect({ role: "switch", name: "sw" }).toBeChecked();
+      await page.expect({ role: "switch", name: "off" }).not.toBeChecked();
+      await page.check({ role: "switch", name: "off" });
+      await page.expect({ role: "switch", name: "off" }).toBeChecked();
+      // aria-hidden text is not part of the name.
+      await page.expect({ role: "button", name: "example.com", exact: true }).toBeVisible();
+      // A css target that names its own within element.
+      await page.click({ css: 'article.label-card [aria-label="Rename"]', within: { css: "article.label-card", hasText: "Receipts" } });
+      // Function keys.
+      await page.click("#k");
+      await page.keyboard.press("F2");
+      await page.keyboard.press("Shift+F10");
+      expect(await page.text("#log")).toContain("F2|F2|false;");
+      expect(await page.text("#log")).toContain("F10|F10|true;");
+      if (browser === "chrome") {
+        await page.keyboard.press("ContextMenu");
+        expect(await page.text("#log")).toContain("ContextMenu|ContextMenu|false;");
+      } else {
+        await expect(page.keyboard.press("ContextMenu")).rejects.toThrow("Firefox cannot press ContextMenu");
+      }
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 120_000);
+}

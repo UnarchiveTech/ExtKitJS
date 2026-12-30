@@ -114,7 +114,7 @@ async function check(browser: "chrome" | "firefox") {
     await expect(page.click("#locked", { timeoutMs: 400 })).rejects.toThrow("they are disabled");
     await expect(page.select({ label: "Favourite colour" }, "Purple")).rejects.toThrow('has no option "Purple" (it has: r, g, b)');
     await expect(page.fill("#save", "x")).rejects.toThrow("not a field that can be filled in");
-    await expect(page.check("#save")).rejects.toThrow("not a checkbox or a radio button");
+    await expect(page.check("#save")).rejects.toThrow("not a checkbox, a radio button or a switch");
     await page.close();
   } finally {
     await ext.close();

@@ -127,17 +127,19 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
   const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
   const exact = typeof target === "object" && target.exact === true;
   /** The text a person sees in an element: the text of the open shadow root a host renders (with what is slotted into it), not only its own light children. */
-  const textOf = (node: Node): string => {
+  const textOf = (node: Node, forName = false): string => {
     if (node.nodeType === 3) return node.nodeValue ?? "";
     if (node.nodeType !== 1 && node.nodeType !== 11) return "";
     const el = node as Element;
+    // An accessible name leaves out what is hidden from assistive technology.
+    if (forName && node.nodeType === 1 && el.getAttribute("aria-hidden") === "true") return "";
     if (node.nodeType === 1 && ["STYLE", "SCRIPT", "NOSCRIPT", "TEMPLATE"].includes(el.tagName)) return "";
     if (node.nodeType === 1 && el.tagName === "SLOT") {
       const assigned = (el as HTMLSlotElement).assignedNodes({ flatten: true });
-      if (assigned.length > 0) return assigned.map(textOf).join("");
+      if (assigned.length > 0) return assigned.map((n) => textOf(n, forName)).join("");
     }
     const source: Node = node.nodeType === 1 && el.shadowRoot ? el.shadowRoot : node;
-    return Array.from(source.childNodes).map(textOf).join("");
+    return Array.from(source.childNodes).map((n) => textOf(n, forName)).join("");
   };
   /** The elements inside an element, as the page composes them: those of its open shadow root when it has one. */
   const childrenOf = (el: Element): Element[] => Array.from((el.shadowRoot ?? el).children);
@@ -303,7 +305,8 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
     const alt = el.getAttribute("alt");
     if (alt !== null && (tag === "img" || tag === "area" || tag === "input")) return alt || title;
     if (tag === "input" || tag === "textarea" || tag === "select") return title;
-    return norm(textOf(el)) ? textOf(el) : title;
+    const shown = textOf(el, true);
+    return norm(shown) ? shown : title;
   };
   /** Disabled for a person: the control itself, or a fieldset around it (which the `disabled` property of the control does not say). */
   const isDisabled = (el: Element): boolean => {
@@ -312,6 +315,13 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
     } catch {
       return (el as HTMLButtonElement).disabled === true;
     }
+  };
+  /** Whether a checkbox, a radio button or a switch is on; null for what is not one. A custom control says it with aria-checked. */
+  const checkedOf = (el: Element): boolean | null => {
+    if (el instanceof win().HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) return el.checked;
+    const role = roleOf(el);
+    if (["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"].includes(role) && el.hasAttribute("aria-checked")) return el.getAttribute("aria-checked") === "true";
+    return null;
   };
   const describeEl = (el: Element): string => {
     const name = el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).join(".") : "");
@@ -404,6 +414,8 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
         return [...seen];
       }
       // A selector with descendant or child combinators is followed part by part, and a part may sit inside an open shadow root of the one before (as in Playwright).
+      // What the browser itself finds comes first: its selector may name the element the search starts from (`within`) in its first part.
+      for (const scope of scopes) for (const el of Array.from(scope.querySelectorAll(selector))) seen.add(el);
       let current: Element[] = [];
       for (const scope of scopes) for (const el of Array.from(scope.querySelectorAll(steps[0]!.compound))) current.push(el);
       for (const step of steps.slice(1)) {
@@ -417,7 +429,8 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
         }
         current = [...next];
       }
-      return current;
+      for (const el of current) seen.add(el);
+      return [...seen];
     };
     let found = query(spec.css ?? "*");
     if (spec.testId !== undefined) found = found.filter((el) => el.getAttribute("data-testid") === spec.testId);
@@ -440,7 +453,8 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
     }
     if (spec.hasText !== undefined) found = found.filter((el) => matchesWith(textOf(el), spec.hasText!, false));
     const wantHidden = arg.any === true || spec.hidden === true || (top && typeof target === "object" && target.hidden === true);
-    if (!wantHidden) found = found.filter(isVisible);
+    // A role query leaves out what a person cannot see and what is hidden from assistive technology (aria-hidden), as Playwright's does.
+    if (!wantHidden) found = found.filter((el) => isVisible(el) && !(spec.role !== undefined && el.closest('[aria-hidden="true"]')));
     if (spec.nth !== undefined) {
       const index = spec.nth === "first" ? 0 : spec.nth === "last" ? found.length - 1 : spec.nth < 0 ? found.length + spec.nth : spec.nth;
       found = found[index] ? [found[index]!] : [];
@@ -505,7 +519,6 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
   else if (op === "find") out = candidates().length > 0;
   else if (op === "inspect") {
     // What a retrying assertion looks at, for every match: gathered in one go so that it is a consistent picture.
-    const w = win();
     const list = candidates();
     const active = (list[0]?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement ?? null;
     out = {
@@ -516,7 +529,7 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
         attr: arg.attr ? el.getAttribute(arg.attr) : null,
         focused: el === active,
         enabled: !isDisabled(el),
-        checked: el instanceof w.HTMLInputElement ? el.checked : null,
+        checked: checkedOf(el),
         visible: isVisible(el),
       })),
     };
@@ -555,11 +568,11 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
     fire(select, "change");
   } else if (op === "check") {
     const el = await waitForElement(true);
-    if (!(el instanceof win().HTMLInputElement) || !["checkbox", "radio"].includes((el as HTMLInputElement).type)) throw new Error(`${describe()} is not a checkbox or a radio button.`);
-    const box = el as HTMLInputElement;
+    const state = checkedOf(el);
+    if (state === null) throw new Error(`${describe()} is not a checkbox, a radio button or a switch.`);
     const want = arg.checked !== false;
-    if (box.checked !== want) box.click();
-    if (box.checked !== want) throw new Error(`${describe()} could not be ${want ? "checked" : "unchecked"} (a radio button cannot be unchecked by clicking it).`);
+    if (state !== want) (el as HTMLElement).click();
+    if (checkedOf(el) !== want) throw new Error(`${describe()} could not be ${want ? "checked" : "unchecked"} (a radio button cannot be unchecked by clicking it).`);
   } else if (op === "press") {
     const d = docNow();
     const el = (target === "" || (typeof target === "object" && Object.keys(target).length === 0) ? (d.activeElement ?? d.body) : await waitForElement()) as HTMLElement;
@@ -684,7 +697,8 @@ export function createPageActions(
     value: async (target, options) => (await run("value", target, {}, options?.timeoutMs)) as string,
     frame: (selector) => createPageActions(evaluate, input, pierceRun, [...frames, selector]),
     expect: (target, options) => createExpect((t, attr) => actions.inspect(t, attr), describeTarget)(target, options),
-    inspect: async (target, attr) => (await run("inspect", typeof target === "string" ? { css: target, hidden: true } : { ...target, hidden: true }, { attr, any: true }, 0)) as InspectedTarget,
+    inspect: async (target, attr) =>
+      (await run("inspect", typeof target === "string" ? { css: target, hidden: true } : { ...target, hidden: target.hidden ?? target.role === undefined }, { attr }, 0)) as InspectedTarget,
   };
   return actions;
 }
