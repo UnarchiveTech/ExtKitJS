@@ -356,3 +356,83 @@ for (const browser of ["chrome", "firefox"] as const) {
     }
   }, 180_000);
 }
+
+const REAL_PAGE = `<!doctype html><title>r</title><style>
+#strip { width: 300px; height: 40px; display: flex; overflow-x: auto; scroll-behavior: smooth; }
+#strip button { flex: 0 0 90px; }
+#cover { position: fixed; left: 0; top: 80px; width: 400px; height: 80px; background: #ccc; z-index: 5; }
+#slide { position: absolute; left: 10px; top: 200px; transition: left 0.6s; }
+</style>
+<div id="strip">${Array.from({ length: 12 }, (_, i) => `<button id="b${i}" data-i="${i}">B${i}</button>`).join("")}</div>
+<button id="under" style="position:fixed;left:20px;top:100px">Under</button><div id="cover"></div>
+<button id="slide">Slide</button>
+<div role="menuitem" aria-disabled="true" id="mi">Item</div>
+<div role="dialog" aria-label="Virus checks"><label>L <input id="in"></label></div>
+<pre id="log"></pre>
+<script>
+const log = (t) => { document.getElementById("log").textContent += t + ";"; };
+for (const b of document.querySelectorAll("#strip button")) b.addEventListener("click", () => log("clicked" + b.dataset.i));
+document.getElementById("under").addEventListener("click", () => log("under"));
+document.getElementById("slide").addEventListener("click", () => log("slide"));
+setTimeout(() => document.getElementById("cover").remove(), 900);
+setTimeout(() => { document.getElementById("slide").style.left = "250px"; }, 300);
+</script>`;
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: a real click waits for a smooth scroll, a cover and a moving target; aria-disabled; exact stays on its own target`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-realclick-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "rc", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Rc", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "rc@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const server = Bun.serve({ port: 0, fetch: () => new Response(REAL_PAGE, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      // The cover goes away after about 900 ms: the click waits instead of failing at once.
+      await page.click("#under", { real: true, timeoutMs: 4000 });
+      // The ninth button of a smooth scroller, and no neighbour is clicked.
+      await page.click("#b8", { real: true });
+      // A target that is still sliding is clicked where it stops.
+      await page.click("#slide", { real: true });
+      const log = await page.text("#log");
+      expect(log).toContain("under;");
+      expect(log).toContain("clicked8;");
+      expect(log).not.toMatch(/clicked[0-79]|clicked1[01]/);
+      expect(log).toContain("slide;");
+      // aria-disabled counts as disabled.
+      await page.expect({ role: "menuitem", name: "Item" }).toBeDisabled();
+      // `exact` belongs to the target it is written on, not to its within.
+      await page.expect({ label: "L", exact: true, within: { role: "dialog", name: "Virus" } }).toBeVisible();
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 120_000);
+}
+
+(e2e && findBrowserExecutable("chrome") ? test : test.skip)("chrome: ext.route sees the extension's own script files", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extkit-e2e-extroute-"));
+  roots.push(root);
+  await Bun.write(join(root, "package.json"), JSON.stringify({ name: "er", version: "1.0.0", private: true }));
+  await Bun.write(join(root, "extkit.config.jsonc"), JSON.stringify({ manifestVersion: 3, manifest: { name: "Er", version: "0.1.0", description: "d" } }));
+  await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+  await Bun.write(join(root, "entrypoints", "popup", "index.html"), `<!doctype html><title>p</title><script type="module" src="./main.ts"></script>`);
+  await Bun.write(join(root, "entrypoints", "popup", "main.ts"), `import("./lazy").then((m) => { document.title = m.name; });\n`);
+  await Bun.write(join(root, "entrypoints", "popup", "lazy.ts"), `export const name = "lazy loaded";\n`);
+  const ext = await launchTestExtension({ rootDir: root, browser: "chrome", headless: true });
+  try {
+    const page = await ext.openPage("popup");
+    const handle = await ext.route(/\.js$/, () => undefined);
+    await page.reload();
+    await page.waitFor("title", { state: "hidden" }).catch(() => {});
+    await Bun.sleep(1000);
+    expect(handle.requests.length).toBeGreaterThan(0);
+    expect(handle.requests.every((r) => r.url.startsWith("chrome-extension://"))).toBe(true);
+  } finally {
+    await ext.close();
+  }
+}, 90_000);

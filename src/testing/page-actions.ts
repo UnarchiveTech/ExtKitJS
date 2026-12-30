@@ -128,10 +128,9 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
     hidden?: boolean;
   }
   const target = JSON.parse(targetJson) as string | Target;
-  const arg = JSON.parse(argJson) as { any?: boolean; text?: string; option?: string; checked?: boolean; key?: string; state?: string; none?: boolean; attr?: string; select?: boolean };
+  const arg = JSON.parse(argJson) as { any?: boolean; text?: string; option?: string; checked?: boolean; key?: string; state?: string; none?: boolean; attr?: string; select?: boolean; free?: boolean };
   const frames = JSON.parse(frameJson) as string[];
   const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
-  const exact = typeof target === "object" && target.exact === true;
   /** The text a person sees in an element: the text of the open shadow root a host renders (with what is slotted into it), not only its own light children. */
   const textOf = (node: Node, forName = false): string => {
     if (node.nodeType === 3) return node.nodeValue ?? "";
@@ -316,6 +315,8 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
   };
   /** Disabled for a person: the control itself, or a fieldset around it (which the `disabled` property of the control does not say). */
   const isDisabled = (el: Element): boolean => {
+    // aria-disabled on the element or on an ancestor (a menu item, a tab) counts as disabled, as it does for a person using assistive technology.
+    if (el.closest('[aria-disabled="true"]')) return true;
     try {
       return el.matches(":disabled");
     } catch {
@@ -445,17 +446,17 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
       found = found.filter(
         (el) =>
           (el instanceof w.HTMLInputElement || el instanceof w.HTMLTextAreaElement || el instanceof w.HTMLSelectElement || el instanceof w.HTMLButtonElement || el.getAttribute("contenteditable") === "true") &&
-          matchesWith(labelOf(el), spec.label!, exact),
+          matchesWith(labelOf(el), spec.label!, spec.exact === true),
       );
     }
     if (spec.role !== undefined) {
       found = found.filter((el) => roleOf(el) === spec.role);
-      if (spec.name !== undefined) found = found.filter((el) => matchesWith(nameOf(el), spec.name!, exact));
+      if (spec.name !== undefined) found = found.filter((el) => matchesWith(nameOf(el), spec.name!, spec.exact === true));
     }
     if (spec.text !== undefined) {
-      const withText = found.filter((el) => matchesWith(textOf(el), spec.text!, exact));
+      const withText = found.filter((el) => matchesWith(textOf(el), spec.text!, spec.exact === true));
       // The innermost: an element is dropped when one of its children has the text too.
-      found = withText.filter((el) => !childrenOf(el).some((child) => matchesWith(textOf(child), spec.text!, exact)));
+      found = withText.filter((el) => !childrenOf(el).some((child) => matchesWith(textOf(child), spec.text!, spec.exact === true)));
     }
     if (spec.hasText !== undefined) found = found.filter((el) => matchesWith(textOf(el), spec.hasText!, false));
     const wantHidden = arg.any === true || spec.hidden === true || (top && typeof target === "object" && target.hidden === true);
@@ -612,19 +613,35 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
     docNow().querySelectorAll("[data-extkit-target]").forEach((other) => other.removeAttribute("data-extkit-target"));
     el.setAttribute("data-extkit-target", "1");
   } else if (op === "box") {
-    const el = await waitForElement();
-    el.scrollIntoView({ block: "center", inline: "center" });
-    const r = el.getBoundingClientRect();
-    // What is at the centre of the box: the element itself (or something inside it), or whatever covers it.
-    const cx = r.x + r.width / 2;
-    const cy = r.y + r.height / 2;
-    // Asked of the root the element is in: the document would answer with the host of a shadow root, which is not what covers it.
-    const top = (el.getRootNode() as Document | ShadowRoot).elementFromPoint(cx, cy);
-    let blocker = "";
-    if (!top) blocker = "nothing: its centre is outside the visible part of the page";
-    else if (!(el === top || el.contains(top))) blocker = describeEl(top);
-    const offset = frameOffset();
-    out = { x: r.x + offset.x, y: r.y + offset.y, width: r.width, height: r.height, blocker };
+    // Like a person, wait for the element to hold still and be uncovered: a smooth scroll that has not finished, a button that is still sliding in, or an overlay that goes
+    // away a moment later all settle by themselves. The wait is the action's own timeout; what is still wrong after it is reported by the caller.
+    const deadline = Date.now() + timeoutMs;
+    let el = await waitForElement();
+    let last = "";
+    let still = 0;
+    let box: { x: number; y: number; width: number; height: number; blocker: string };
+    for (;;) {
+      // "instant" overrides a page's `scroll-behavior: smooth`, which would leave the element on its way when the box is read.
+      el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" as ScrollBehavior });
+      const r = el.getBoundingClientRect();
+      const key = [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10)).join(",");
+      still = key === last ? still + 1 : 0;
+      last = key;
+      // What is at the centre of the box: the element itself (or something inside it), or whatever covers it.
+      const cx = r.x + r.width / 2;
+      const cy = r.y + r.height / 2;
+      // Asked of the root the element is in: the document would answer with the host of a shadow root, which is not what covers it.
+      const top = (el.getRootNode() as Document | ShadowRoot).elementFromPoint(cx, cy);
+      let blocker = "";
+      if (!top) blocker = "nothing: its centre is outside the visible part of the page";
+      else if (!(el === top || el.contains(top))) blocker = describeEl(top);
+      const offset = frameOffset();
+      box = { x: r.x + offset.x, y: r.y + offset.y, width: r.width, height: r.height, blocker };
+      if ((still >= 2 && (!blocker || arg.free !== true)) || Date.now() >= deadline) break;
+      await sleep(50);
+      if (!el.isConnected) el = await waitForElement();
+    }
+    out = box;
   } else if (op === "text") out = norm(textOf(await waitForElement()));
   else if (op === "value") out = (await waitForElement() as HTMLInputElement).value ?? "";
   else throw new Error(`Unknown page action "${op}".`);
@@ -687,7 +704,7 @@ export function createPageActions(
     waitFor: async (target, options) => void (await run("waitFor", target, { state: options?.state ?? "visible" }, options?.timeoutMs)),
     click: async (target, options) => {
       if (!options?.real) return void (await run("click", target, {}, options?.timeoutMs));
-      const box = (await run("box", target, {}, options.timeoutMs)) as { x: number; y: number; width: number; height: number; blocker: string };
+      const box = (await run("box", target, { free: true }, options.timeoutMs)) as { x: number; y: number; width: number; height: number; blocker: string };
       // A person cannot click what is covered, and the click would land on the cover and look as if it had worked. Say what is in the way instead.
       if (box.blocker) {
         throw new Error(`[extkit test] A real click on ${typeof target === "string" ? target : encodeTarget(target)} would not reach it: at its centre there is ${box.blocker}. Remove what covers it, scroll it clear, or use click(target) without \`real\` to click it from the page.`);

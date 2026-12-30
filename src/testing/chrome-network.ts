@@ -83,7 +83,7 @@ export class ChromeNetworkMocker {
     try {
       const { sessionId } = await client.send<{ sessionId: string }>("Target.attachToTarget", { targetId: info.targetId, flatten: true });
       // Only http and https: the extension's own files and Chrome's pages are not what a test mocks.
-      await client.send("Fetch.enable", { patterns: [{ urlPattern: "http://*" }, { urlPattern: "https://*" }] }, 5000, sessionId);
+      await client.send("Fetch.enable", { patterns: [{ urlPattern: "http://*" }, { urlPattern: "https://*" }, { urlPattern: "chrome-extension://*" }] }, 5000, sessionId);
       this.sessions.set(info.targetId, sessionId);
     } catch {
       /* the target went away while it was being attached */
