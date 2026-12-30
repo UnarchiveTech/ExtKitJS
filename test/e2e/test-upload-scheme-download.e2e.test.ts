@@ -230,6 +230,7 @@ for (const browser of ["chrome", "firefox"] as const) {
         } finally {
           server.stop(true);
         }
+        expect(file.name).toBe("saveas.txt"); // the extension's filename, not the address's
         expect(await Bun.file(file.path).text()).toBe("saved");
         // The same call from an extension page (a popup), as a click on a button would make it.
         const server2 = Bun.serve({ port: 0, fetch: () => new Response("from page", { headers: { "content-type": "application/octet-stream" } }) });
@@ -241,6 +242,15 @@ for (const browser of ["chrome", "firefox"] as const) {
               return (g.browser ?? g.chrome).downloads.download({ url, filename: "page.txt", saveAs: true });
             }, `http://127.0.0.1:${server2.port}/page.txt`),
           );
+          expect(again.name).toBe("page.txt");
+          // A blob has no name in its address: the file is still called what the extension asked.
+          const blob = await ext.waitForDownload(() =>
+            page.evaluate(() => {
+              const g = globalThis as unknown as { browser?: { downloads: { download: (o: object) => Promise<number> } }; chrome: { downloads: { download: (o: object) => Promise<number> } } };
+              return (g.browser ?? g.chrome).downloads.download({ url: URL.createObjectURL(new Blob(["{}"], { type: "application/json" })), filename: "a.json", saveAs: true });
+            }),
+          );
+          expect(blob.name).toBe("a.json");
           expect(await Bun.file(again.path).text()).toBe("from page");
         } finally {
           server2.stop(true);

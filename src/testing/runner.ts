@@ -1,5 +1,5 @@
 import { constants as fsConstants, existsSync, readFileSync, readdirSync } from "node:fs";
-import { cp, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { WebDriverBiDiClient } from "../browsers/bidi";
@@ -413,6 +413,33 @@ function pageActionMessage(text: string | undefined): string {
 }
 
 /** The source of a function that runs the page actions with the shadow roots it is handed (see `PageTarget.pierce`). */
+/** Expressions that turn `saveAs` off for `downloads.download` in the realm they run in, and back on (a dialog nobody can answer would block the download). */
+const DOWNLOADS_API = `(typeof browser !== "undefined" ? browser : chrome).downloads`;
+const SAVE_AS_PATCH = `(() => {
+  const downloads = ${DOWNLOADS_API};
+  if (!downloads || downloads.__extkitDownload) return;
+  const original = downloads.download;
+  downloads.__extkitDownload = original;
+  downloads.__extkitNames = [];
+  downloads.download = function (options, ...rest) {
+    if (options && options.filename) downloads.__extkitNames.push(options.filename);
+    return original.call(this, options && options.saveAs ? { ...options, saveAs: false } : options, ...rest);
+  };
+})()`;
+/** The `filename` options `downloads.download` was called with since the patch (and forgets them): Chrome's download switch names a file after its address, so the file is renamed to what was asked. */
+const SAVE_AS_NAMES = `(() => {
+  const downloads = ${DOWNLOADS_API};
+  const names = (downloads && downloads.__extkitNames) || [];
+  if (downloads) downloads.__extkitNames = [];
+  return names;
+})()`;
+const SAVE_AS_RESTORE = `(() => {
+  const downloads = ${DOWNLOADS_API};
+  if (downloads && downloads.__extkitDownload) {
+    downloads.download = downloads.__extkitDownload;
+    delete downloads.__extkitDownload;
+  }
+})()`;
 const SAVE_AS_OFF = `(function () {
   try {
     var api = typeof browser !== "undefined" ? browser : chrome;
@@ -699,12 +726,20 @@ async function launchTestExtensionInner(
   openCleanups.push(() => rm(downloadDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }));
   if (injector) openCleanups.push(() => injector.restore());
   // Firefox shows a native Save As dialog for `downloads.download({ saveAs: true })`, which nothing can answer; the Firefox branch sets this to turn that option off.
-  let downloadHooks: { before: () => Promise<void>; after: () => Promise<void> } | undefined;
+  let downloadHooks: { before: () => Promise<void>; after: () => Promise<void>; names?: () => Promise<string[]> } | undefined;
   const waitForDownload: TestExtensionHandle["waitForDownload"] = async (action, downloadOptions) => {
     const timeoutMs = downloadOptions?.timeoutMs ?? 15_000;
     await downloadHooks?.before().catch(() => {});
     try {
-      return await waitForDownloadInner(action, timeoutMs);
+      const file = await waitForDownloadInner(action, timeoutMs);
+      // A file that Chrome named after its address (or a uuid, for a blob) gets the name the extension asked for.
+      const asked = (await downloadHooks?.names?.().catch(() => [] as string[])) ?? [];
+      const wanted = asked.length === 1 ? basename(asked[0]!.replaceAll("\\", "/")) : "";
+      if (wanted && wanted !== file.name && !wanted.startsWith(".") && !existsSync(join(downloadDir, wanted))) {
+        await rename(file.path, join(downloadDir, wanted));
+        return { name: wanted, path: join(downloadDir, wanted), size: file.size };
+      }
+      return file;
     } finally {
       await downloadHooks?.after().catch(() => {});
     }
@@ -1231,26 +1266,9 @@ async function launchTestExtensionInner(
     };
     // While a download is awaited, the background's `downloads.download` is called without `saveAs`, so the file goes to the download folder instead of a dialog nobody answers.
     // The code runs with the background window's variables in scope (see inBackground), so `browser` and `chrome` in it are the background's own.
-    const DOWNLOAD_API = `(typeof browser !== "undefined" ? browser : chrome).downloads`;
     downloadHooks = {
-      before: async () => {
-        await firefoxWorker.evaluate(`(() => {
-          const downloads = ${DOWNLOAD_API};
-          if (!downloads || downloads.__extkitDownload) return;
-          const original = downloads.download;
-          downloads.__extkitDownload = original;
-          downloads.download = function (options, ...rest) { return original.call(this, options && options.saveAs ? { ...options, saveAs: false } : options, ...rest); };
-        })()`);
-      },
-      after: async () => {
-        await firefoxWorker.evaluate(`(() => {
-          const downloads = ${DOWNLOAD_API};
-          if (downloads && downloads.__extkitDownload) {
-            downloads.download = downloads.__extkitDownload;
-            delete downloads.__extkitDownload;
-          }
-        })()`);
-      },
+      before: async () => void (await firefoxWorker.evaluate(SAVE_AS_PATCH)),
+      after: async () => void (await firefoxWorker.evaluate(SAVE_AS_RESTORE)),
     };
     return {
       browser: build.browser,
@@ -1614,6 +1632,22 @@ async function launchTestExtensionInner(
       throw new Error(
         `[extkit test] Timed out waiting for extension service worker target${launched.extensionId ? ` (${launched.extensionId})` : ""}.${lastError ? ` Last error: ${lastError}` : ""}`,
       );
+    },
+  };
+  // In Chrome the profile's own download rules name the file as the extension asked, and `saveAs` would wait for a dialog: while a download is awaited the worker and the open pages call it without.
+  downloadHooks = {
+    before: async () => {
+      await serviceWorker.evaluate(SAVE_AS_PATCH).catch(() => {});
+      for (const page of openPages.values()) await page.evaluate(SAVE_AS_PATCH).catch(() => {});
+    },
+    names: async () => {
+      const found: string[] = [];
+      for (const where of [serviceWorker, ...openPages.values()]) found.push(...(((await where.evaluate(SAVE_AS_NAMES).catch(() => [])) as string[]) ?? []));
+      return found;
+    },
+    after: async () => {
+      await serviceWorker.evaluate(SAVE_AS_RESTORE).catch(() => {});
+      for (const page of openPages.values()) await page.evaluate(SAVE_AS_RESTORE).catch(() => {});
     },
   };
 
