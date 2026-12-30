@@ -1,0 +1,14 @@
+{
+  "added": [
+    "entrypoints/main.content.ts",
+    "entrypoints/popup.html",
+    "extkit.config.ts"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/main.content.ts": "import { defineContentScript } from \"extkitjs/client\";\nimport { createApp } from 'vue'\nimport App from '../src/content/views/App.vue'\n\nexport default defineContentScript({\n  matches: [\"https://*/*\"],\n  main() {\n    \n    console.log('[CRXJS] Hello world from content script!')\n    \n    /**\n     * Mount the Vue app to the DOM.\n     */\n    function mountApp() {\n      const container = document.createElement('div')\n      container.id = 'crxjs-app'\n      document.body.appendChild(container)\n      const app = createApp(App)\n      app.mount(container)\n    }\n    \n    mountApp()\n    \n  },\n});\n",
+    "entrypoints/popup.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n  </head>\n  <body>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"../src/popup/main.ts\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"name\": \"play-vue\",\n  \"version\": \"1.0.0\",\n  \"icons\": {\n    \"48\": \"public/logo.png\"\n  },\n  \"action\": {\n    \"default_icon\": {\n      \"48\": \"public/logo.png\"\n    }\n  }\n},\n});\n",
+    "package.json": "{\n  \"name\": \"play-vue\",\n  \"type\": \"module\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"vue-tsc -b && extkit build\"\n  },\n  \"dependencies\": {\n    \"vue\": \"^3.5.13\"\n  },\n  \"devDependencies\": {\n    \"@crxjs/vite-plugin\": \"workspace:*\",\n    \"@types/chrome\": \"^0.0.313\",\n    \"@types/node\": \"^22.13.14\",\n    \"@vitejs/plugin-vue\": \"^5.2.1\",\n    \"@vue/tsconfig\": \"^0.7.0\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"~5.7.2\",\n    \"vite\": \"^6.2.0\",\n    \"vite-plugin-zip-pack\": \"^1.2.4\",\n    \"vue-tsc\": \"^2.2.4\"\n  }\n}\n"
+  }
+}

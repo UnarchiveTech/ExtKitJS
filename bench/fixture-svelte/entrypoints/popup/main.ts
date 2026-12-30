@@ -1,0 +1,28 @@
+import { mount } from "svelte";
+import { createHighlighterCore } from "shiki/core";
+import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+import theme from "shiki/themes/github-dark.mjs";
+import langCpp from "shiki/langs/cpp.mjs";
+import langCss from "shiki/langs/css.mjs";
+import langGo from "shiki/langs/go.mjs";
+import langHtml from "shiki/langs/html.mjs";
+import langJava from "shiki/langs/java.mjs";
+import langKotlin from "shiki/langs/kotlin.mjs";
+import langMarkdown from "shiki/langs/markdown.mjs";
+import langPhp from "shiki/langs/php.mjs";
+import langPython from "shiki/langs/python.mjs";
+import langRuby from "shiki/langs/ruby.mjs";
+import langRust from "shiki/langs/rust.mjs";
+import langSql from "shiki/langs/sql.mjs";
+import langSwift from "shiki/langs/swift.mjs";
+import langTs from "shiki/langs/typescript.mjs";
+import langYaml from "shiki/langs/yaml.mjs";
+import { z } from "zod";
+import App from "../../panel/App.svelte";
+import { all } from "../../src/components";
+
+const langs = [langCpp, langCss, langGo, langHtml, langJava, langKotlin, langMarkdown, langPhp, langPython, langRuby, langRust, langSql, langSwift, langTs, langYaml];
+const schema = z.object({ id: z.number(), label: z.string() });
+console.log(all.length, schema.safeParse({ id: 1, label: "a" }).success);
+createHighlighterCore({ themes: [theme], langs, engine: createJavaScriptRegexEngine() }).then((h) => console.log(h.codeToHtml("const a = 1", { lang: "typescript", theme: "github-dark" })));
+mount(App, { target: document.getElementById("app")! });

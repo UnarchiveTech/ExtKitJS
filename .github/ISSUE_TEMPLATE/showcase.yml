@@ -1,0 +1,42 @@
+name: Add my project to the showcase
+description: Tell us about an extension you built with ExtKitJS
+title: "Showcase: "
+labels: ["showcase"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The showcase lists extensions that people built with ExtKitJS. A maintainer adds yours to the page, or you can open a pull request that edits `docs/docs/guide/showcase.md`.
+  - type: input
+    id: name
+    attributes:
+      label: Extension name
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Store page, or repository if it is not published
+      description: An `https://` link.
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: What it does, in one or two sentences
+    validations:
+      required: true
+  - type: dropdown
+    id: from
+    attributes:
+      label: Did you move it from another tool?
+      options: [No, built it with ExtKitJS, WXT, Plasmo, Extension.js, CRXJS, Other]
+    validations:
+      required: true
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Permission
+      options:
+        - label: I am allowed to share this project, and you may link to it.
+          required: true

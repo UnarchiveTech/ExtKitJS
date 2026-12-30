@@ -1,0 +1,18 @@
+{
+  "added": [
+    "entrypoints/index.content.tsx",
+    "entrypoints/popup.html",
+    "extkit.config.ts"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/index.content.tsx": "import { defineContentScript } from \"extkitjs/client\";\nimport React from 'react'\nimport { render } from 'react-dom'\n\nexport default defineContentScript({\n  matches: [\"https://*/*\",\"http://*/*\"],\n  main() {\n    \n    console.log('content script')\n    \n    const root = document.createElement('div')\n    root.id = 'root'\n    document.body.append(root)\n    \n    render(<h1>Hello World!</h1>, root)\n    \n  },\n});\n",
+    "entrypoints/popup.html": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=1000, initial-scale=1.0\" />\n    <title>Popup Page</title>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script src=\"../src/pages/popup/index.tsx\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"name\": \"mv3-content-script-react-tsx\",\n  \"version\": \"1.0.0\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"mv3-content-script-react-tsx\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"extkit build\",\n    \"watch\": \"extkit dev\",\n    \"dev\": \"extkit dev\"\n  },\n  \"devDependencies\": {\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"rollup\": \"^4.0.0\",\n    \"rollup-plugin-chrome-extension\": \"^3.6.16\"\n  }\n}\n"
+  },
+  "warnings": [
+    "The rollup config's other plugins (@rollup/plugin-node-resolve, @rollup/plugin-commonjs, @rollup/plugin-typescript) are not run. ExtKitJS bundles TypeScript, JSX, CommonJS, node_modules and CSS itself; port anything else to `plugins` in extkit.config.ts.",
+    "rollup.config.js and the rollup dependencies are no longer used and can be removed once the build works."
+  ]
+}

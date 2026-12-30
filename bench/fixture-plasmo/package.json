@@ -1,0 +1,31 @@
+{
+  "name": "plasmo-vs-extkit-bench",
+  "displayName": "Plasmo Bench",
+  "version": "0.1.0",
+  "description": "Plasmo fixture for extkit/bench/plasmo-vs-extkit.bench.ts",
+  "private": true,
+  "scripts": {
+    "build": "plasmo build",
+    "package": "plasmo package"
+  },
+  "dependencies": {
+    "plasmo": "0.90.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.1.2"
+  },
+  "manifest": {
+    "permissions": [
+      "storage"
+    ],
+    "host_permissions": [
+      "https://example.com/*"
+    ]
+  }
+}

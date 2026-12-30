@@ -1,0 +1,16 @@
+{
+  "name": "tab-counter",
+  "version": "1.2.0",
+  "description": "Counts your open tabs",
+  "private": true,
+  "scripts": {
+    "dev:chrome": "webextension-toolbox dev chrome",
+    "dev:firefox": "webextension-toolbox dev firefox --no-auto-reload",
+    "build:chrome": "webextension-toolbox build chrome",
+    "build:firefox": "webextension-toolbox build firefox --no-minimize",
+    "build": "npm run build:chrome && npm run build:firefox"
+  },
+  "devDependencies": {
+    "@webextension-toolbox/webextension-toolbox": "^7.1.1"
+  }
+}

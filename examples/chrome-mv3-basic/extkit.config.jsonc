@@ -1,0 +1,11 @@
+{
+  // JSONC config with comments
+  "browser": "chrome",
+  "manifestVersion": 3,
+  "manifest": {
+    "name": "Extkit MV3 Fixture",
+    "version": "0.1.0",
+    "description": "Chrome MV3 test fixture for extkit",
+    "permissions": ["storage"]
+  }
+}

@@ -1,0 +1,36 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for asking. A clear question gets a faster answer. For a bug (something that should work and does not), open an [issue](https://github.com/UnarchiveTech/ExtKitJS/issues/new/choose) instead.
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do?
+      description: One or two sentences about the goal, not only the error.
+    validations:
+      required: true
+  - type: textarea
+    id: ran
+    attributes:
+      label: What did you run, and what happened?
+      description: The command, the output (trim it, but keep the error), and what you expected.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: extkit version
+      description: Output of `extkit --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Target browser
+      options:
+        - Chrome / Edge / Opera
+        - Firefox
+        - Safari
+        - Not sure

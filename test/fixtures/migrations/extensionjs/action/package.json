@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "name": "action",
+  "description": "Adds a toolbar popup to the browser with a simple page.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {},
+  "devDependencies": {}
+}

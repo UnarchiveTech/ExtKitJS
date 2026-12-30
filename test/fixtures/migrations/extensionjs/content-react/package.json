@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "name": "content-react",
+  "description": "Shows a small overlay UI on every web page, with a React options page that moves it from right to left.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/react": "18.3.27",
+    "@types/react-dom": "18.3.7",
+    "tailwindcss": "4.1.17",
+    "typescript": "7.0.2"
+  }
+}

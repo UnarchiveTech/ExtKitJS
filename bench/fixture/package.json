@@ -1,0 +1,10 @@
+{
+  "name": "wxt-vs-extkit-bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "wxt": "^0.21.5"
+  }
+}

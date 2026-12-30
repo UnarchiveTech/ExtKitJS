@@ -1,0 +1,57 @@
+name: Store sandbox
+
+# Uploads a tiny test extension to the real Chrome Web Store, Firefox AMO and Edge Add-ons, using test items that belong to
+# the project. Manual only: it needs repository secrets in the "store-sandbox" environment, and it must never run for a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      stores:
+        description: Stores to try (any of chrome, firefox, edge, comma separated)
+        default: "chrome,firefox"
+      edge_submit:
+        description: Edge has no private channel; type "submit" to send the throwaway Edge product to review
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-sandbox
+  cancel-in-progress: false
+
+jobs:
+  stores:
+    name: Real store upload
+    runs-on: ubuntu-latest
+    environment: store-sandbox
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Upload to the stores
+        env:
+          EXTKIT_E2E: "1"
+          EXTKIT_E2E_STORES: "1"
+          EXTKIT_E2E_EDGE_SUBMIT: ${{ inputs.edge_submit == 'submit' && '1' || '' }}
+          CWS_EXTENSION_ID: ${{ contains(inputs.stores, 'chrome') && secrets.CWS_EXTENSION_ID || '' }}
+          CWS_CLIENT_ID: ${{ contains(inputs.stores, 'chrome') && secrets.CWS_CLIENT_ID || '' }}
+          CWS_CLIENT_SECRET: ${{ contains(inputs.stores, 'chrome') && secrets.CWS_CLIENT_SECRET || '' }}
+          CWS_REFRESH_TOKEN: ${{ contains(inputs.stores, 'chrome') && secrets.CWS_REFRESH_TOKEN || '' }}
+          AMO_ADDON_ID: ${{ contains(inputs.stores, 'firefox') && secrets.AMO_ADDON_ID || '' }}
+          AMO_JWT_ISSUER: ${{ contains(inputs.stores, 'firefox') && secrets.AMO_JWT_ISSUER || '' }}
+          AMO_JWT_SECRET: ${{ contains(inputs.stores, 'firefox') && secrets.AMO_JWT_SECRET || '' }}
+          EDGE_PRODUCT_ID: ${{ contains(inputs.stores, 'edge') && secrets.EDGE_PRODUCT_ID || '' }}
+          EDGE_CLIENT_ID: ${{ contains(inputs.stores, 'edge') && secrets.EDGE_CLIENT_ID || '' }}
+          EDGE_API_KEY: ${{ contains(inputs.stores, 'edge') && secrets.EDGE_API_KEY || '' }}
+        run: bun test test/e2e/publish-live.e2e.test.ts

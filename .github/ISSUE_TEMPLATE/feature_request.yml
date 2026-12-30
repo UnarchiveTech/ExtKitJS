@@ -1,0 +1,19 @@
+name: Feature request
+description: Something extkit should do that it does not
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem first. Say what you do today instead, and what it costs you.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+  - type: input
+    id: tool
+    attributes:
+      label: Does WXT, Plasmo, Extension.js or CRXJS do this? Link the docs if so.

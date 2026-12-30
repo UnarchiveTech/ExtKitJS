@@ -1,0 +1,248 @@
+/**
+ * Real-browser check of the target rules in Chrome and Firefox: a RegExp for names and text, an error for a target that finds several elements, `nth`, `within`,
+ * `hasText`, open shadow roots, and iframes. Opt-in (`bun run test:e2e`).
+ */
+import { afterAll, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { findBrowserExecutable, launchTestExtension } from "../../src";
+
+const e2e = process.env.EXTKIT_E2E === "1";
+const roots: string[] = [];
+afterAll(async () => {
+  for (const r of roots) await rm(r, { recursive: true, force: true });
+});
+
+const PAGE = `<!doctype html><title>t</title><body style="margin:0">
+<ul id="list">
+  <li class="row" id="a"><span>Alpha</span> <button>Delete</button></li>
+  <li class="row" id="b"><span>Beta</span> <button>Delete</button></li>
+</ul>
+<div id="log">none</div>
+<div id="host"></div>
+<iframe id="panel" style="position:absolute;left:200px;top:120px;width:300px;height:100px;border:0" srcdoc="<button id='go' style='width:100px;height:30px'>In frame</button><p id='said'>quiet</p><iframe id='inner' style='width:100px;height:40px' srcdoc='<button>Deep</button>'></iframe><script>document.getElementById('go').addEventListener('click', e => { document.getElementById('said').textContent = 'clicked ' + e.isTrusted; });</script>"></iframe>
+<script>
+for (const b of document.querySelectorAll("#list button")) b.addEventListener("click", () => { document.getElementById("log").textContent = "deleted " + b.parentElement.id; });
+document.getElementById("host").attachShadow({ mode: "open" }).innerHTML = '<button>In open shadow</button>';
+</script>`;
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: RegExp names, strict matches, nth, within, hasText, open shadow roots and iframes`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-targets-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "tgt", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Tgt", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "tgt@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const server = Bun.serve({ port: 0, fetch: () => new Response(PAGE, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      await page.waitFor("#list");
+
+      // RegExp: names, text and labels.
+      expect(await page.count({ role: "button", name: /delete/i })).toBe(2);
+      expect(await page.count({ text: /^alpha$/i })).toBe(1);
+      expect(await page.count({ role: "button", name: /^Remove$/ })).toBe(0);
+
+      // Several matches are an error that lists them; nth chooses one.
+      await expect(page.click({ role: "button", name: "Delete" })).rejects.toThrow(/found 2 elements: <button> "Delete", <button> "Delete"/);
+      await page.click({ role: "button", name: "Delete", nth: 1 });
+      expect(await page.text("#log")).toBe("deleted b");
+      await page.click({ role: "button", name: "Delete", nth: "first" });
+      expect(await page.text("#log")).toBe("deleted a");
+      await page.click({ role: "button", name: "Delete", nth: -1 });
+      expect(await page.text("#log")).toBe("deleted b");
+
+      // within, and hasText (which keeps the outer element).
+      await page.click({ role: "button", name: "Delete", within: { css: "li", hasText: "Alpha" } });
+      expect(await page.text("#log")).toBe("deleted a");
+      expect(await page.count({ css: "li.row", hasText: /beta/i })).toBe(1);
+      await expect(page.text({ css: "li", within: "#list" })).rejects.toThrow("found 2 elements");
+      await expect(page.click({ role: "button", within: { css: "li" } })).rejects.toThrow("The scope");
+
+      // An open shadow root is searched without asking.
+      await page.click({ role: "button", name: "In open shadow" });
+
+      // A frame: the same actions, a real click lands where the frame is, a frame inside a frame.
+      const frame = page.frame("#panel");
+      expect(await frame.text("#said")).toBe("quiet");
+      const box = await frame.boundingBox("#go");
+      expect(box.x).toBeGreaterThanOrEqual(200);
+      expect(box.y).toBeGreaterThanOrEqual(120);
+      await frame.click({ role: "button", name: "In frame" }, { real: true });
+      expect(await frame.text("#said")).toBe("clicked true");
+      expect(await frame.frame("#inner").text("button")).toBe("Deep");
+      await expect(page.frame("#nothing").text("p", { timeoutMs: 300 })).rejects.toThrow("No frame matched #nothing");
+      // The page itself does not see inside the frame.
+      expect(await page.count("#go")).toBe(0);
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 120_000);
+}
+
+const LATER = `<!doctype html><title>l</title><button id="b" disabled>Go</button><p id="s" hidden>ready</p><input id="i" value="">
+<script>
+setTimeout(() => { document.getElementById("b").disabled = false; document.getElementById("s").hidden = false; document.getElementById("b").setAttribute("aria-pressed", "true"); document.getElementById("i").focus(); }, 500);
+setTimeout(() => { document.getElementById("i").value = "typed"; }, 700);
+</script>`;
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: page.expect waits for what changes after a moment`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-expect-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "exp", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Exp", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "exp@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const server = Bun.serve({ port: 0, fetch: () => new Response(LATER, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      await page.expect("#b").toBeDisabled();
+      await page.expect("#s").toBeHidden();
+      await page.expect("#s").toBeVisible(); // not yet: it turns up after half a second
+      await page.expect("#b").toBeEnabled();
+      await page.expect("#b").toHaveAttribute("aria-pressed", "true");
+      await page.expect("#i").toBeFocused();
+      await page.expect("#i").toHaveValue("typed");
+      await page.expect({ role: "button", name: /go/i }).toHaveText("Go");
+      await page.expect("button").toHaveCount(1);
+      await page.expect("#s").not.toBeHidden();
+      await expect(page.expect("#i", { timeoutMs: 200 }).toHaveValue("other")).rejects.toThrow('to have the value "other", but it was "typed"');
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 120_000);
+}
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: a button's name is its content, and the title only when it has none`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-name-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "nm", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Nm", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "nm@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const page = `<!doctype html><title>n</title><button title="Revert all fields to the last saved values.">Reset changes</button><button title="Only a title"><svg width="10" height="10"></svg></button><img alt="Logo" title="Company"><input type="submit" value="Send" title="Submit the form">`;
+    const server = Bun.serve({ port: 0, fetch: () => new Response(page, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const p = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      await p.expect({ role: "button", name: "Reset changes" }).toBeVisible();
+      await p.expect({ role: "button", name: "Only a title" }).toBeVisible(); // no content: the title is the name
+      await p.expect({ role: "button", name: "Revert all" }).toHaveCount(0); // the title is not the name when there is content
+      await p.expect({ role: "img", name: "Logo" }).toHaveCount(1);
+      await p.expect({ role: "button", name: "Send" }).toHaveCount(1);
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 120_000);
+}
+
+const SHADOW_PAGE = `<!doctype html><title>s</title><button title="Long tooltip">Reset changes</button><div id="host"></div><div id="slotted"><span>light words</span></div>
+<style>.hidden-style { color: red }</style>
+<script>
+document.getElementById("host").attachShadow({ mode: "open" }).innerHTML = '<style>p { color: blue }</style><p>Inside shadow</p><ul><li><button>Shadow button</button></li></ul>';
+document.getElementById("slotted").attachShadow({ mode: "open" }).innerHTML = '<div class="frame"><slot></slot></div>';
+</script>`;
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: CSS selectors, within and text reach into open shadow roots`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-shadowcss-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "shc", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Shc", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "shc@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const server = Bun.serve({ port: 0, fetch: () => new Response(SHADOW_PAGE, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      await page.expect({ text: "Inside shadow" }).toBeVisible();
+      // A CSS descendant, a child step, and within, across the shadow boundary.
+      await page.expect("#host p").toBeVisible();
+      await page.expect("#host > ul > li > button").toHaveText("Shadow button");
+      await page.expect("#host ul button").toHaveCount(1);
+      await page.expect({ role: "button", name: "Shadow button", within: "#host" }).toBeVisible();
+      await page.expect({ role: "button", name: "Shadow button", within: { css: "#host" } }).toHaveCount(1);
+      // A selector with + cannot cross a root, and says nothing wrong: it just matches in the light tree.
+      await page.expect("#host + div").toHaveCount(1);
+      // The text a host renders, without the shadow root's own <style>.
+      await page.expect("#host").toContainText("Inside shadow");
+      await page.expect("#host").toHaveText("Inside shadowShadow button");
+      // Slotted light text shows through the host that slots it in.
+      await page.expect("#slotted").toHaveText("light words");
+      expect(await page.text({ css: "#host" })).toBe("Inside shadowShadow button");
+      // The button with a title, in the same page, by its content.
+      await page.expect({ role: "button", name: "Reset changes" }).toBeVisible();
+      await page.click({ role: "button", name: "Shadow button" });
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 120_000);
+}
+
+const ROLES_PAGE = `<!doctype html><title>r</title>
+<input type="search" aria-label="Find things"><input type="number" aria-label="Days"><input type="email" aria-label="Mail"><input list="d" aria-label="Pick"><datalist id="d"></datalist>
+<fieldset><legend>Choices</legend><input type="checkbox" aria-label="one"></fieldset>
+<section aria-label="Saved filters"><p>panel</p></section><section><p>plain</p></section>
+<main>m</main><aside>a</aside><table><caption>Prices</caption><tr><th>Item</th><td>Tea</td></tr></table><hr>
+<form aria-label="Login form"><select multiple aria-label="Many"><option>x</option></select></form>
+<fieldset disabled id="fs"><input id="locked" aria-label="Locked"></fieldset>
+<script>setTimeout(() => { document.getElementById("fs").disabled = false; }, 600);</script>`;
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: implicit ARIA roles, and fill waits for a disabled fieldset`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-roles-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "rol", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Rol", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "rol@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    const server = Bun.serve({ port: 0, fetch: () => new Response(ROLES_PAGE, { headers: { "content-type": "text/html" } }) });
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      await page.expect({ role: "searchbox", name: "Find things" }).toBeVisible();
+      await page.expect({ role: "spinbutton", name: "Days" }).toBeVisible();
+      await page.expect({ role: "textbox", name: "Mail" }).toBeVisible();
+      await page.expect({ role: "combobox", name: "Pick" }).toBeVisible();
+      await page.expect({ role: "group", name: "Choices" }).toBeVisible();
+      await page.expect({ role: "region", name: "Saved filters" }).toBeVisible();
+      await page.expect({ role: "region" }).toHaveCount(1); // the section without a name is not a region
+      await page.expect({ role: "main" }).toHaveCount(1);
+      await page.expect({ role: "complementary" }).toHaveCount(1);
+      await page.expect({ role: "table", name: "Prices" }).toHaveCount(1);
+      await page.expect({ role: "columnheader", name: "Item" }).toHaveCount(1);
+      await page.expect({ role: "separator" }).toHaveCount(1);
+      await page.expect({ role: "form", name: "Login form" }).toHaveCount(1);
+      await page.expect({ role: "listbox", name: "Many" }).toHaveCount(1);
+
+      // The input is in a disabled fieldset for the first 600 ms: fill waits instead of writing where a person cannot type.
+      await page.expect("#locked").toBeDisabled();
+      await page.fill("#locked", "abc");
+      await page.expect("#locked").toBeEnabled();
+      await page.expect("#locked").toHaveValue("abc");
+    } finally {
+      server.stop(true);
+      await ext.close();
+    }
+  }, 120_000);
+}

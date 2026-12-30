@@ -1,0 +1,17 @@
+{
+  "added": [
+    "entrypoints/index.content.ts",
+    "entrypoints/popup.html",
+    "extkit.config.ts"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/index.content.ts": "import { defineContentScript } from \"extkitjs/client\";\nimport { createApp } from \"vue\";\nimport Overlay from \"../src/content-script/Overlay.vue\";\nimport \"../src/content-script/styles.css\";\n\nexport default defineContentScript({\n  matches: [\"*://*/*\"],\n  main() {\n    \n    createApp(Overlay).mount(document.body);\n    \n  },\n});\n",
+    "entrypoints/popup.html": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <link rel=\"stylesheet\" href=\"../src/popup/index.css\" />\n    <title>Popup</title>\n  </head>\n  <body>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"../src/popup/main.ts\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"name\": \"Test Vue\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Test Vite Plugin Extension with Vue\",\n  \"icons\": {\n    \"16\": \"icon/16.png\",\n    \"48\": \"icon/48.png\",\n    \"128\": \"icon/128.png\"\n  },\n  \"permissions\": [\n    \"tabs\",\n    \"activeTab\"\n  ]\n},\n});\n",
+    "package.json": "{\n  \"name\": \"vue-demo\",\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"pnpm i && extkit dev\",\n    \"dev:firefox\": \"pnpm i && extkit dev -b firefox\",\n    \"build\": \"pnpm i && tsc && extkit build\",\n    \"build:firefox\": \"pnpm i && tsc && extkit build -b firefox\"\n  },\n  \"dependencies\": {\n    \"lodash.debounce\": \"^4.0.8\"\n  },\n  \"devDependencies\": {\n    \"@types/lodash.debounce\": \"^4.0.6\",\n    \"@vitejs/plugin-vue\": \"^4.5.0\",\n    \"@vue/compiler-sfc\": \"^3.3\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"^5.3.2\",\n    \"vite\": \"^5.0.0\",\n    \"vite-plugin-web-extension\": \"workspace:*\",\n    \"vue\": \"^3.3\"\n  }\n}\n"
+  },
+  "warnings": [
+    "Browser-specific manifest entries were left out of the shared config (firefox: permissions \"<all_urls>\"). Port them with `manifest: ({ browser }) => ...` in extkit.config.ts if they matter."
+  ]
+}

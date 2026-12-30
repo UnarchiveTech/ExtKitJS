@@ -1,0 +1,19 @@
+{
+  "added": [
+    "extkit.config.ts",
+    "public/_locales/en/messages.json",
+    "public/_locales/es/messages.json"
+  ],
+  "removed": [],
+  "changed": {
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"default_locale\": \"en\",\n  \"name\": \"mv3-locales\",\n  \"version\": \"1.0.0\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"mv3-locales\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"extkit build\",\n    \"watch\": \"extkit dev\",\n    \"dev\": \"extkit dev\"\n  },\n  \"devDependencies\": {\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"rollup\": \"^4.0.0\",\n    \"rollup-plugin-chrome-extension\": \"^3.6.16\"\n  }\n}\n",
+    "public/_locales/en/messages.json": "{\n  \"extName\": {\n    \"message\": \"MV3 with everything\",\n    \"description\": \"Chrome extension name\"\n  },\n  \"extDescription\": {\n    \"message\": \"MV3 Chrome Extension with all the options.\",\n    \"description\": \"Chrome extension description\"\n  }\n}\n",
+    "public/_locales/es/messages.json": "{\n  \"extName\": { \"message\": \"MV3 con todo\" },\n  \"extDescription\": {\n    \"message\": \"MV3 Chrome Extension con todo los opciones\"\n  }\n}\n"
+  },
+  "warnings": [
+    "The rollup config's other plugins (@rollup/plugin-node-resolve, @rollup/plugin-commonjs, @rollup/plugin-babel) are not run. ExtKitJS bundles TypeScript, JSX, CommonJS, node_modules and CSS itself; port anything else to `plugins` in extkit.config.ts.",
+    "No entrypoints (background, popup, options, content scripts, ...) were found in the manifest, so there is nothing for ExtKitJS to build. Browser themes and manifest-only extensions are not supported; add at least one file under entrypoints/.",
+    "rollup.config.js and the rollup dependencies are no longer used and can be removed once the build works."
+  ]
+}

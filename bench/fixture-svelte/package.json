@@ -1,0 +1,11 @@
+{
+  "name": "svelte-popup-extkit-bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "shiki": "4.8.2",
+    "svelte": "5.63.0",
+    "zod": "4.6.7"
+  }
+}

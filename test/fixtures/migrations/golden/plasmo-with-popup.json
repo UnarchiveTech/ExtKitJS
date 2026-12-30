@@ -1,0 +1,13 @@
+{
+  "added": [
+    "entrypoints/popup.tsx",
+    "extkit.config.ts",
+    "public/icon.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/popup.tsx": "import { useState } from \"react\"\n\nfunction IndexPopup() {\n  const [data, setData] = useState(\"\")\n\n  return (\n    <div\n      style={{\n        padding: 16\n      }}>\n      <h2>\n        Welcome to your{\" \"}\n        <a href=\"https://www.plasmo.com\" target=\"_blank\">\n          Plasmo\n        </a>{\" \"}\n        Extension!\n      </h2>\n      <input onChange={(e) => setData(e.target.value)} value={data} />\n      <a href=\"https://docs.plasmo.com\" target=\"_blank\">\n        View Docs\n      </a>\n    </div>\n  )\n}\n\nexport default IndexPopup\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"name\": \"With popup\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-popup\",\n  \"displayName\": \"With popup\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"louisgv\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"workspace:*\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/node\": \"20.11.5\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\"\n    ]\n  }\n}\n"
+  }
+}

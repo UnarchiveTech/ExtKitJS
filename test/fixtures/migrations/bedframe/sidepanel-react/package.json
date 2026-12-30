@@ -1,0 +1,148 @@
+{
+  "name": "sidepanel-react-ts",
+  "version": "0.1.0",
+  "description": "Bedframe Side Panel extension w/ Vite + React + TypeScript",
+  "author": {
+    "name": "joe",
+    "email": "joe@bedframe.dev",
+    "url": "https://bedframe.dev"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bedframe dev",
+    "build": "tsc && bedframe build",
+    "version": "bedframe version",
+    "release": "gh release create $npm_package_name@$npm_package_version ./dist/*.zip --generate-notes",
+    "publish": "bedframe publish -b",
+    "format": "prettier --write .",
+    "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
+    "lint:format": "npm run format && npm run lint",
+    "test": "vitest run --coverage",
+    "commit": "lint-staged && cz",
+    "zip": "bedframe zip",
+    "convert:safari": "xcrun safari-web-extension-converter dist/safari --project-location . --app-name $npm_package_name-safari",
+    "prepare": "husky || true"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "clsx": "^2.1.1",
+    "react-icons": "^5.5.0",
+    "tailwind-merge": "^2.6.0",
+    "tailwindcss-animate": "^1.0.7"
+  },
+  "devDependencies": {
+    "@bedframe/cli": "0.1.2",
+    "@bedframe/core": "0.1.0",
+    "@changesets/cli": "^2.29.8",
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/jest": "^29.5.14",
+    "happy-dom": "^15.11.7",
+    "vitest": "^3.2.6",
+    "@vitest/coverage-istanbul": "^2.1.9",
+    "@types/node": "^22.19.11",
+    "@types/chrome": "^0.1.33",
+    "@types/react": "^18.3.28",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^9.2.0",
+    "commitizen": "^4.3.0",
+    "cz-conventional-changelog": "^3.3.0",
+    "@typescript-eslint/eslint-plugin": "^8.58.1",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^9.1.2",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-n": "^17.23.2",
+    "eslint-plugin-promise": "^7.2.1",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.8.1",
+    "husky": "^9.1.5",
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.10",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "unplugin-fonts": "^1.4.0",
+    "vite": "^5.4.19"
+  },
+  "eslintConfig": {
+    "globals": {
+      "JSX": true
+    },
+    "env": {
+      "browser": true,
+      "es2020": true,
+      "webextensions": true
+    },
+    "extends": [
+      "eslint:recommended",
+      "plugin:@typescript-eslint/recommended",
+      "plugin:react-hooks/recommended",
+      "prettier"
+    ],
+    "settings": {
+      "react": {
+        "version": "detect"
+      }
+    },
+    "parser": "@typescript-eslint/parser",
+    "parserOptions": {
+      "ecmaVersion": "latest",
+      "sourceType": "module",
+      "project": [
+        "tsconfig.json",
+        "tsconfig.node.json"
+      ]
+    },
+    "plugins": [
+      "react-refresh"
+    ],
+    "rules": {
+      "react-refresh/only-export-components": "warn",
+      "react/react-in-jsx-scope": "off",
+      "space-before-function-paren": "off"
+    },
+    "ignorePatterns": [
+      "dist",
+      "sidepanel-react-ts-safari",
+      "node_modules",
+      "coverage"
+    ]
+  },
+  "lint-staged": {
+    "*.{css,html,json,js}": [
+      "prettier --write ."
+    ],
+    "*.{js,jsx,ts,tsx}": "eslint . --fix"
+  },
+  "prettier": {
+    "tabWidth": 2,
+    "semi": false,
+    "singleQuote": true
+  },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  },
+  "config": {
+    "commitizen": {
+      "path": "./node_modules/cz-conventional-changelog"
+    }
+  },
+  "husky": {
+    "hooks": {
+      "commit-msg": "commitlint --edit",
+      "pre-commit": "npm run lint-staged",
+      "prepare-commit-msg": "exec < /dev/tty && node_modules/.bin/cz --hook || true"
+    }
+  }
+}

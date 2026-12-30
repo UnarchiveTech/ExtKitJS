@@ -1,0 +1,17 @@
+{
+  "added": [
+    "entrypoints/background.ts",
+    "entrypoints/options.tsx",
+    "entrypoints/popup.tsx",
+    "extkit.config.ts",
+    "public/icon.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.ts": "import { persistor, store } from \"~store\"\n\npersistor.subscribe(() => {\n  console.log(\"State changed with: \", store?.getState())\n})\n",
+    "entrypoints/options.tsx": "import { Provider } from \"react-redux\"\n\nimport { PersistGate } from \"@plasmohq/redux-persist/integration/react\"\n\nimport { CounterView } from \"~counter\"\nimport { persistor, store } from \"~store\"\n\nfunction Options() {\n  return (\n    <Provider store={store}>\n      <PersistGate loading={null} persistor={persistor}>\n        <CounterView />\n      </PersistGate>\n    </Provider>\n  )\n}\n\nexport default Options\n",
+    "entrypoints/popup.tsx": "import { Provider } from \"react-redux\"\n\nimport { PersistGate } from \"@plasmohq/redux-persist/integration/react\"\n\nimport { CounterView } from \"~counter\"\nimport { persistor, store } from \"~store\"\n\nfunction IndexPopup() {\n  return (\n    <Provider store={store}>\n      <PersistGate loading={null} persistor={persistor}>\n        <CounterView />\n      </PersistGate>\n    </Provider>\n  )\n}\n\nexport default IndexPopup\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"permissions\": [\n    \"tabs\",\n    \"storage\"\n  ],\n  \"name\": \"With redux persistor\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-redux-persistor\",\n  \"displayName\": \"With redux persistor\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"coldsauce\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"@plasmohq/redux-persist\": \"6.1.0\",\n    \"@plasmohq/storage\": \"workspace:*\",\n    \"@reduxjs/toolkit\": \"2.0.1\",\n    \"plasmo\": \"workspace:*\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\",\n    \"react-redux\": \"9.1.0\",\n    \"redux\": \"5.0.1\",\n    \"redux-persist-webextension-storage\": \"1.0.2\",\n    \"redux-thunk\": \"3.1.0\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/jest\": \"29.5.11\",\n    \"@types/node\": \"20.11.5\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\"\n    ],\n    \"permissions\": [\n      \"tabs\",\n      \"storage\"\n    ]\n  }\n}\n"
+  }
+}

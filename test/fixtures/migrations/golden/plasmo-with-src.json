@@ -1,0 +1,21 @@
+{
+  "added": [
+    "entrypoints/background.ts",
+    "entrypoints/newtab.tsx",
+    "entrypoints/options.tsx",
+    "entrypoints/plasmo.content.ts",
+    "entrypoints/popup.tsx",
+    "extkit.config.ts",
+    "public/icon.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.ts": "export {}\nconsole.log(\"HELLO WORLD FROM BGSCRIPTS\")\n",
+    "entrypoints/newtab.tsx": "import { useState } from \"react\"\n\nimport \"../src/style.css\"\n\nfunction IndexNewtab() {\n  const [data, setData] = useState(\"\")\n\n  return (\n    <div\n      className=\"new-tab\"\n      style={{\n        padding: 16,\n        display: \"flex\",\n        flexDirection: \"column\"\n      }}>\n      <h1>\n        Welcome to your <a href=\"https://www.plasmo.com\">Plasmo</a> Extension!\n      </h1>\n      <input onChange={(e) => setData(e.target.value)} value={data} />\n      <footer>Crafted by @PlasmoHQ</footer>\n    </div>\n  )\n}\n\nexport default IndexNewtab\n",
+    "entrypoints/options.tsx": "import { useState } from \"react\"\n\nfunction IndexOptions() {\n  const [data, setData] = useState(\"\")\n\n  return (\n    <div\n      style={{\n        display: \"flex\",\n        flexDirection: \"column\",\n        padding: 16\n      }}>\n      <h1>\n        Welcome to your <a href=\"https://www.plasmo.com\">Plasmo</a> Extension!\n      </h1>\n      <input onChange={(e) => setData(e.target.value)} value={data} />\n      <footer>Crafted by @PlasmoHQ</footer>{\" \"}\n    </div>\n  )\n}\n\nexport default IndexOptions\n",
+    "entrypoints/plasmo.content.ts": "import { defineContentScript } from \"extkitjs/client\";\nimport type { PlasmoCSConfig } from \"extkitjs/client\"\n\nexport const config: PlasmoCSConfig = {\n  matches: [\"https://www.plasmo.com/*\"]\n}\n\nwindow.addEventListener(\"load\", () => {\n  console.log(\"content script loaded\")\n\n  document.body.style.background = \"pink\"\n})\n\nexport default defineContentScript({\n  matches: [\"https://www.plasmo.com/*\"],\n  main() {},\n});\n",
+    "entrypoints/popup.tsx": "import { useState } from \"react\"\n\nfunction IndexPopup() {\n  const [data, setData] = useState(\"\")\n\n  return (\n    <div\n      style={{\n        display: \"flex\",\n        flexDirection: \"column\",\n        padding: 16\n      }}>\n      <h1>\n        Welcome to your <a href=\"https://www.plasmo.com\">Plasmo</a> Extension!\n      </h1>\n      <input onChange={(e) => setData(e.target.value)} value={data} />\n      <footer>Crafted by @PlasmoHQ</footer>\n    </div>\n  )\n}\n\nexport default IndexPopup\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"host_permissions\": [\n    \"https://*/*\"\n  ],\n  \"permissions\": [\n    \"tabs\"\n  ],\n  \"name\": \"With src\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\"\n},\n});\n",
+    "package.json": "{\n  \"name\": \"with-src\",\n  \"displayName\": \"With src\",\n  \"version\": \"0.0.1\",\n  \"description\": \"A basic Plasmo extension.\",\n  \"author\": \"Plasmo Corp. <foss@plasmo.com>\",\n  \"contributors\": [\n    \"louisgv\",\n    \"Leizhenpeng\"\n  ],\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\",\n    \"package\": \"extkit pack\"\n  },\n  \"dependencies\": {\n    \"plasmo\": \"workspace:*\",\n    \"react\": \"18.2.0\",\n    \"react-dom\": \"18.2.0\"\n  },\n  \"devDependencies\": {\n    \"@ianvs/prettier-plugin-sort-imports\": \"4.1.1\",\n    \"@types/chrome\": \"0.0.258\",\n    \"@types/node\": \"20.11.5\",\n    \"@types/react\": \"18.2.48\",\n    \"@types/react-dom\": \"18.2.18\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"prettier\": \"3.2.4\",\n    \"typescript\": \"5.3.3\"\n  },\n  \"manifest\": {\n    \"host_permissions\": [\n      \"https://*/*\"\n    ],\n    \"permissions\": [\n      \"tabs\"\n    ]\n  }\n}\n"
+  }
+}

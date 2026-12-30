@@ -1,0 +1,19 @@
+{
+  "added": [
+    "entrypoints/background.js",
+    "entrypoints/popup.html",
+    "extkit.config.ts",
+    "public/images/icon-128.png",
+    "public/images/icon-16.png",
+    "public/images/icon-32.png",
+    "public/images/icon-48.png",
+    "public/images/icon-64.png"
+  ],
+  "removed": [],
+  "changed": {
+    "entrypoints/background.js": "console.log(\n  '[From the background context] Hello from the background worker/script!'\n)\n",
+    "entrypoints/popup.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Svelte Action Extension</title>\n  </head>\n  <body>\n    <noscript>You need to enable JavaScript to run this extension.</noscript>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"../src/action/scripts.ts\"></script>\n  </body>\n</html>\n",
+    "extkit.config.ts": "const defineConfig = <T,>(c: T): T => c;\n\nexport default defineConfig({\n  manifest: {\n  \"version\": \"1.0.0\",\n  \"name\": \"Svelte Action Example\",\n  \"description\": \"Adds a toolbar popup to the browser with a simple Svelte page.\",\n  \"icons\": {\n    \"16\": \"images/icon-16.png\",\n    \"32\": \"images/icon-32.png\",\n    \"48\": \"images/icon-48.png\",\n    \"64\": \"images/icon-64.png\",\n    \"128\": \"images/icon-128.png\"\n  },\n  \"action\": {\n    \"default_title\": \"Extension.js Action Popup\",\n    \"default_icon\": {\n      \"16\": \"images/icon-16.png\",\n      \"32\": \"images/icon-32.png\",\n      \"48\": \"images/icon-48.png\",\n      \"64\": \"images/icon-64.png\",\n      \"128\": \"images/icon-128.png\"\n    }\n  }\n},\n});\n",
+    "package.json": "{\n  \"private\": true,\n  \"name\": \"action-svelte\",\n  \"description\": \"Adds a toolbar popup to the browser with a simple Svelte page.\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\",\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"svelte\": \"5.59.1\"\n  },\n  \"devDependencies\": {\n    \"@tsconfig/svelte\": \"5.0.9\",\n    \"extkitjs\": \"^<extkitjs-version>\",\n    \"typescript\": \"7.0.2\"\n  },\n  \"scripts\": {\n    \"dev\": \"extkit dev\",\n    \"build\": \"extkit build\"\n  }\n}\n"
+  }
+}

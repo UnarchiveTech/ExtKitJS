@@ -1,0 +1,35 @@
+{
+  "manifest_version": 2,
+  "name": "Parcel Legacy",
+  "version": "0.3.0",
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
+  "browser_action": {
+    "default_popup": "popup.html",
+    "default_title": "Legacy"
+  },
+  "background": {
+    "scripts": [
+      "background.ts"
+    ],
+    "persistent": false
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.ts"
+      ],
+      "css": [
+        "content.scss"
+      ]
+    }
+  ],
+  "web_accessible_resources": [
+    "fonts/*.woff2"
+  ]
+}

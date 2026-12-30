@@ -1,0 +1,1151 @@
+{
+  "note": "Generated 2026-12-25 by discover.ts. Rule: not archived, pushed in the last 365 days, known build tool; ranked by Firefox users then stars; quotas {\"wxt\":80,\"plasmo\":60,\"crxjs\":50,\"webpack\":30,\"toolbox\":10,\"parcel\":10,\"rollup\":10,\"bedframe\":5,\"extensionjs\":10}. Pin sha before a published run.",
+  "entries": [
+    {
+      "repo": "Anarios/return-youtube-dislike",
+      "tool": "webpack",
+      "sha": "21d6e711917c14ebddd159d6fef62f9db6377958"
+    },
+    {
+      "repo": "ajayyy/SponsorBlock",
+      "tool": "webpack",
+      "sha": "c3005f7d2e25e834d48b627a680a47de16002d19"
+    },
+    {
+      "repo": "FilipePS/Traduzir-paginas-web",
+      "tool": "webpack",
+      "sha": "50a92116542ab93524594cc210f4bf4e5d86a925"
+    },
+    {
+      "repo": "dessant/search-by-image",
+      "tool": "webpack",
+      "sha": "d5d20a64be2fc0fccdedbf52becb0a5f80a83848"
+    },
+    {
+      "repo": "sienori/simple-translate",
+      "tool": "webpack",
+      "sha": "1ec976cc412c2cb99112f72ee6d3cd304d925fa2"
+    },
+    {
+      "repo": "violentmonkey/violentmonkey",
+      "tool": "webpack",
+      "sha": "c9d45fdd6bfdb3f24197ff777f714e97b36e7e26"
+    },
+    {
+      "repo": "downthemall/downthemall",
+      "tool": "webpack",
+      "sha": "24dcff3627a98c74af4df7e00a3f484d6a8b2f1b"
+    },
+    {
+      "repo": "sienori/Tab-Session-Manager",
+      "tool": "webpack",
+      "sha": "113b272d6b5a2159f50181d1771163c20381ad6c"
+    },
+    {
+      "repo": "Authenticator-Extension/Authenticator",
+      "tool": "webpack",
+      "sha": "9d9660bb73700b3e725800edc22836662d94afac"
+    },
+    {
+      "repo": "Cookie-AutoDelete/Cookie-AutoDelete",
+      "tool": "webpack",
+      "sha": "d9e01ba4acfeee7d49ef8edcc9a64b53d3fa568e"
+    },
+    {
+      "repo": "openstyles/stylus",
+      "tool": "webpack",
+      "sha": "7228dde88170deb8b5a40531b3ce12c12812a286"
+    },
+    {
+      "repo": "atbc-org/Adaptive-Tab-Bar-Colour",
+      "tool": "wxt",
+      "sha": "94bd7ab1cb23a716d4dadfa51b7284b222f9c0bd"
+    },
+    {
+      "repo": "waymondrang/docsafterdark",
+      "tool": "webpack",
+      "sha": "470aa217fe537dc7b91dfb4721a67fd1c699dab4"
+    },
+    {
+      "repo": "csfloat/extension",
+      "tool": "webpack",
+      "sha": "9d7a5035bf3c4a2c6e23cc7964d5624c48888875"
+    },
+    {
+      "repo": "obsidianmd/obsidian-clipper",
+      "tool": "webpack",
+      "sha": "048e5ba7d392b580818da71da97f0eb82d1e9207"
+    },
+    {
+      "repo": "dessant/web-archives",
+      "tool": "webpack",
+      "sha": "3cc1989d4d714ccecef4914895f9255bcddcd36e"
+    },
+    {
+      "repo": "younesaassila/ttv-lol-pro",
+      "tool": "parcel",
+      "sha": "c658123de98405709d6d2e8260d8387d36bbae93"
+    },
+    {
+      "repo": "dessant/clear-browsing-data",
+      "tool": "webpack",
+      "sha": "dc0ecd50867d178beecfedb1a7fc4fec0d0c9dc3"
+    },
+    {
+      "repo": "ajayyy/DeArrow",
+      "tool": "webpack",
+      "sha": "f4900d3d5cd4b02d0ed2ac954feee71423e75fb5"
+    },
+    {
+      "repo": "samueljun/tomato-clock",
+      "tool": "webpack",
+      "sha": "a433a2995671e440452376921623b10659ca674b"
+    },
+    {
+      "repo": "dessant/buster",
+      "tool": "webpack",
+      "sha": "b445e435f2c9c95d7c8c680d647c97a2dde8aa05"
+    },
+    {
+      "repo": "SeleniumHQ/selenium-ide",
+      "tool": "webpack",
+      "sha": "168d1eb8ef4f5ddabd0c4be395b17f602e447280",
+      "subdir": "packages/selenium-ide"
+    },
+    {
+      "repo": "kawamataryo/sky-follower-bridge",
+      "tool": "plasmo",
+      "sha": "ce359aa79a5aa48b2ca2e21abf991165b776be0a"
+    },
+    {
+      "repo": "mailvelope/mailvelope",
+      "tool": "webpack",
+      "sha": "f6e849c96bd81e9a7b9d322341d7917d1ca4a6bf"
+    },
+    {
+      "repo": "AutomaApp/automa",
+      "tool": "webpack",
+      "sha": "a4cbe34a60c92873c48c2470ca8ab1d96c22c7a0"
+    },
+    {
+      "repo": "voyager-crew/voyager",
+      "tool": "crxjs",
+      "sha": "d88a1e9c16b27b75c52f582fffdec4e3f6196f3d"
+    },
+    {
+      "repo": "nanobrowser/nanobrowser",
+      "tool": "wxt",
+      "sha": "09ffdf47e53b1f2b35ccc815fbc83c56f266965f"
+    },
+    {
+      "repo": "bitwarden/clients",
+      "tool": "webpack",
+      "sha": "6fdd01bf2bdcee11012e77942ebdff66062b3296"
+    },
+    {
+      "repo": "crimx/ext-saladict",
+      "tool": "webpack",
+      "sha": "5688d7542d21fe2c306bd35fcf1e45a85815984b"
+    },
+    {
+      "repo": "PlasmoHQ/plasmo",
+      "tool": "plasmo",
+      "sha": "9369e2835de237caa60620b74b12ea3e2d4f3600",
+      "subdir": "cli/create-plasmo"
+    },
+    {
+      "repo": "wxt-dev/wxt",
+      "tool": "wxt",
+      "sha": "ade6cb20697dec63c535bee8dee89c9dec56cde9"
+    },
+    {
+      "repo": "ChatGPTBox-dev/chatGPTBox",
+      "tool": "webpack",
+      "sha": "fd1f6cc5d223f36e71b0f3304b9fc3ae0c81a345"
+    },
+    {
+      "repo": "mengxi-ream/read-frog",
+      "tool": "wxt",
+      "sha": "04dfa7415c16acc9dabab07adee677c0af1e44f6"
+    },
+    {
+      "repo": "chathub-dev/chathub",
+      "tool": "crxjs",
+      "sha": "852efba00ca7f2888093510b3add33f3ee01dc9b"
+    },
+    {
+      "repo": "floccusaddon/floccus",
+      "tool": "webpack",
+      "sha": "fbf2922bc030be0548f86b5ecae25c5dd1f68581"
+    },
+    {
+      "repo": "Kenshin/simpread",
+      "tool": "webpack",
+      "sha": "d6534a7d67ab606e0390ff7172360fac88af4422"
+    },
+    {
+      "repo": "appbaseio/dejavu",
+      "tool": "webpack",
+      "sha": "8b8f11f40cd60bef953442c4ad9ac913f3d3cd5c",
+      "subdir": "packages/dejavu-main"
+    },
+    {
+      "repo": "n4ze3m/page-assist",
+      "tool": "wxt",
+      "sha": "c42c0df95b75d2f586675928de46eef638b9b1a8"
+    },
+    {
+      "repo": "DIYgod/RSSHub-Radar",
+      "tool": "wxt",
+      "sha": "18dc5ccbc6534723b874733a38e2ab2776678d06"
+    },
+    {
+      "repo": "webclipper/web-clipper",
+      "tool": "webpack",
+      "sha": "36be9dc5bce9f4f00feff8ff4b8496fe53bbafca"
+    },
+    {
+      "repo": "wechatsync/Wechatsync",
+      "tool": "crxjs",
+      "sha": "f6ff0b05675a532f5e9b6dbb24d29cb6d7d19e3b",
+      "subdir": "packages/extension"
+    },
+    {
+      "repo": "xuejianxianzun/PixivBatchDownloader",
+      "tool": "webpack",
+      "sha": "0d44190f0f4b4b99044ae6afffe54529ab021244"
+    },
+    {
+      "repo": "fregante/GhostText",
+      "tool": "parcel",
+      "sha": "7a54c5ff585dc8ca419e1ff48393bdc8e6217f48"
+    },
+    {
+      "repo": "setube/github-chinese",
+      "tool": "wxt",
+      "sha": "a0ac21bf0eeedb20be89601ce8aef4d9ca1c8751"
+    },
+    {
+      "repo": "westpoint-io/mimik",
+      "tool": "wxt",
+      "sha": "38a2756d03bdc77464bc328d70f27725241bf675"
+    },
+    {
+      "repo": "AhmadHassan-BTed/ScrollToPrompt",
+      "tool": "crxjs",
+      "sha": "8d13f7d839fb0b1bc9882bbda1a07cf2000de8da"
+    },
+    {
+      "repo": "dudor/BookmarkHub",
+      "tool": "wxt",
+      "sha": "88ff3236cbf17f02cab77ffe22d52a4213fcf66e"
+    },
+    {
+      "repo": "molvqingtai/WebChat",
+      "tool": "wxt",
+      "sha": "1c490aea59f469598bb952b3a80dc39773d698c5"
+    },
+    {
+      "repo": "ShunCai/QZoneExport",
+      "tool": "wxt",
+      "sha": "afbd80fb2a730ab4dde5e46571403e123c7ba0cf"
+    },
+    {
+      "repo": "ninoseki/mitaka",
+      "tool": "wxt",
+      "sha": "d924ab81722eb61096e517e03e4ee7e06d4f1a20"
+    },
+    {
+      "repo": "nonbili/NouTube",
+      "tool": "wxt",
+      "sha": "2d90a40b7e7b0a09fbe7e87ef49453c3f80a4d09",
+      "subdir": "extension"
+    },
+    {
+      "repo": "Ademking/MD-This-Page",
+      "tool": "plasmo",
+      "sha": "83abd3032a43f22a4987dbfd6518ab325acf1574"
+    },
+    {
+      "repo": "omegaee/my-fingerprint",
+      "tool": "crxjs",
+      "sha": "d99a525ebb6d8b8fdf55e3814a7a7296e69bbfc6"
+    },
+    {
+      "repo": "iszhouhua/social-media-copilot",
+      "tool": "wxt",
+      "sha": "bcbb586aefcb0f5aad9821b40722712ddc36693c"
+    },
+    {
+      "repo": "setube/stackprism",
+      "tool": "crxjs",
+      "sha": "7524c17e7948006a46ac436d34c4f28c8a41b558"
+    },
+    {
+      "repo": "crittermike/shortkeys",
+      "tool": "wxt",
+      "sha": "d91c8a572d00c098a3736718711a039722336348"
+    },
+    {
+      "repo": "better-lyrics/better-lyrics",
+      "tool": "extensionjs",
+      "sha": "7bdfcd11a12737a7874ecabe6494dae4907e1f66"
+    },
+    {
+      "repo": "urzeye/ophel",
+      "tool": "plasmo",
+      "sha": "31e1592c51cdb9f5b260b3fa1b2bfc0e34a08d18"
+    },
+    {
+      "repo": "NativeMindBrowser/NativeMindExtension",
+      "tool": "wxt",
+      "sha": "70a2acc1425749913748c92309254a8f4e69aa8a"
+    },
+    {
+      "repo": "yize/xswitch",
+      "tool": "crxjs",
+      "sha": "2f9ac54afddee3c9ee75fe16b29d8653f0ea12a1"
+    },
+    {
+      "repo": "rossmoody/svg-gobbler",
+      "tool": "crxjs",
+      "sha": "29cde9ad67a3df76bfc5a4e0259f7d09d1e35111"
+    },
+    {
+      "repo": "kessler/gemma-gem",
+      "tool": "wxt",
+      "sha": "6d7fde3f6ef811d76837923a6c489b61d8721625"
+    },
+    {
+      "repo": "wenyuanw/quick-prompt",
+      "tool": "wxt",
+      "sha": "07f5884797ba9b9079946ab43dd5b2732fc20640"
+    },
+    {
+      "repo": "web-dahuyou/NiceTab",
+      "tool": "wxt",
+      "sha": "2d4e076e3a72ce08529b744154e1d84e6972d675"
+    },
+    {
+      "repo": "censortracker/censortracker",
+      "tool": "wxt",
+      "sha": "ad5fbd8a685906eb013221829692e1e53d0e8685"
+    },
+    {
+      "repo": "mubaidr/vite-vue3-browser-extension-v3",
+      "tool": "crxjs",
+      "sha": "660f53b5bc6c2628780157a5a4cc397fc52be07c"
+    },
+    {
+      "repo": "dd3v/favbox",
+      "tool": "crxjs",
+      "sha": "0558870a29d8a6ae03ffb45dc1a79e40e32b4a6a"
+    },
+    {
+      "repo": "mue/mue",
+      "tool": "wxt",
+      "sha": "de3149ef993768c4ee24ec29ee235c873cf38563"
+    },
+    {
+      "repo": "Dolov/chrome-QuickGo",
+      "tool": "plasmo",
+      "sha": "5144a9ff70e6fb3685d806bf913a8d240a503565"
+    },
+    {
+      "repo": "furybee/chrome-tab-modifier",
+      "tool": "crxjs",
+      "sha": "36dcf253182ce57763b5a2f1132455a0e951aa3e"
+    },
+    {
+      "repo": "PaoloJN/recap",
+      "tool": "wxt",
+      "sha": "86162231d521ecaed2b0a0b4af1f61d1831223ce"
+    },
+    {
+      "repo": "Dreamlinerm/Netflix-Prime-Auto-Skip",
+      "tool": "crxjs",
+      "sha": "1af800cea90d9896affad26814a0eb010318c3bc"
+    },
+    {
+      "repo": "ysm-dev/cpdown",
+      "tool": "wxt",
+      "sha": "fd782897b905d1024c6609edb205c956730e239d"
+    },
+    {
+      "repo": "GorvGoyl/Notion-Boost-browser-extension",
+      "tool": "wxt",
+      "sha": "faec720d0275df7ae13d11af13252442aeb44077"
+    },
+    {
+      "repo": "ArchiveBox/archivebox-browser-extension",
+      "tool": "wxt",
+      "sha": "9db3610ee1d7cb76f60870ed09cc35c498e20c50"
+    },
+    {
+      "repo": "lastsunday/job-hunting",
+      "tool": "wxt",
+      "sha": "045f891354edc09e5b05be5b9aa955811ae90f8a"
+    },
+    {
+      "repo": "vantezzen/skip-silence",
+      "tool": "wxt",
+      "sha": "0506b0112409ec24f0dac94a47c6a3a54d419c38"
+    },
+    {
+      "repo": "JavdBviewed/JavdBviewed",
+      "tool": "crxjs",
+      "sha": "f3f1333bb155ab16b32ba0bf4a21543c41d7995b"
+    },
+    {
+      "repo": "astahmer/atomic-css-devtools",
+      "tool": "wxt",
+      "sha": "f3836e1b66d19d435f937209964da2241bdd7cc3"
+    },
+    {
+      "repo": "DaveyHert/Dishylink",
+      "tool": "wxt",
+      "sha": "3a7cf88b5531106f983909fc3998f8bc93dc3bf4"
+    },
+    {
+      "repo": "mtalcott/google-photos-deduper",
+      "tool": "plasmo",
+      "sha": "67b07f311b149ff99029f0612cc803ee66fe7b1c"
+    },
+    {
+      "repo": "turbostarter/extro",
+      "tool": "wxt",
+      "sha": "b5a883a134e6df9081ac64c8d308e193f179b8a7"
+    },
+    {
+      "repo": "NubPlayz/GoodLib-Zlib-Goodreads-extension",
+      "tool": "plasmo",
+      "sha": "dc9df506ae0b67f5ceeb04c44dbc07734a85df0e"
+    },
+    {
+      "repo": "L-a-r-t/chatgpt-to-notion",
+      "tool": "plasmo",
+      "sha": "54eca1ed27603921b08bedbbc4e792a09f7d4e7a"
+    },
+    {
+      "repo": "Castor6/tactus",
+      "tool": "wxt",
+      "sha": "b055ceffa947ef98a18652e49459ea795276701a"
+    },
+    {
+      "repo": "jammaru/sakutto",
+      "tool": "wxt",
+      "sha": "15f9e7bd0f71c6336f4b780114662dbe53ebd4c0"
+    },
+    {
+      "repo": "aklinker1/webext-core",
+      "tool": "wxt",
+      "sha": "0f18863337250fe6db02ff0a88b8a0fce3a375af",
+      "subdir": "packages/messaging-demo"
+    },
+    {
+      "repo": "imshaikot/browsentic",
+      "tool": "wxt",
+      "sha": "9c0892a457e86cf2a5c3d1f4a8eea7eeb0900632"
+    },
+    {
+      "repo": "EINDEX/logseq-copilot",
+      "tool": "wxt",
+      "sha": "dee747b9c164620cc6a28566af6529ff3816f463"
+    },
+    {
+      "repo": "kawamataryo/chikamichi",
+      "tool": "plasmo",
+      "sha": "68fbe489e8f4f5f8aa9aa6900d71262b857c432d"
+    },
+    {
+      "repo": "ezwebtools/flowpick",
+      "tool": "wxt",
+      "sha": "dc5b755eeb6cb7f7a3d5fb62c5e44e5e09326027"
+    },
+    {
+      "repo": "seansfkelley/nas-download-manager",
+      "tool": "parcel",
+      "sha": "d21ecdde9ef6b19f9da6982be113b81b0f0e91ef"
+    },
+    {
+      "repo": "airhunter/OnlyTranslate",
+      "tool": "wxt",
+      "sha": "c58298cec57a108f56daba970542140af7b67775"
+    },
+    {
+      "repo": "yosevu/react-chrome-extension-template",
+      "tool": "crxjs",
+      "sha": "1661acbdca3a626f5fb99be0908a3fedf2ba9dd9"
+    },
+    {
+      "repo": "neeilya/upwork-toolkit",
+      "tool": "wxt",
+      "sha": "e75003468d373353e69ff46c1c54cec02100ae41"
+    },
+    {
+      "repo": "locale-switcher/locale-switcher",
+      "tool": "wxt",
+      "sha": "e62b5abac8c9379eb5b74f15fcfe261e7403f7cf"
+    },
+    {
+      "repo": "lnoss/no-google-search-translation",
+      "tool": "plasmo",
+      "sha": "649a98c8c5855ac3c375c656664556ec64f73cea"
+    },
+    {
+      "repo": "nnecec/xb",
+      "tool": "wxt",
+      "sha": "47d94ce73b138d9642795a2a670e1c6f511325f2"
+    },
+    {
+      "repo": "rezasohrabi/chrome-ext-starter",
+      "tool": "crxjs",
+      "sha": "d808a2d07287292096acdd3ae35101a13b7aa80b"
+    },
+    {
+      "repo": "wxtsky/byob",
+      "tool": "wxt",
+      "sha": "dd5cbed59953653ed3222595e29d39b58bf5175f",
+      "subdir": "packages/extension"
+    },
+    {
+      "repo": "Covai-Labs/ace",
+      "tool": "wxt",
+      "sha": "969c5e343be85c4e11a8d9034c32e5106cf41feb"
+    },
+    {
+      "repo": "joaosantos99/figcraft-snapshot",
+      "tool": "wxt",
+      "sha": "6ff002d42fb48d31ec2543c515d3af99ce716d5b"
+    },
+    {
+      "repo": "yusixian/moe-copy-ai",
+      "tool": "plasmo",
+      "sha": "3d2834d5ff98cc247ec921ea216b54da4e66ba15"
+    },
+    {
+      "repo": "lirena00/monochromate",
+      "tool": "wxt",
+      "sha": "daa0647a0e8900e9e0fa67e6458d4cae2d5b4329"
+    },
+    {
+      "repo": "clipboard-history-io/extension",
+      "tool": "plasmo",
+      "sha": "2a6f7364db8e4c3e214e167e495ad3880afd7394"
+    },
+    {
+      "repo": "Curetix/mailflare",
+      "tool": "wxt",
+      "sha": "a3bdcb4caa09923ceed29fda5a00990cbef2ed5d",
+      "subdir": "apps/extension"
+    },
+    {
+      "repo": "nextcloud/passman-webextension",
+      "tool": "wxt",
+      "sha": "fdb29ac9a61e78eef154f57a34447fd58bc7b8ff"
+    },
+    {
+      "repo": "johannchopin/gitmoji-browser-extension",
+      "tool": "parcel",
+      "sha": "4bd671578a9ad6d0189d239882bf2a6f569a8817"
+    },
+    {
+      "repo": "MkThingsHQ/mkext",
+      "tool": "wxt",
+      "sha": "65b43fabb7c61182f63c6d2d3696d797d278d5d0"
+    },
+    {
+      "repo": "danhumphrey/page-modeller",
+      "tool": "wxt",
+      "sha": "016b9dfebf2231c844dc088c5e5bc02a9f1d314b"
+    },
+    {
+      "repo": "Norixor/NoriTrans",
+      "tool": "wxt",
+      "sha": "444d2dba04b6d6d92308cc2fa82467f4b5be84fd"
+    },
+    {
+      "repo": "ayoisaiah/stellar-photos",
+      "tool": "wxt",
+      "sha": "eb288bf678a1bee6c536f39678fc6c4748dd465b"
+    },
+    {
+      "repo": "lasuillard-s/raindrop-sync-chrome",
+      "tool": "crxjs",
+      "sha": "e137d4d989baa32abe6e416809f08621a43c6a8e"
+    },
+    {
+      "repo": "goniszewski/grimoire-web-extension",
+      "tool": "wxt",
+      "sha": "8d3f34bff225b06d5b13a37c05e82fe9f510c4a8"
+    },
+    {
+      "repo": "snw-mint/fluent-new-tab",
+      "tool": "crxjs",
+      "sha": "34008fa0b255f5a8a974e2d92483fa80882b2eee"
+    },
+    {
+      "repo": "secretlint/webextension",
+      "tool": "toolbox",
+      "sha": "9966ecfccee52d5658a71172d87ce8056882e418"
+    },
+    {
+      "repo": "Salah-XD/archify",
+      "tool": "wxt",
+      "sha": "211bfc9cdd36c967fcabe561e0f600f997c8a4e5"
+    },
+    {
+      "repo": "HugoRCD/wxt-nuxt-ui-starter",
+      "tool": "wxt",
+      "sha": "ed72957ec6113e1ecde50707468cf78bc8cbb459"
+    },
+    {
+      "repo": "yebei199/meow-memorizing",
+      "tool": "wxt",
+      "sha": "9f5310ece9ad9d3d98dd52031c850452ad2f2769"
+    },
+    {
+      "repo": "andryorelabs/snug",
+      "tool": "wxt",
+      "sha": "78d725c93a347a0ed8af5daafe792e24b67ded78",
+      "subdir": "apps/extension"
+    },
+    {
+      "repo": "longhaiqwe/oh-my-x",
+      "tool": "wxt",
+      "sha": "063edc26510faa5870a0703fa98184adc406b4e2"
+    },
+    {
+      "repo": "dandelion-promise520/horse-coin",
+      "tool": "wxt",
+      "sha": "8904177884d5e0748466c0f2861b5751b3d8f946"
+    },
+    {
+      "repo": "AEtherside/rhodes-headquarters",
+      "tool": "wxt",
+      "sha": "54dae0e933ac117a633cc90226b5354979987140"
+    },
+    {
+      "repo": "pinguarmy/ai-chat-exporter",
+      "tool": "wxt",
+      "sha": "2d4770b0480610d747fae609aa5260df65b63a8b"
+    },
+    {
+      "repo": "kalinplus/auto-filler",
+      "tool": "wxt",
+      "sha": "6a5443c57e840066761ef5c66f6273a30cc7e8c7"
+    },
+    {
+      "repo": "Liu-Bot24/pure-translate",
+      "tool": "wxt",
+      "sha": "b4e9b137f50ee906f2d7cc2afc3116b83a8e5679"
+    },
+    {
+      "repo": "rthaut/YouTubePopoutPlayer",
+      "tool": "wxt",
+      "sha": "5c7279ab3fbacef90a9ac1d957ba5a6c88cf3e51"
+    },
+    {
+      "repo": "SmailDot/FreeKeep-for-Steam",
+      "tool": "wxt",
+      "sha": "775bdaaf5ffaa96129a1f32d351bac1970fbc7e9"
+    },
+    {
+      "repo": "superfill-ai/superfill.ai",
+      "tool": "wxt",
+      "sha": "def9048750594606574ad418a9464f670a730950"
+    },
+    {
+      "repo": "fathiraz/refined-github-projects",
+      "tool": "wxt",
+      "sha": "4697db8abc718fb8e6614d2ea4af7b45c16c2453"
+    },
+    {
+      "repo": "AidenXu-1/ZJ-clipper",
+      "tool": "wxt",
+      "sha": "f56f20611c1aee976b3665388cdfd57eedce9476"
+    },
+    {
+      "repo": "daichan132/Youtube-Live-Chat-Fullscreen",
+      "tool": "wxt",
+      "sha": "8db24eecb249800a5263f7f2e3e032a9f1dc3c20"
+    },
+    {
+      "repo": "haroldalan/singable",
+      "tool": "wxt",
+      "sha": "82b71e665649111e0150cbed4ff7ea63a8181454"
+    },
+    {
+      "repo": "ibizabroker/linkedout",
+      "tool": "wxt",
+      "sha": "464c6b64f2bbe45d71c16e679cd53ecdbe2a985e"
+    },
+    {
+      "repo": "rthaut/deviantART-Filter",
+      "tool": "wxt",
+      "sha": "093740409a0f48b467f868e6b216463a7eeec694"
+    },
+    {
+      "repo": "aiguozhi123456/juso-search",
+      "tool": "wxt",
+      "sha": "92b82207a2e2b11d27becf470188b4a29557f030"
+    },
+    {
+      "repo": "RonkTsang/gemini-chat-extension",
+      "tool": "wxt",
+      "sha": "d98c1ba0e9462050345d9f5411296fff0d824238"
+    },
+    {
+      "repo": "rami-maalouf/snipTube",
+      "tool": "plasmo",
+      "sha": "903c32f8d819e7aa4e7ac690c4adecad79453b63"
+    },
+    {
+      "repo": "rokrokss/shizue-extension",
+      "tool": "wxt",
+      "sha": "848f5f6d412114a3ef691f3c59161b9ac1ae273e"
+    },
+    {
+      "repo": "khk4912/Cheese-PIP",
+      "tool": "wxt",
+      "sha": "ea5ac3ddbbfa5c596f8a5e7483c14d6486a5e9e2"
+    },
+    {
+      "repo": "shun-shobon/yomi",
+      "tool": "wxt",
+      "sha": "910813e6a5198369061539987ab44d3be7016f42"
+    },
+    {
+      "repo": "XFox111/PasswordGeneratorExtension",
+      "tool": "wxt",
+      "sha": "140241b516548aee5f9a5ec7596d14422d42ee08"
+    },
+    {
+      "repo": "neosubhamoy/neodlp-extension",
+      "tool": "wxt",
+      "sha": "c5f6ea4748934ab1419c7c6077c844130a16bb07"
+    },
+    {
+      "repo": "prooflinedev/session-recorder-chrome-extension",
+      "tool": "wxt",
+      "sha": "5c8cbf42b8b861b0292ec347a27e5d72dae0372d"
+    },
+    {
+      "repo": "tomowang/peek-preview",
+      "tool": "wxt",
+      "sha": "e684ee4afa2dd2499a4c3b8034cf27c5bf8194c3"
+    },
+    {
+      "repo": "yazmani/pushpilot",
+      "tool": "wxt",
+      "sha": "b6469c10c3538e526576823c38ad409c32af8b95"
+    },
+    {
+      "repo": "joacoesteban/vind",
+      "tool": "plasmo",
+      "sha": "27b938559fefd5556dcadc7f63eda294a2c0902c"
+    },
+    {
+      "repo": "picwellwisher12pk/excited-gem",
+      "tool": "plasmo",
+      "sha": "8a5b6e67ee344fea400d788dbb21332f2f6a32cc"
+    },
+    {
+      "repo": "ArthurBugan/nestfeed.extension",
+      "tool": "plasmo",
+      "sha": "77210bc6737f24d4a7563090bcbee3ed186d3c2c"
+    },
+    {
+      "repo": "ThomasKiljanczykDev/Chrome-Extension-Boilerplate-React-Vite",
+      "tool": "crxjs",
+      "sha": "eca20f7db50f0b3dad11c16b85d7a78de69e24f9"
+    },
+    {
+      "repo": "mk668a/react-vite-crxjs-chrome-boilerplate",
+      "tool": "crxjs",
+      "sha": "4f968a3763e785b4e4a55292c739270d3212931b"
+    },
+    {
+      "repo": "RichmondCroft/dyslens",
+      "tool": "plasmo",
+      "sha": "e30a07ca307b2ceedeae02f16dacee078aece6f4"
+    },
+    {
+      "repo": "amorriscode/social-media-death-clock",
+      "tool": "plasmo",
+      "sha": "73d2bbec99805b845e46cf546594423f5a6b0a4d"
+    },
+    {
+      "repo": "jabin-hao/TransFlow",
+      "tool": "plasmo",
+      "sha": "228ae7021e8bea679bfd7ca337fc0a9b0542abad"
+    },
+    {
+      "repo": "guyskk/ezrevenue-browser",
+      "tool": "parcel",
+      "sha": "e79150ed83088d68b7a3bbeb3e2fa3ed59560fba"
+    },
+    {
+      "repo": "amahmod/svelte_chrome_extension_starter",
+      "tool": "crxjs",
+      "sha": "36c4d61d0add52af3e8ad51775cc265e1b5b6895"
+    },
+    {
+      "repo": "EduardoDePatta/stack-sift",
+      "tool": "plasmo",
+      "sha": "8d254796ffc68cdcffe29d03cfa5be68adede10e"
+    },
+    {
+      "repo": "seanluong/dsmvwl",
+      "tool": "plasmo",
+      "sha": "d7d7bf062e137ad515820dab3fdbcba62d65a55e"
+    },
+    {
+      "repo": "adelpro/lubb-writer",
+      "tool": "plasmo",
+      "sha": "0cbd2bd6b36562a2838d25fe045234d0e1831127",
+      "subdir": "extension"
+    },
+    {
+      "repo": "moyu-king/barrage-chrome-extension",
+      "tool": "crxjs",
+      "sha": "b14c74389a61400572ea83f8a90d3b6647d4361a"
+    },
+    {
+      "repo": "Muhsin-42/prgpt",
+      "tool": "plasmo",
+      "sha": "c74fe45e8623545f90077cd7b05eb3e846eba1d4"
+    },
+    {
+      "repo": "th3cyb3rhub/TheCyberX",
+      "tool": "crxjs",
+      "sha": "ac2c85dd33fde64104d8605c2de242563559956a"
+    },
+    {
+      "repo": "thuytx03/bluemaster",
+      "tool": "plasmo",
+      "sha": "021dfded112310082ecbbc581f708fcb3005cf3d"
+    },
+    {
+      "repo": "CYTTP/chrome-mv3-extension-react",
+      "tool": "crxjs",
+      "sha": "d0f128708f3446a5ab564b24754071525250b5d2"
+    },
+    {
+      "repo": "GalvinGao/floodgate",
+      "tool": "plasmo",
+      "sha": "ec83a9acb2dd555384ea5c763ce04c39c431f900"
+    },
+    {
+      "repo": "kxxoling/aria2-dashboard",
+      "tool": "plasmo",
+      "sha": "7088bab76bdc363332b92de69298c1fb7c92c0e4"
+    },
+    {
+      "repo": "AnuragSingh2jz/LLM_Context_Orchestrator",
+      "tool": "crxjs",
+      "sha": "5a958aaf91e3a87198115c6083d1209d78abb7ad"
+    },
+    {
+      "repo": "davidteather/simplestreet",
+      "tool": "plasmo",
+      "sha": "89272f8ebaa229ee98fcad77cc0ad9ed4b87d9cd"
+    },
+    {
+      "repo": "Deekshith-goud/local-web-analytics-extension",
+      "tool": "plasmo",
+      "sha": "b8b076d7097eab96b317d4d8b11e5bd3a4f08e6b"
+    },
+    {
+      "repo": "GADMuhammad/Bookmark-Search",
+      "tool": "plasmo",
+      "sha": "e89e29f68044b164b826deb783690a649ff7b632"
+    },
+    {
+      "repo": "kxxoling/qiubi",
+      "tool": "plasmo",
+      "sha": "aa1a6d94efea312c31effc0c6c56d341f88d0765"
+    },
+    {
+      "repo": "luizndev/sparkfy-reviewer",
+      "tool": "plasmo",
+      "sha": "0063a38325e75702e6934af13b4b86886ce76630"
+    },
+    {
+      "repo": "timmeinerzhagen/reddit-comment-companion",
+      "tool": "plasmo",
+      "sha": "0262c06b0646f2276c79f252e1d45ddffb20bfa8"
+    },
+    {
+      "repo": "50ra4/crx-vite-ts-react-template",
+      "tool": "crxjs",
+      "sha": "4d512e3dff9219f5d8c5363b65d8808dc5010383"
+    },
+    {
+      "repo": "alloevil/TabCraft",
+      "tool": "plasmo",
+      "sha": "31c4321e71d51a762ca9fc2afd7772afd583c26c"
+    },
+    {
+      "repo": "dolphinwesting248/fake-news-detection-extension",
+      "tool": "plasmo",
+      "sha": "2c72f3b62d1e41ec15dc6d26455af9608784cf60"
+    },
+    {
+      "repo": "KristjanPikhof/YouTube-Summarizer",
+      "tool": "plasmo",
+      "sha": "48eee570e82cf74d37fcdb546058429cba74357a"
+    },
+    {
+      "repo": "Mohit-Alive/FreshCode",
+      "tool": "plasmo",
+      "sha": "cc7674971ba2610bc90ee31d5f6793184316991d"
+    },
+    {
+      "repo": "moonseob/pixiv-bookmark-navigator",
+      "tool": "crxjs",
+      "sha": "648b04d4f0c2c379b8f47a0b914f397f64fc4a8a"
+    },
+    {
+      "repo": "NubPlayz/Goodreads-Buddy",
+      "tool": "plasmo",
+      "sha": "8a797826845565df0832b3bbfdde169122693edc"
+    },
+    {
+      "repo": "Peyu5h/quickTube",
+      "tool": "plasmo",
+      "sha": "05400773471ad05674a90d1d746d414b033bd58a"
+    },
+    {
+      "repo": "slim-albus/youtube-queues",
+      "tool": "plasmo",
+      "sha": "c74a8fc2cb71f9430ef6719dfafba808631e3dc7"
+    },
+    {
+      "repo": "aipiratesMunich/pirate-markdown",
+      "tool": "plasmo",
+      "sha": "ab064b00d03c7e0bd9db290a0bcb08cd3917632d"
+    },
+    {
+      "repo": "arthurlunkes/dark-patterned-eye",
+      "tool": "plasmo",
+      "sha": "7e92d0bbafff099812540a999181f92d85aefbbd"
+    },
+    {
+      "repo": "ArthurVerrez/webpage-string-extractor-browser-extension",
+      "tool": "plasmo",
+      "sha": "62c610c33348d9b1f4702745f095c8c99961eccc"
+    },
+    {
+      "repo": "cdz-hy/bili-chat-exporter",
+      "tool": "plasmo",
+      "sha": "eb7b54fd56df1612a99b1e4ff1f135b355d45880"
+    },
+    {
+      "repo": "chaitanyakadu/wtop",
+      "tool": "plasmo",
+      "sha": "d275c2da4156d3969814b61d76d6cc2d17ce9e3a"
+    },
+    {
+      "repo": "CMJNB/bookmark-flow-studio",
+      "tool": "plasmo",
+      "sha": "413a0dc0d6eb6cdaf4dcafef87f22d68fd66c274"
+    },
+    {
+      "repo": "Danielchinasa/ui-health-inspector",
+      "tool": "plasmo",
+      "sha": "1e5d9d72e5a117450f167b90e1b2efb0b2bde291"
+    },
+    {
+      "repo": "dormonbear/UltraForce",
+      "tool": "plasmo",
+      "sha": "853ad00a9dfe70dbdd9b71fee15c085572a90555"
+    },
+    {
+      "repo": "GADMuhammad/Youtube-Tweak",
+      "tool": "plasmo",
+      "sha": "55187cb1fe07ebe5ed9c5249109616dc206e8ddf"
+    },
+    {
+      "repo": "glhrmbg/yt-experience",
+      "tool": "crxjs",
+      "sha": "f6a109983e89bc3852d84d07e6a5ada44f48f16a",
+      "subdir": "extension"
+    },
+    {
+      "repo": "heyitsR1/chorus-google-photos",
+      "tool": "plasmo",
+      "sha": "7ec4b47e3d592436ec76527280322b11e1914113"
+    },
+    {
+      "repo": "huangsen365/chuchusou_com_chrome",
+      "tool": "plasmo",
+      "sha": "ce8a719b0d89dbdb73faa1d5dc66e3920f2600e8"
+    },
+    {
+      "repo": "ihyaabrar/TwitData-ML",
+      "tool": "plasmo",
+      "sha": "07779022638903ddf03ec37376cff224cfa357aa"
+    },
+    {
+      "repo": "Ishita-Si/myLeet",
+      "tool": "plasmo",
+      "sha": "4ba55275e37f9432e03b6be0e8e36df7b8ac0c69"
+    },
+    {
+      "repo": "ivanmaierg/github-refresh",
+      "tool": "crxjs",
+      "sha": "70f6baed1390aa8044492339c4bda243c3ec29f4"
+    },
+    {
+      "repo": "kevinkenfack/QuickLaunch",
+      "tool": "crxjs",
+      "sha": "edd20377afdc1d12c5bad4fd32238387de6a012f"
+    },
+    {
+      "repo": "martapanc/Linkedin-job-filter",
+      "tool": "plasmo",
+      "sha": "8ef5e708b95fdafb88ee2dc0eddd527e25f394bc"
+    },
+    {
+      "repo": "ndk123-web/arthpage",
+      "tool": "crxjs",
+      "sha": "8797ebbb31ad751e5aee6da5fe86605ac6fb3ab2"
+    },
+    {
+      "repo": "owaistaha/deutech-fit",
+      "tool": "plasmo",
+      "sha": "33df56e07d1d5370cd673a96b29027c1ba20b10b"
+    },
+    {
+      "repo": "pc-style/mailhush",
+      "tool": "plasmo",
+      "sha": "8b9e3f29411073367661581a6483902aa280be5c"
+    },
+    {
+      "repo": "theo-js/bs-decoder",
+      "tool": "plasmo",
+      "sha": "1e37dc9746903dcb5c1db6cafa40176d9accaf17"
+    },
+    {
+      "repo": "tuyetlangsa/Rehi-browser-extension",
+      "tool": "plasmo",
+      "sha": "1f056f80e3900cdb78a77bc7a6acf8e0fac5a4ac"
+    },
+    {
+      "repo": "UsmanDevCraft/LinkedVault",
+      "tool": "plasmo",
+      "sha": "45d69b9eb67d3caf4d75f10b652ae1b5a7397c31"
+    },
+    {
+      "repo": "wheatandcat/MarkyLinky",
+      "tool": "plasmo",
+      "sha": "9fee32df288f884b829dc647014401fc1895dee7"
+    },
+    {
+      "repo": "x0c/request-recorder",
+      "tool": "plasmo",
+      "sha": "bc244a7529310d4fd4e356838b9553fa57b0683b"
+    },
+    {
+      "repo": "afwaniridho/snappage",
+      "tool": "crxjs",
+      "sha": "ab9c376bc149de73c44a64bb675d374953bbb31e"
+    },
+    {
+      "repo": "akyourowngames/ghosttabs",
+      "tool": "crxjs",
+      "sha": "30cde7efa530dcde8e62d77d40fad03e5c4bffdd"
+    },
+    {
+      "repo": "aspectxlol/new-tab",
+      "tool": "crxjs",
+      "sha": "7b2858be0731e9d61164c245705f3ea8b8001f49"
+    },
+    {
+      "repo": "bicrick/monocle",
+      "tool": "crxjs",
+      "sha": "792d818ab48546636331f0ff21b635e17e953bc6"
+    },
+    {
+      "repo": "ConversoDB/BotCache",
+      "tool": "crxjs",
+      "sha": "16ccfd0a3e4527a7192e7345f8efc8352b279ed1"
+    },
+    {
+      "repo": "CRaLFa/stamp-downloader",
+      "tool": "crxjs",
+      "sha": "36d35b33e2e7ef1f090304d7c08e09d4140e6dd2"
+    },
+    {
+      "repo": "Danushka-Madushan/cloudflare-clearance-viewer",
+      "tool": "crxjs",
+      "sha": "0dea78cbd809bf4e6b0551a0cb18e2899da33d0f"
+    },
+    {
+      "repo": "devlopersabbir/world-time-clock",
+      "tool": "crxjs",
+      "sha": "a8bcc4c096ad0dc5337ef61673e74cb5130d46b9"
+    },
+    {
+      "repo": "erkobridee/chrome-extension-react-hello",
+      "tool": "crxjs",
+      "sha": "cf8a71fe906eeee978b0856f72dcebfde77b1ef3"
+    },
+    {
+      "repo": "Hartaithan/laughing-spork",
+      "tool": "crxjs",
+      "sha": "97cdcc643ccb3d911605640e29a51bbd8b2ff50a"
+    },
+    {
+      "repo": "iammaxlichter/SportScanner",
+      "tool": "crxjs",
+      "sha": "9a7a373b282c9b2757bff3d26a678fde880f3be3"
+    },
+    {
+      "repo": "iamursky/browser-extension-template",
+      "tool": "crxjs",
+      "sha": "c158c1b583ad92896313ebecb706c096a8efedd8"
+    },
+    {
+      "repo": "infpdev/HellaFast",
+      "tool": "crxjs",
+      "sha": "c33bf879fc4bfe09d9f5eb53e277fcecad07a5e0"
+    },
+    {
+      "repo": "kinnnine/chrome-extension-ts-vite-template",
+      "tool": "crxjs",
+      "sha": "71e9106f2eb883805c86af0011a0e4de37d0e061"
+    },
+    {
+      "repo": "mdsahilnoob/url-qr",
+      "tool": "crxjs",
+      "sha": "f71e9d5e6a2aecf3c17546231ee128a0ce6eb7fb"
+    },
+    {
+      "repo": "mehdisadeghidev/zonely",
+      "tool": "crxjs",
+      "sha": "04032f10a6e2a945f74be040996499423c6af831"
+    },
+    {
+      "repo": "michioxd/betterDXnet",
+      "tool": "crxjs",
+      "sha": "640c4acba22b496dfb4d55ada282b80d4dca010d"
+    },
+    {
+      "repo": "Mohimkhan/chrome-extension-for-dark-mode-lovers",
+      "tool": "crxjs",
+      "sha": "7e1e8ff3e998e311974703651c5ec3e4cbac1adc"
+    },
+    {
+      "repo": "paulcoding810/read-later-v3",
+      "tool": "crxjs",
+      "sha": "7125cf5eb2811c6732967a171cc5d1b4f37e75da"
+    },
+    {
+      "repo": "Prabodh-dev/research-rabbit",
+      "tool": "crxjs",
+      "sha": "76e383e2423ca0780d91b138a2d3cf4ff2084e55"
+    }
+  ]
+}
