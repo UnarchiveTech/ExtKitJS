@@ -231,6 +231,20 @@ for (const browser of ["chrome", "firefox"] as const) {
           server.stop(true);
         }
         expect(await Bun.file(file.path).text()).toBe("saved");
+        // The same call from an extension page (a popup), as a click on a button would make it.
+        const server2 = Bun.serve({ port: 0, fetch: () => new Response("from page", { headers: { "content-type": "application/octet-stream" } }) });
+        try {
+          const page = await ext.openPage("popup");
+          const again = await ext.waitForDownload(() =>
+            page.evaluate((url: string) => {
+              const g = globalThis as unknown as { browser?: { downloads: { download: (o: object) => Promise<number> } }; chrome: { downloads: { download: (o: object) => Promise<number> } } };
+              return (g.browser ?? g.chrome).downloads.download({ url, filename: "page.txt", saveAs: true });
+            }, `http://127.0.0.1:${server2.port}/page.txt`),
+          );
+          expect(await Bun.file(again.path).text()).toBe("from page");
+        } finally {
+          server2.stop(true);
+        }
       } finally {
         await ext.close();
       }

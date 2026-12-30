@@ -413,6 +413,20 @@ function pageActionMessage(text: string | undefined): string {
 }
 
 /** The source of a function that runs the page actions with the shadow roots it is handed (see `PageTarget.pierce`). */
+const SAVE_AS_OFF = `(function () {
+  try {
+    var api = typeof browser !== "undefined" ? browser : chrome;
+    var downloads = api && api.downloads;
+    if (!downloads || !downloads.download || downloads.__extkitSaveAs) return;
+    var original = downloads.download;
+    downloads.__extkitSaveAs = true;
+    downloads.download = function (options) {
+      var rest = Array.prototype.slice.call(arguments, 1);
+      return original.apply(this, [options && options.saveAs ? Object.assign({}, options, { saveAs: false }) : options].concat(rest));
+    };
+  } catch (e) {}
+})();
+`;
 const PIERCE_FUNCTION = `async function (op, targetJson, argJson, timeoutMs, ...roots) { return (${runPageAction.toString()})(op, targetJson, argJson, timeoutMs, roots); }`;
 
 interface CdpDomNode {
@@ -617,6 +631,8 @@ async function launchTestExtensionInner(
   const wantTrace = options.trace !== undefined && options.trace !== false ? true : process.env.EXTKIT_TRACE === "1";
   const injector = build.browser === "firefox" ? createHtmlInjector(build.outDir) : undefined;
   if (wantTrace && injector) await injector.add("extkit-trace.js", `(${PAGE_TRACE_SOURCE})();\n`);
+  // Firefox shows a native Save As dialog for `downloads.download({ saveAs: true })` that nothing can answer, so the extension's pages call it without `saveAs`.
+  if (injector) await injector.add("extkit-saveas.js", SAVE_AS_OFF);
   if (injector) onFail.push(() => injector.restore());
   const bridgePath = join(build.outDir, TEST_BRIDGE_PAGE);
   await Bun.write(bridgePath, "<!doctype html><meta charset=utf-8><title>extkit test bridge</title>\n");
@@ -1339,6 +1355,8 @@ async function launchTestExtensionInner(
     const ownSession = pageIndex > 0 && (traceOn || initScripts.length > 0);
     const { targetId } = await browserClient.send<{ targetId: string }>("Target.createTarget", {
       url: intercepted || ownSession ? "about:blank" : url,
+      // A tab behind another is hidden to the browser: no animation frames, throttled timers. Without a screen, every page gets a window of its own, so they are all visible.
+      ...(options.headless && pageIndex > 0 ? { newWindow: true } : {}),
     });
     let traceSession: string | undefined;
     if (ownSession) {

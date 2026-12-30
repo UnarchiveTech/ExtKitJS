@@ -436,3 +436,22 @@ for (const browser of ["chrome", "firefox"] as const) {
     await ext.close();
   }
 }, 90_000);
+
+(e2e && findBrowserExecutable("chrome") ? test : test.skip)("chrome headless: opening a second page does not stop the first page's animation frames", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extkit-e2e-frames-"));
+  roots.push(root);
+  await Bun.write(join(root, "package.json"), JSON.stringify({ name: "fr", version: "1.0.0", private: true }));
+  await Bun.write(join(root, "extkit.config.jsonc"), JSON.stringify({ manifestVersion: 3, manifest: { name: "Fr", version: "0.1.0", description: "d" } }));
+  await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+  await Bun.write(join(root, "entrypoints", "popup", "index.html"), `<!doctype html><title>p</title>`);
+  const ext = await launchTestExtension({ rootDir: root, browser: "chrome", headless: true });
+  try {
+    const first = await ext.openPage("popup");
+    const second = await ext.openPage("popup");
+    const frame = () => first.evaluate(() => new Promise<string>((resolve) => { const t = setTimeout(() => resolve("none"), 1500); requestAnimationFrame(() => { clearTimeout(t); resolve("frame"); }); }));
+    expect(await frame()).toBe("frame");
+    await second.close();
+  } finally {
+    await ext.close();
+  }
+}, 90_000);

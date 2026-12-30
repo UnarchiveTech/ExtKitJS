@@ -205,6 +205,13 @@ export {
   type TestExtensionHandle,
   type TestExtensionPage,
 } from "./testing/runner";
+export type { PageActionOptions, PageTarget, TestPageActions, TextPattern } from "./testing/page-actions";
+export type { PageAssertions, PageExpectOptions } from "./testing/page-expect";
+export type { MouseButton, TestKeyboard, TestMouse } from "./testing/real-input";
+export type { FakeClockOptions, PageClock } from "./testing/fake-clock";
+export type { NavigationOptions, TestPageNavigation } from "./testing/page-navigation";
+export type { PageConsoleMessage, PageErrorInfo, TestPageEvents } from "./testing/page-events";
+export type { TestExtensionClipboard } from "./testing/clipboard-helpers";
 export type { StorageArea, TestExtensionStorage } from "./testing/storage-helpers";
 export type { PermissionSet, TestExtensionPermissions } from "./testing/permissions-helpers";
 export type { RouteHandle, RouteHandler, RoutePattern, RouteRequest, RouteResponse, RouteResult } from "./testing/network-routes";

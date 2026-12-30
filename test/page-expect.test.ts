@@ -61,3 +61,9 @@ test("a single-element assertion on several elements is an error at once, unless
   await expect(pageOf(two).page("li", { timeoutMs: 5000 }).toBeVisible()).rejects.toThrow("found 2 elements");
   await pageOf(one()).page({ css: "li", nth: 1 }, { timeoutMs: 200 }).toBeVisible();
 });
+
+test("the page types are exported from the package root", () => {
+  // A type-only check: it compiles when PageTarget and the others are exported from the root index.
+  const target: import("../src").PageTarget = { role: "button", name: "Save", nth: 0 };
+  expect(target).toEqual({ role: "button", name: "Save", nth: 0 });
+});
