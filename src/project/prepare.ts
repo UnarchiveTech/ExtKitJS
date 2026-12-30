@@ -48,6 +48,9 @@ async function collectI18nKeys(
  * autocomplete, typed `i18n.t()` keys, and TypeScript type-checking.
  */
 /** True when `@types/chrome` can be found from the project (here, a parent folder, or by resolution). */
+export const UNTYPED_BROWSER_HINT =
+  "[extkit] @types/chrome is not installed, so `browser` is untyped (`any`) and `chrome` is not found. Add them with `bun add -d @types/chrome`, then run `extkit prepare`.";
+
 export function chromeTypesInstalled(rootDir: string): boolean {
   if (
     existsSync(join(rootDir, "node_modules", "@types", "chrome")) ||
@@ -426,7 +429,9 @@ ${propLines ? `${propLines}\n` : ""}  readonly [key: \`PLASMO_PUBLIC_\${string}\
     ? detectPlasmoParcelrcWarning(config.rootDir)
     : undefined;
   const tsconfigWarning = tsconfigMissesChromeTypes(config.rootDir);
-  const warnings = [...(parcelWarning ? [parcelWarning] : []), ...(tsconfigWarning ? [`[extkit] ${tsconfigWarning}`] : [])];
+  // A TypeScript project without @types/chrome has `browser` and `chrome` typed as any, which hides mistakes: say how to fix it.
+  const untypedWarning = !hasChromeTypes && existsSync(join(config.rootDir, "tsconfig.json")) ? UNTYPED_BROWSER_HINT : undefined;
+  const warnings = [...(parcelWarning ? [parcelWarning] : []), ...(tsconfigWarning ? [`[extkit] ${tsconfigWarning}`] : []), ...(untypedWarning ? [untypedWarning] : [])];
   if (!config.suppressWarnings) {
     for (const w of warnings) console.warn(w);
   }
