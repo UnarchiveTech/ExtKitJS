@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { FIREFOX_API_TYPES } from "./firefox-api-types";
 import { resolveInstalled } from "../util/installed";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -402,7 +403,7 @@ ${standaloneDecls}`;
   if (hasChromeTypes) {
     await Bun.write(
       extkitBrowserDtsPath,
-      `/// <reference types="chrome" />\nimport type {} from "${localPkgName ?? "extkitjs"}";\ndeclare module "${localPkgName ?? "extkitjs"}" {\n  interface BrowserApiAugmentation {\n    browser: typeof chrome;\n  }\n}\n`,
+      `/// <reference types="chrome" />\nimport type {} from "${localPkgName ?? "extkitjs"}";\n${FIREFOX_API_TYPES}\ndeclare module "${localPkgName ?? "extkitjs"}" {\n  interface BrowserApiAugmentation {\n    browser: typeof chrome & ExtkitFirefoxApi;\n  }\n}\n`,
     );
   }
 

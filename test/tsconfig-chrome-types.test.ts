@@ -92,6 +92,13 @@ test("`browser` from extkitjs/client is typed with @types/chrome: a right call c
   const good = await check(`import { browser } from "extkitjs/client";\nconst tabs = await browser.tabs.query({ active: true });\nconst id: number | undefined = tabs[0]?.id;\nexport { id };\n`);
   expect(good.out).toBe("");
   const bad = await check(`import { browser } from "extkitjs/client";\nawait browser.tabs.query(5);\nawait browser.tabs.nope();\n`);
+  // The Firefox-only APIs are typed too: a right call compiles, a wrong one does not.
+  const fx = await check(`import { browser } from "extkitjs/client";\nawait browser.sidebarAction.open();\nconst id = browser.menus.create({ id: "x", title: "X", contexts: ["page"] });\nconst info: string = (await browser.runtime.getBrowserInfo()).version;\nawait browser.theme.update({ colors: { frame: "#000" } });\nbrowser.menus.onClicked.addListener((click) => void click.menuItemId);\nexport { id, info };\n`);
+  expect(fx.out).toBe("");
+  const fxBad = await check(`import { browser } from "extkitjs/client";\nawait browser.sidebarAction.nope();\nawait browser.menus.create({ title: 5 });\nawait browser.theme.update(5);\n`);
+  expect(fxBad.out).toContain("check.ts(2,");
+  expect(fxBad.out).toContain("check.ts(3,");
+  expect(fxBad.out).toContain("check.ts(4,");
   expect(bad.out).toContain("check.ts(2,"); // browser.tabs.query(5)
   expect(bad.out).toContain("check.ts(3,"); // browser.tabs.nope()
 }, 60_000);

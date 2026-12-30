@@ -56,7 +56,7 @@ extkitjs does not ship these types itself. In a project that did not come from `
 bun add -d @types/chrome
 ```
 
-Without `@types/chrome`, `browser` (from `extkitjs/client`) is `any` (and `chrome` is not found), and `extkit prepare` prints a hint with this command. The Firefox-only APIs (`browser.sidebarAction`, `browser.menus`, `browser.theme`) are not in `@types/chrome` and are not typed.
+Without `@types/chrome`, `browser` (from `extkitjs/client`) is `any` (and `chrome` is not found), and `extkit prepare` prints a hint with this command. The Firefox-only APIs are typed on `browser` too: `sidebarAction`, `menus`, `theme`, `contextualIdentities`, `find`, `tabs.hide`/`show`/`toggleReaderMode` and `runtime.getBrowserInfo` (the commonly used parts, from MDN). Chrome does not have them, so use them in code that runs in Firefox or check for them first (`if (browser.sidebarAction) ...`).
 
 ## Stricter options
 
