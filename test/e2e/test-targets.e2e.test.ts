@@ -437,7 +437,7 @@ for (const browser of ["chrome", "firefox"] as const) {
   }
 }, 90_000);
 
-(e2e && findBrowserExecutable("chrome") ? test : test.skip)("chrome headless: opening a second page does not stop the first page's animation frames", async () => {
+(e2e && findBrowserExecutable("chrome") ? test : test.skip)("chrome: pages share one window, and the page a test uses is in front (animation frames, visibility)", async () => {
   const root = await mkdtemp(join(tmpdir(), "extkit-e2e-frames-"));
   roots.push(root);
   await Bun.write(join(root, "package.json"), JSON.stringify({ name: "fr", version: "1.0.0", private: true }));
@@ -449,7 +449,14 @@ for (const browser of ["chrome", "firefox"] as const) {
     const first = await ext.openPage("popup");
     const second = await ext.openPage("popup");
     const frame = () => first.evaluate(() => new Promise<string>((resolve) => { const t = setTimeout(() => resolve("none"), 1500); requestAnimationFrame(() => { clearTimeout(t); resolve("frame"); }); }));
+    // Using the first page brings it to the front, so it is visible and gets frames; the second is behind it then.
     expect(await frame()).toBe("frame");
+    expect(await first.evaluate(() => document.visibilityState)).toBe("visible");
+    expect(await second.evaluate(() => document.visibilityState)).toBe("visible");
+    expect(await first.evaluate(() => document.visibilityState)).toBe("visible");
+    // One window: what an extension sees with currentWindow is the same for both pages.
+    const windows = await first.evaluate(() => ((globalThis as unknown as { chrome: unknown }).chrome as { tabs: { query: (q: object) => Promise<Array<{ windowId: number }>> } }).tabs.query({}).then((tabs) => [...new Set(tabs.map((tab) => tab.windowId))].length));
+    expect(windows).toBe(1);
     await second.close();
   } finally {
     await ext.close();

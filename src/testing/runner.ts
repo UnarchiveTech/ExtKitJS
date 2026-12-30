@@ -1356,6 +1356,9 @@ async function launchTestExtensionInner(
   makeMocker = () => chromeMocker;
   openCleanups.unshift(() => chromeMocker.dispose());
 
+  // Tabs share one window, as in a person's browser (`tabs.query({ currentWindow: true })` sees them all). The tab in front is visible; the ones behind are hidden to the
+  // browser (no animation frames, throttled timers). A page is brought to the front when the test uses it, so it is never hidden while a test works on it.
+  let frontTarget: string | undefined;
   const openPage = async (urlOrPage: string | ExtensionPageShorthand): Promise<TestExtensionPage> => {
     const url = resolveExtensionPageUrl(
       urlOrPage,
@@ -1373,9 +1376,8 @@ async function launchTestExtensionInner(
     const ownSession = pageIndex > 0 && (traceOn || initScripts.length > 0);
     const { targetId } = await browserClient.send<{ targetId: string }>("Target.createTarget", {
       url: intercepted || ownSession ? "about:blank" : url,
-      // A tab behind another is hidden to the browser: no animation frames, throttled timers. Without a screen, every page gets a window of its own, so they are all visible.
-      ...(options.headless && pageIndex > 0 ? { newWindow: true } : {}),
     });
+    frontTarget = targetId;
     let traceSession: string | undefined;
     if (ownSession) {
       traceSession = (await browserClient.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true })).sessionId;
@@ -1415,8 +1417,20 @@ async function launchTestExtensionInner(
     }
 
     // An action may wait for an element for a few seconds, so a call to a page has longer than a call to a browser.
-    const evaluate = <T = unknown>(fnOrExpr: string | ((...args: never[]) => T), ...args: unknown[]): Promise<T> =>
-      cdpEvaluate(pageWsUrl!, fnOrExpr, args, 30_000);
+    const toFront = async () => {
+      if (frontTarget === targetId) return;
+      frontTarget = targetId;
+      await browserClient.send("Target.activateTarget", { targetId }).catch(() => {});
+      // The page needs a moment to learn it is visible again.
+      for (let i = 0; i < 20; i++) {
+        if ((await cdpEvaluate<string>(pageWsUrl!, "document.visibilityState", [], 3000).catch(() => "visible")) === "visible") break;
+        await Bun.sleep(25);
+      }
+    };
+    const evaluate = async <T = unknown>(fnOrExpr: string | ((...args: never[]) => T), ...args: unknown[]): Promise<T> => {
+      await toFront();
+      return cdpEvaluate(pageWsUrl!, fnOrExpr, args, 30_000);
+    };
     let emulation: WebDriverBiDiClient | undefined;
     // Media features are set together (a call replaces the list), so what was set is kept here.
     const media = new Map<string, string>();
@@ -1429,7 +1443,12 @@ async function launchTestExtensionInner(
     };
     // Input events go over one connection that stays open until the page closes (the pointer position and the held keys are the page's, not a call's).
     let inputClient: Promise<WebDriverBiDiClient> | undefined;
+    const inputSend = async (method: string, params: Record<string, unknown>) => {
+      inputClient ??= retryAttempts(() => WebDriverBiDiClient.connect(pageWsUrl!, 3000));
+      return (await inputClient).send(method, params, 30_000);
+    };
     const sendInput = async (method: string, params: Record<string, unknown>) => {
+      await toFront();
       inputClient ??= retryAttempts(() => WebDriverBiDiClient.connect(pageWsUrl!, 3000));
       return (await inputClient).send(method, params, 30_000);
     };
@@ -1439,7 +1458,8 @@ async function launchTestExtensionInner(
     const cdpListeners: Array<() => void> = [];
     const events = createPageEvents(evaluate as never);
     const bringToFront = async () => {
-      await sendInput("Page.bringToFront", {});
+      frontTarget = targetId;
+      await inputSend("Page.bringToFront", {});
       await untilVisible(evaluate as never);
     };
     const navigation = createNavigation(evaluate as never, (u) => resolveExtensionPageUrl(u, build.browser, launched.extensionId, launched.profileDir, build.outDir, launched.extensionUuid));
@@ -1527,6 +1547,7 @@ async function launchTestExtensionInner(
         void inputClient?.then((c) => c.close(), () => {});
         for (const off of cdpListeners) off();
         void cdpClient?.then((c) => c.close(), () => {});
+        if (frontTarget === targetId) frontTarget = undefined;
         await browserClient.send("Target.closeTarget", { targetId }).catch(() => {});
       },
     };
