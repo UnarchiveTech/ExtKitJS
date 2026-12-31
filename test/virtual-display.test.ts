@@ -25,7 +25,8 @@ async function fakeXvfb(socketDir: string, options: { failOn?: string } = {}): P
   return { program, calls };
 }
 
-test("a display starts on a free number with the size asked for, and stops", async () => {
+const onWindows = process.platform === "win32"; // the stand-in is a shell script, and Xvfb is Linux-only
+test.skipIf(onWindows)("a display starts on a free number with the size asked for, and stops", async () => {
   const socketDir = await mkdtemp(join(tmpdir(), "extkit-x11-"));
   dirs.push(socketDir);
   const lockDir = await mkdtemp(join(tmpdir(), "extkit-xlock-"));
@@ -40,7 +41,7 @@ test("a display starts on a free number with the size asked for, and stops", asy
   display.stop(); // twice is fine
 });
 
-test("a number that another run took a moment ago is passed over", async () => {
+test.skipIf(onWindows)("a number that another run took a moment ago is passed over", async () => {
   const socketDir = await mkdtemp(join(tmpdir(), "extkit-x11-"));
   dirs.push(socketDir);
   const lockDir = await mkdtemp(join(tmpdir(), "extkit-xlock-"));

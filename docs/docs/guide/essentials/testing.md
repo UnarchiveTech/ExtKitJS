@@ -414,7 +414,9 @@ const route = await ext.route("https://images.example.net/*", { contentType: "im
 // ... the extension fetches the image ...
 expect(route.requests[0].credentials).toBe("omit");        // Firefox background fetch; undefined elsewhere, so guard it when the test runs in Chrome too
 expect(route.requests[0].referrerPolicy).toBe("no-referrer");
-``` A routed answer to a `fetch` has the request's address as its `response.url`, in both browsers.
+```
+
+A routed answer to a `fetch` has the request's address as its `response.url`, in both browsers.
 
 What it reaches, by browser:
 

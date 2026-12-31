@@ -21,9 +21,19 @@ export function escapeForPattern(text: string): string {
 export function sweepProfile(profileDir: string, run: typeof spawnSync = spawnSync): void {
   if (process.platform === "win32" || !profileDir) return;
   try {
-    run("pkill", ["-9", "-f", escapeForPattern(profileDir)], { stdio: "ignore" });
+    // Found by `pgrep` and stopped one by one, so this process (whose own command line may name the folder) is never one of them.
+    const found = run("pgrep", ["-f", escapeForPattern(profileDir)], { encoding: "utf8" });
+    for (const word of String(found.stdout ?? "").split(/\s+/)) {
+      const pid = Number(word);
+      if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) continue;
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        /* gone already */
+      }
+    }
   } catch {
-    /* no pkill, or nothing to stop */
+    /* no pgrep, or nothing to stop */
   }
 }
 
@@ -35,7 +45,7 @@ export function killBrowserNow(entry: Live, run: typeof spawnSync = spawnSync): 
       return;
     }
     // Helpers (renderers, GPU, the extension host) have the profile folder on their command line; they are the ones left behind when only the parent is stopped.
-    if (entry.profileDir) run("pkill", ["-9", "-f", escapeForPattern(entry.profileDir)], { stdio: "ignore" });
+    sweepProfile(entry.profileDir, run);
     process.kill(entry.pid, "SIGKILL");
   } catch {
     /* already gone */
