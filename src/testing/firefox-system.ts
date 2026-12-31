@@ -34,3 +34,41 @@ export async function stopFirefoxBackground(bidi: Bidi, extensionId: string, tim
   );
   if (res.exceptionDetails) throw new Error(`[extkit test] Could not stop the background: ${res.exceptionDetails.text ?? "unknown error"}`);
 }
+
+/** The expression that selects the tab whose page has `window.name` equal to `marker`, in the browser's own context (where `gBrowser` is). True when it found one. */
+export function selectTabExpression(marker: string): string {
+  return `(() => {
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    for (const tab of win.gBrowser.tabs) {
+      const context = tab.linkedBrowser.browsingContext;
+      if (context && context.name === ${JSON.stringify(marker)}) {
+        win.gBrowser.selectedTab = tab;
+        return true;
+      }
+    }
+  }
+  return false;
+})()`;
+}
+
+/**
+ * Brings the tab of a page to the front when the protocol's own command cannot (an extension page is in a privileged scope). The page is found by its `window.name`, set
+ * for the occasion by `mark` and put back by `unmark`, so two pages with the same address are told apart.
+ */
+export async function selectFirefoxTab(bidi: Bidi, mark: (name: string) => Promise<void>, unmark: () => Promise<void>): Promise<boolean> {
+  const marker = `extkit-front-${Math.random().toString(36).slice(2)}`;
+  await mark(marker);
+  try {
+    const tree = await bidi.send<{ contexts?: Array<{ context?: string }> }>("browsingContext.getTree", { "moz:scope": "chrome" });
+    const context = tree.contexts?.[0]?.context;
+    if (!context) return false;
+    const res = await bidi.send<{ result?: { value?: boolean }; exceptionDetails?: { text?: string } }>("script.evaluate", {
+      expression: selectTabExpression(marker),
+      target: { context },
+      awaitPromise: false,
+    });
+    return res.result?.value === true;
+  } finally {
+    await unmark();
+  }
+}

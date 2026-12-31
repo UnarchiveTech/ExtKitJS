@@ -462,3 +462,28 @@ for (const browser of ["chrome", "firefox"] as const) {
     await ext.close();
   }
 }, 90_000);
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: bringToFront works on an extension page, and isolatedDisplay says where it cannot work`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-front-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "fp", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Fp", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "fp@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    await Bun.write(join(root, "entrypoints", "popup", "index.html"), `<!doctype html><title>p</title>`);
+    if (process.platform !== "linux") await expect(launchTestExtension({ rootDir: root, browser, headless: true, isolatedDisplay: true })).rejects.toThrow("needs Linux with Xvfb");
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const first = await ext.openPage("popup");
+      const second = await ext.openPage("popup");
+      await first.bringToFront();
+      expect(await first.evaluate(() => document.visibilityState)).toBe("visible");
+      await second.close();
+    } finally {
+      await ext.close();
+    }
+  }, 120_000);
+}

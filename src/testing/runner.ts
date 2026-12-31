@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { WebDriverBiDiClient } from "../browsers/bidi";
 import { launchExtensionBrowser } from "../browsers/browser";
-import { stopFirefoxBackground } from "./firefox-system";
+import { selectFirefoxTab, stopFirefoxBackground } from "./firefox-system";
 import { buildExtension } from "../build";
 import type { BrowserTarget } from "../types";
 import { deserializeBidiValue, deserializeCdpResult, type BidiRemoteValue } from "./bidi-values";
@@ -20,6 +20,7 @@ import { createPermissionsHelpers, type TestExtensionPermissions } from "./permi
 import { retryAttempts } from "./retry";
 import { createStorageHelpers, type TestExtensionStorage } from "./storage-helpers";
 import { killChromeServiceWorker } from "./sw-torture";
+import { startVirtualDisplay, type VirtualDisplay } from "./virtual-display";
 import { createClipboardHelpers, type TestExtensionClipboard } from "./clipboard-helpers";
 import { grantHostPermissions } from "./host-permissions";
 import { createNavigation, type TestPageNavigation } from "./page-navigation";
@@ -71,6 +72,12 @@ export interface LaunchTestExtensionOptions {
   outDir?: string | undefined;
   /** Run without a window (for CI and for runs nobody watches). Default: `EXTKIT_TEST_HEADLESS=1`, else a window. */
   headless?: boolean | undefined;
+  /**
+   * Start this browser on a display of its own (Linux, needs Xvfb): browsers on one display share the system clipboard and the focus, so tests that run in parallel can
+   * read what another test copied. `true` gives a 1280x1024 screen; `{ size: "1920x1080" }` another. The display is stopped with the browser. Not for `headless` runs, which
+   * have no display to share.
+   */
+  isolatedDisplay?: boolean | { size?: string } | undefined;
   /** The size of the first window in pixels, for tests of layout. */
   windowSize?: { width: number; height: number } | undefined;
   /** The colour scheme pages see in `prefers-color-scheme` from the start, in both browsers. Change it later, for one page, with `page.setColorScheme`. Default: the system's. */
@@ -676,6 +683,11 @@ async function launchTestExtensionInner(
   // Firefox asks the user before it grants an optional permission; a test cannot answer, so the question is switched off.
   onFail.push(dropProfile);
 
+  let virtualDisplay: VirtualDisplay | undefined;
+  if (options.isolatedDisplay) {
+    virtualDisplay = await startVirtualDisplay(options.isolatedDisplay === true ? {} : options.isolatedDisplay);
+    onFail.push(() => virtualDisplay?.stop());
+  }
   const launched = await launchExtensionBrowser(
     rootDir,
     build.outDir,
@@ -684,6 +696,7 @@ async function launchTestExtensionInner(
     {
       profileDir,
       headless: options.headless ?? process.env.EXTKIT_TEST_HEADLESS === "1",
+      ...(virtualDisplay ? { display: virtualDisplay.display } : {}),
       ...(options.windowSize ? { windowSize: options.windowSize } : {}),
       captureOutput: true,
       ...(build.browser !== "firefox" && options.chromiumArgs?.length ? { webExt: { chromiumArgs: options.chromiumArgs } } : {}),
@@ -1148,7 +1161,21 @@ async function launchTestExtensionInner(
       };
       const events = createPageEvents(evaluate as never);
     const bringToFront = async () => {
-      await bidi.send("browsingContext.activate", { context });
+      try {
+        await bidi.send("browsingContext.activate", { context });
+      } catch (error) {
+        // An extension page is in a privileged scope, where the protocol cannot activate a tab: the browser's own context selects the tab instead.
+        if (!/privileged scope/i.test(String(error instanceof Error ? error.message : error))) throw error;
+        let previous = "";
+        await selectFirefoxTab(
+          bidi,
+          async (name) => {
+            previous = await evaluate<string>("window.name");
+            await evaluate(`window.name = ${JSON.stringify(name)}`);
+          },
+          async () => void (await evaluate(`window.name = ${JSON.stringify(previous)}`)),
+        );
+      }
       await untilVisible(evaluate as never);
     };
     const navigation = createNavigation(evaluate as never, (u) => resolveExtensionPageUrl(u, build.browser, launched.extensionId, launched.profileDir, build.outDir, launched.extensionUuid));
@@ -1303,6 +1330,7 @@ async function launchTestExtensionInner(
       close: async () => {
         for (const fn of openCleanups) await fn();
         launched.kill();
+        virtualDisplay?.stop(); // the screen goes after the browser that draws on it
         await dropProfile();
       },
     };
@@ -1714,6 +1742,7 @@ async function launchTestExtensionInner(
     close: async () => {
       for (const fn of openCleanups) await fn();
       launched.kill();
+      virtualDisplay?.stop();
       await dropProfile();
     },
   };

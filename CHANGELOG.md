@@ -10,6 +10,7 @@ All notable changes to **ExtKitJS** (`extkitjs`) are documented in this file.
 - `exactOptionalPropertyTypes` is on, so optional properties in the public types now say `| undefined` where they accept it.
 
 ### Added
+- **Testing:** `launchTestExtension({ isolatedDisplay: true })` (Linux, Xvfb) starts the browser on a virtual display of its own, so parallel tests do not share a clipboard; unproven on a real Linux machine (tested with a stand-in for Xvfb). Fixed: `page.bringToFront()` in Firefox no longer fails on an extension page ("privileged scope").
 - **Fixed, Chrome pages:** pages share one window again (a window per page, added in canary.120, could hide a page behind another and changed `tabs.query({ currentWindow: true })`). The page a test uses is brought to the front by the test's own call (`evaluate`, actions, keyboard, mouse), so it is never hidden while it is used; `bringToFront()` still does it by hand.
 - **Types for Firefox-only APIs:** `browser` from `extkitjs/client` now has `sidebarAction`, `menus`, `theme`, `contextualIdentities`, `find`, `tabs.hide`/`show`/`toggleReaderMode`/`warmup` and `runtime.getBrowserInfo` (written into `.extkit/types/extkit-browser.d.ts` by `extkit prepare`). A test compiles right and wrong calls.
 - **Fixed, Chrome downloads:** `waitForDownload` returns the file under the `filename` the extension gave `downloads.download` (it was named after the address, or a uuid for a blob), and `saveAs: true` from a page or the worker no longer waits for a dialog.

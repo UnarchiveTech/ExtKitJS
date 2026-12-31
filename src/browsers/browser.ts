@@ -473,9 +473,10 @@ let brandedChromeNoteShown = false;
  * is started with system access. It is on for every Firefox that extkit starts: the debugging port is on 127.0.0.1 and the
  * browser has its own throwaway profile. See docs/THREAT_MODEL.md.
  */
-function firefoxEnv(browser: BrowserTarget, headless?: boolean): NodeJS.ProcessEnv {
-  if (browser !== "firefox") return process.env;
-  return { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1", ...(headless ? { MOZ_HEADLESS: "1" } : {}) };
+function firefoxEnv(browser: BrowserTarget, headless?: boolean, display?: string): NodeJS.ProcessEnv {
+  const base = display ? { ...process.env, DISPLAY: display } : process.env;
+  if (browser !== "firefox") return base;
+  return { ...base, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1", ...(headless ? { MOZ_HEADLESS: "1" } : {}) };
 }
 
 /**
@@ -513,7 +514,7 @@ export async function launchExtensionBrowser(
   outDir: string,
   browser: BrowserTarget = "chrome",
   devReloadPort?: number,
-  options?: { /** The size of the first window, in pixels. */ windowSize?: { width: number; height: number } | undefined; profileDir?: string; webExt?: WebExtConfig | undefined; companionExtensions?: string[] | undefined; binary?: string | undefined; /** No window: for runs nobody watches (smoke, loop). */ headless?: boolean; /** Keep the end of what the browser writes to its error output, to say why it did not start. */ captureOutput?: boolean },
+  options?: { /** The size of the first window, in pixels. */ windowSize?: { width: number; height: number } | undefined; profileDir?: string; webExt?: WebExtConfig | undefined; companionExtensions?: string[] | undefined; binary?: string | undefined; /** No window: for runs nobody watches (smoke, loop). */ headless?: boolean; /** The X display the browser opens its window on (`:123`), instead of the one it inherits. */ display?: string; /** Keep the end of what the browser writes to its error output, to say why it did not start. */ captureOutput?: boolean },
 ): Promise<{ pid: number; kill: () => void; /** The end of the browser's error output (with `captureOutput`). */ output?: () => string; extensionId?: string | undefined; /** Firefox only: the ID in the add-on's moz-extension:// address. */ extensionUuid?: string | undefined; debugPort?: number; profileDir?: string } | undefined> {
   if (options?.webExt?.disabled) return undefined;
   if (browser === "firefox-android") {
@@ -635,7 +636,7 @@ export async function launchExtensionBrowser(
   if (process.env.EXTKIT_DEBUG) await mkdir(join(rootDir, ".extkit"), { recursive: true });
   const browserLog = process.env.EXTKIT_DEBUG ? Bun.file(join(rootDir, ".extkit", "browser.log")) : undefined;
   const capture = options?.captureOutput === true && !browserLog;
-  const proc = Bun.spawn([exe, ...args], { stdout: browserLog ?? "ignore", stderr: capture ? "pipe" : browserLog ?? "ignore", env: firefoxEnv(browser, options?.headless) });
+  const proc = Bun.spawn([exe, ...args], { stdout: browserLog ?? "ignore", stderr: capture ? "pipe" : browserLog ?? "ignore", env: firefoxEnv(browser, options?.headless, options?.display) });
   let errorTail = "";
   if (capture && proc.stderr instanceof ReadableStream) {
     const decoder = new TextDecoder();
