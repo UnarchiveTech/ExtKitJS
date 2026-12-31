@@ -1,7 +1,7 @@
 import { waitForInjections } from "./reload-wait";
 import { createChangeFilter } from "./change-filter";
 import { describeError } from "../cli/help";
-import { existsSync, statSync, watch } from "node:fs";
+import { existsSync, realpathSync, statSync, watch } from "node:fs";
 import { planDevReload } from "./plan";
 import { join, resolve, sep } from "node:path";
 import { WebDriverBiDiClient } from "../browsers/bidi";
@@ -235,7 +235,7 @@ export async function startDevServer(
         if (!origin) return true;
         return (
           /^(chrome-extension|moz-extension|safari-web-extension):\/\//i.test(origin) ||
-          /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)
+          /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(origin)
         );
       };
       if (url.pathname === "/__extkit_state") {
@@ -332,6 +332,8 @@ export async function startDevServer(
         );
       }
       if (existsSync(filePath) && statSync(filePath).isFile()) {
+        // The check above is on the path as written; a link inside the build folder can point out of it, so the real path is checked too.
+        if (!isInsideFolder(outRoot, filePath)) return new Response("Forbidden", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
         return new Response(Bun.file(filePath));
       }
       const body = lastBuildError
@@ -723,6 +725,17 @@ export async function startDevServer(
     rebuild,
     stop: stopServer,
   };
+}
+
+/** Whether the real path of a file (links followed) is the folder's own or under it. */
+export function isInsideFolder(folder: string, file: string): boolean {
+  try {
+    const root = realpathSync(folder);
+    const real = realpathSync(file);
+    return real === root || real.startsWith(root + sep);
+  } catch {
+    return false;
+  }
 }
 
 /** `127.0.0.1`, `localhost` or `[::1]`, with or without a port. A missing Host header (HTTP/1.0) is let through. */

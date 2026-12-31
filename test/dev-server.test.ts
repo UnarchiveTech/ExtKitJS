@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   buildExtension,
@@ -579,4 +580,23 @@ test("a Firefox page address uses the ID Firefox gave, and says so when it has n
   const { resolveExtensionPageUrl } = await import("../src/testing/runner");
   expect(resolveExtensionPageUrl("popup", "firefox", "a@b", undefined, undefined, "1111-2222")).toBe("moz-extension://1111-2222/popup.html");
   expect(() => resolveExtensionPageUrl("popup", "firefox", "a@b")).toThrow(/Firefox internal UUID/);
+});
+
+test("the preview server refuses a file that a link inside the build folder points out of the folder to", async () => {
+  const { isInsideFolder } = await import("../src/dev/index");
+  const root = await mkdtemp(join(tmpdir(), "extkit-symlink-"));
+  try {
+    await mkdir(join(root, "dist"), { recursive: true });
+    await Bun.write(join(root, "secret.txt"), "outside");
+    await Bun.write(join(root, "dist", "ok.txt"), "inside");
+    await symlink(join(root, "secret.txt"), join(root, "dist", "leak.txt"));
+    await symlink(join(root, "dist"), join(root, "dist-link"));
+    expect(isInsideFolder(join(root, "dist"), join(root, "dist", "ok.txt"))).toBe(true);
+    expect(isInsideFolder(join(root, "dist"), join(root, "dist", "leak.txt"))).toBe(false);
+    // A folder reached through a link is judged by where it really is.
+    expect(isInsideFolder(join(root, "dist-link"), join(root, "dist", "ok.txt"))).toBe(true);
+    expect(isInsideFolder(join(root, "dist"), join(root, "dist", "missing.txt"))).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

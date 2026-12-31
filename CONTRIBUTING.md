@@ -37,7 +37,7 @@ Three layers test publishing and Safari:
 
 ## CI / CD Workflows
 
-- **CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)):** Runs `typecheck`, `bun test test/build.test.ts --timeout 30000`, `build:cli`, and `bun dist/cli.js --version` on every push and PR to `master`/`main`.
+- **CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)):** Runs on every push and PR to `master`/`main`: lint, typecheck, the unit tests with the coverage floors (`bun run coverage`), `build:cli` and `bun dist/cli.js --version` on Linux, macOS and Windows, plus the real-browser jobs (`e2e-chrome`, `e2e-edge`, `e2e-firefox`, `e2e-safari`), the Node launcher and the template builds. Only some of the files in `test/e2e/` run there (see the `test:e2e:*` scripts); run the rest locally with `EXTKIT_E2E=1 bun test ./test/e2e`.
 - **npm Publish ([.github/workflows/publish.yml](.github/workflows/publish.yml)):** Triggers on `v*` tags (or manual dispatch). Set the `NPM_TOKEN` repository secret on GitHub to publish automatically with `--provenance`. Tags containing `canary` publish under `--tag canary`; `next`/`alpha`/`beta`/`rc` publish under `--tag next`.
 
 ## 3-Way Git Mirroring (GitHub, GitLab, Codeberg)

@@ -132,7 +132,7 @@ Off by default. `EXTKIT_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1` are always ho
 | A compromised runtime dependency | One runtime dependency (`oxc-parser`); the SBOM lists it |
 | A tampered release | Published from CI with npm provenance, SHA-256 checksums and a CycloneDX SBOM; see [VERIFYING_RELEASES.md](VERIFYING_RELEASES.md) |
 | A compromised GitHub Action | Every action is pinned by full commit SHA with a version comment |
-| Excess workflow permissions | Every workflow except `mirror.yml` declares `permissions` (at the top, or on the job for `canary.yml` and `publish.yml`). `mirror.yml` declares none, so it gets the repository's default token permissions: set that default to read-only in the repository settings |
+| Excess workflow permissions | Every workflow declares `permissions` (at the top, or on the job for `canary.yml` and `publish.yml`); `mirror.yml` asks for `contents: read` only. Setting the repository's default token permissions to read-only is still a good second layer |
 | Known code flaws and weak repository settings | CodeQL (`codeql.yml`) and OpenSSF Scorecard (`scorecard.yml`) run on the repository |
 
 **Status of the 1.0 gates:** both workflows exist. They have not run on a public repository yet (Scorecard skips private repositories), so "clean" is not yet a verified claim. This line must be updated with real results before 1.0.
