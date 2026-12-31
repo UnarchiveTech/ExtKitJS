@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { killBrowserNow, sweepProfile, trackBrowser } from "./reaper";
 import { WebDriverBiDiClient } from "./bidi";
 import { browsersCacheDir as browsersCacheDirFor, findManagedBrowser } from "./install";
 import type { BrowserTarget, WebExtConfig } from "../types";
@@ -652,6 +653,8 @@ export async function launchExtensionBrowser(
   const browserLog = process.env.EXTKIT_DEBUG ? Bun.file(join(rootDir, ".extkit", "browser.log")) : undefined;
   const capture = options?.captureOutput === true && !browserLog;
   const proc = Bun.spawn([exe, ...args], { stdout: browserLog ?? "ignore", stderr: capture ? "pipe" : browserLog ?? "ignore", env: firefoxEnv(browser, options?.headless, options?.display) });
+  const untrack = trackBrowser(proc.pid, profileDir);
+  void proc.exited.then(untrack);
   let errorTail = "";
   if (capture && proc.stderr instanceof ReadableStream) {
     const decoder = new TextDecoder();
@@ -721,7 +724,20 @@ export async function launchExtensionBrowser(
     debugPort,
     profileDir,
     ...(capture ? { output: () => errorTail } : {}),
-    kill: () => proc.kill(),
+    kill: () => {
+      untrack();
+      proc.kill();
+      // A browser that does not quit on the first signal (it is busy, or hung) is stopped for good, with its helpers: they are what a run used to leave behind.
+      const stop = setTimeout(() => {
+        if (proc.exitCode === null) killBrowserNow({ pid: proc.pid, profileDir });
+      }, 2000);
+      stop.unref?.();
+      void proc.exited.then(() => {
+        clearTimeout(stop);
+        // The parent is gone: helpers that outlived it are stopped too.
+        sweepProfile(profileDir);
+      });
+    },
   };
 }
 

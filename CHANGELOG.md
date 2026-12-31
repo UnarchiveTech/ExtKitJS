@@ -10,6 +10,7 @@ All notable changes to **ExtKitJS** (`extkitjs`) are documented in this file.
 - `exactOptionalPropertyTypes` is on, so optional properties in the public types now say `| undefined` where they accept it.
 
 ### Added
+- **Fixed, browsers left running:** every browser that extkit starts is written down and is stopped when the process exits or gets SIGINT, SIGTERM or SIGHUP, when `close()` or a failed launch asks it to quit (stopped for good after 2 s if it does not, with the helper processes that use its profile folder, and the helpers that outlive it). Windows uses `taskkill /T`. Hard kills (SIGKILL of the test process) cannot be caught.
 - **Fixed, real click:** `click(target, { real: true })` no longer fails with "would not reach it" when the centre of a button is covered (a next row, a sticky footer) but part of it is free: the click goes to the free point nearest the centre. Analytics: the docs say that provider keys are readable in the shipped extension, and a build with a GA4 provider prints a note about its secret.
 - **Firefox, routes:** still not possible for the extension's own files (`moz-extension://`): Firefox does not hand them to the protocol, so the error stays a clear one.
 - **Testing and CI:** `scripts/adaptive-runner.ts` runs test files in parallel as the machine allows (at most half the CPUs, up to 4, and not while the load average per CPU is over 0.85; `EXTKIT_TEST_JOBS` sets the most); `test:e2e:runner` uses it. CI keeps the bun package cache and the downloaded Firefox between runs, keyed by the lock file and by the install code.
