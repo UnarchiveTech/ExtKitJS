@@ -457,6 +457,13 @@ for (const browser of ["chrome", "firefox"] as const) {
     // One window: what an extension sees with currentWindow is the same for both pages.
     const windows = await first.evaluate(() => ((globalThis as unknown as { chrome: unknown }).chrome as { tabs: { query: (q: object) => Promise<Array<{ windowId: number }>> } }).tabs.query({}).then((tabs) => [...new Set(tabs.map((tab) => tab.windowId))].length));
     expect(windows).toBe(1);
+    // Escape reaches the page as a key, and does not open a tab (a native key code of the wrong system made Chrome on a Mac do that).
+    const tabCount = () => first.evaluate(() => ((globalThis as unknown as { chrome: unknown }).chrome as { tabs: { query: (q: object) => Promise<unknown[]> } }).tabs.query({}).then((tabs) => tabs.length));
+    const tabsBefore = await tabCount();
+    await first.keyboard.press("Escape");
+    await Bun.sleep(300);
+    expect(await tabCount()).toBe(tabsBefore);
+    expect(await first.evaluate(() => document.visibilityState)).toBe("visible");
     await second.close();
   } finally {
     await ext.close();
