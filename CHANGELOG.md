@@ -10,6 +10,7 @@ All notable changes to **ExtKitJS** (`extkitjs`) are documented in this file.
 - `exactOptionalPropertyTypes` is on, so optional properties in the public types now say `| undefined` where they accept it.
 
 ### Added
+- **CI:** a new job `e2e-test-runner` runs the test-runner end-to-end files (page targets, real input, downloads, routes, clock, storage and the rest) in a real Chrome on Linux, macOS and Windows. Firefox cases stay in `e2e-firefox`.
 - **Fixed, dev preview server:** a link inside the build folder that points outside it is refused (403) instead of served, and an `http://[::1]` page origin is allowed like `127.0.0.1` and `localhost`. The architecture, contributing and threat-model docs match the code (output folder, CI jobs, workflow permissions).
 - **Fixed, Chrome on macOS:** `keyboard.press("Escape")` no longer opens a blank tab that hides the page. The key events no longer carry a native key code (it was the Windows one, and a Mac reads it differently); Chrome works from the virtual key code and the key's name.
 - **Testing:** `launchTestExtension({ isolatedDisplay: true })` (Linux, Xvfb) starts the browser on a virtual display of its own, so parallel tests do not share a clipboard; unproven on a real Linux machine (tested with a stand-in for Xvfb). Fixed: `page.bringToFront()` in Firefox no longer fails on an extension page ("privileged scope").

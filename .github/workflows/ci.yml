@@ -104,6 +104,39 @@ jobs:
           fi
           bun run test:e2e:dev
 
+  # The test runner of `launchTestExtension` (page targets, input, downloads, clock, routes, storage ...) in a real Chrome. Firefox cases are left out
+  # here (-t '^(?!firefox)'): they run in e2e-firefox and are the ones that fail when a machine is busy.
+  e2e-test-runner:
+    name: e2e / test runner in Chrome (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Run the test-runner end-to-end tests
+        env:
+          EXTKIT_TEST_HEADLESS: "1"
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          fi
+          bun run test:e2e:runner
+
   # Edge ships on all three runner images. This runs the "dev starts the browser" checks (reload, navigate, eval) in it.
   e2e-edge:
     name: e2e / real Edge (${{ matrix.os }})
