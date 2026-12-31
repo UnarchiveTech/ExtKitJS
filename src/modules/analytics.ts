@@ -30,6 +30,8 @@ const REQUIRED: Record<BuildTimeAnalyticsProvider["provider"], string[]> = {
   umami: ["websiteId"],
   moderok: ["projectId"],
 };
+/** The note about the GA4 secret is printed once per run, however many builds it makes. */
+let ga4NoteShown = false;
 const DEFAULT_HOST: Record<BuildTimeAnalyticsProvider["provider"], string> = {
   ga4: "https://www.google-analytics.com",
   posthog: "https://us.i.posthog.com",
@@ -63,6 +65,10 @@ export function validateProviders(providers: unknown): BuildTimeAnalyticsProvide
     }
     if (!name || !(name in REQUIRED)) {
       throw new Error(`providers[${i}].provider must be one of ${Object.keys(REQUIRED).join(", ")}.`);
+    }
+    if (name === "ga4" && !ga4NoteShown) {
+      ga4NoteShown = true;
+      console.warn("[extkit] analytics: the GA4 apiSecret is written into the extension's code, so anyone can read it and send events to your property. Use a secret made for this extension only.");
     }
     for (const field of REQUIRED[name as keyof typeof REQUIRED]) {
       const value = (p as unknown as Record<string, unknown>)[field];

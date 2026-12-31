@@ -636,7 +636,32 @@ export const runPageAction = async (op: string, targetJson: string, argJson: str
       if (!top) blocker = "nothing: its centre is outside the visible part of the page";
       else if (!(el === top || el.contains(top))) blocker = describeEl(top);
       const offset = frameOffset();
-      box = { x: r.x + offset.x, y: r.y + offset.y, width: r.width, height: r.height, blocker };
+      let at = { x: r.x, y: r.y, width: r.width, height: r.height };
+      if (blocker && r.width > 0 && r.height > 0) {
+        // The centre is covered, but a button that is partly under the next row, a sticky header or a footer is still there to click where nothing covers it: the nearest
+        // such point to the centre on a grid over the box becomes the point of the click.
+        const root = el.getRootNode() as Document | ShadowRoot;
+        let best: { x: number; y: number } | undefined;
+        let bestDistance = Infinity;
+        for (let i = 0; i <= 8; i++) {
+          for (let j = 0; j <= 8; j++) {
+            const px = r.x + 1 + ((r.width - 2) * i) / 8;
+            const py = r.y + 1 + ((r.height - 2) * j) / 8;
+            const hit = root.elementFromPoint(px, py);
+            if (!hit || !(el === hit || el.contains(hit))) continue;
+            const distance = (px - cx) ** 2 + (py - cy) ** 2;
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              best = { x: px, y: py };
+            }
+          }
+        }
+        if (best) {
+          at = { x: best.x - 1, y: best.y - 1, width: 2, height: 2 };
+          blocker = "";
+        }
+      }
+      box = { x: at.x + offset.x, y: at.y + offset.y, width: at.width, height: at.height, blocker };
       if ((still >= 2 && (!blocker || arg.free !== true)) || Date.now() >= deadline) break;
       await sleep(50);
       if (!el.isConnected) el = await waitForElement();

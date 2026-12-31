@@ -494,3 +494,34 @@ for (const browser of ["chrome", "firefox"] as const) {
     }
   }, 120_000);
 }
+
+for (const browser of ["chrome", "firefox"] as const) {
+  (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: a real click lands on the part of a button that nothing covers`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "extkit-e2e-cover-"));
+    roots.push(root);
+    await Bun.write(join(root, "package.json"), JSON.stringify({ name: "cv", version: "1.0.0", private: true }));
+    await Bun.write(
+      join(root, "extkit.config.jsonc"),
+      JSON.stringify({ manifestVersion: 3, manifest: { name: "Cv", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "cv@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+    );
+    await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+    await Bun.write(
+      join(root, "entrypoints", "popup", "index.html"),
+      `<!doctype html><title>p</title><body style="margin:0"><div id="dlg" style="height:150px;overflow:auto;position:relative">
+<div style="height:200px"></div>
+<div style="position:relative;height:40px"><button id="b" style="height:40px;width:100px">Save</button>
+<div style="position:absolute;left:0;top:14px;width:100px;height:40px;background:#ccc">next row</div></div>
+<div style="height:300px"></div></div>`,
+    );
+    const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
+    try {
+      const page = await ext.openPage("popup");
+      // (An extension page allows no inline handlers, so the listener is added from the test.)
+      await page.evaluate(() => document.getElementById("b")!.addEventListener("click", () => (document.title = "clicked")));
+      await page.click("#b", { real: true });
+      expect(await page.evaluate(() => document.title)).toBe("clicked");
+    } finally {
+      await ext.close();
+    }
+  }, 120_000);
+}

@@ -18,6 +18,10 @@ analytics.configure({
 });
 ```
 
+## Keys end up in the extension
+
+The provider settings are written into the extension's code, so anyone who unpacks the zip or the installed extension can read them. That is how client-side analytics works everywhere; the rule is to use keys that are meant to be public: a PostHog project key (`phc_...`), a Umami website id, a Moderok project id. The GA4 `apiSecret` is the weak one: with it, anyone can send events to your property and skew the numbers. Create a GA4 secret only for this extension, never reuse one, and rotate it if the numbers look wrong. Never put a key that can read data (a personal or server key) here. extkit prints a note about the GA4 secret on each build.
+
 ## Supported Providers
 
 * **GA4 Measurement Protocol:** `{ provider: "ga4", measurementId: "G-...", apiSecret: "..." }`

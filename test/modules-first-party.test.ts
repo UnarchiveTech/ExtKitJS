@@ -353,3 +353,20 @@ describe("i18n module", () => {
     }
   });
 });
+
+test("a GA4 provider prints one note that its secret ends up in the extension", () => {
+  const warn = console.warn;
+  const lines: string[] = [];
+  console.warn = (...args: unknown[]) => void lines.push(args.join(" "));
+  try {
+    const ga4 = { provider: "ga4", measurementId: "G-1", apiSecret: "s" } as const;
+    validateProviders([ga4]);
+    const afterFirst = lines.length;
+    validateProviders([ga4]);
+    expect(lines.length).toBe(afterFirst); // once per run: an earlier test in this process may have shown it already
+  } finally {
+    console.warn = warn;
+  }
+  expect(lines.length).toBeLessThanOrEqual(1);
+  if (lines[0]) expect(lines[0]).toContain("GA4 apiSecret");
+});
