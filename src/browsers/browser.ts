@@ -224,15 +224,28 @@ export function resolveBrowserBinary(
   return system ? { path: system, source: "system", origin: "system" } : undefined;
 }
 
-async function findFreePort(): Promise<number> {
-  const srv = Bun.serve({
-    port: 0,
-    hostname: "127.0.0.1",
-    fetch: () => new Response("ok"),
-  });
-  const port = srv.port ?? 9222;
-  srv.stop(true);
-  return port;
+/**
+ * The port Firefox chose for its WebDriver BiDi server. Started with `--remote-debugging-port 0`, Firefox picks a free port itself and writes it to
+ * `WebDriverBiDiServer.json` in the profile, so two Firefoxes started at once cannot be given the same number (a port found free and handed over later can be taken
+ * in between). Waits until the file is there; 0 if the browser quit first or it never appeared.
+ */
+export async function readFirefoxBidiPort(profileDir: string, alive: () => boolean, timeoutMs = 60_000, output: () => string = () => ""): Promise<number> {
+  const file = join(profileDir, "WebDriverBiDiServer.json");
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline && alive()) {
+    // Firefox also says it on its error output ("WebDriver BiDi listening on ws://127.0.0.1:PORT"), which can come before the file on a busy machine.
+    const said = Number(/WebDriver BiDi listening on ws:\/\/[^:\s]+:(\d+)/.exec(output())?.[1]);
+    if (Number.isInteger(said) && said > 0) return said;
+    const text = await Bun.file(file).text().catch(() => "");
+    try {
+      const port = Number((JSON.parse(text) as { ws_port?: unknown }).ws_port);
+      if (Number.isInteger(port) && port > 0) return port;
+    } catch {
+      /* not written yet, or half written */
+    }
+    await Bun.sleep(50);
+  }
+  return 0;
 }
 
 /**
@@ -597,7 +610,9 @@ export async function launchExtensionBrowser(
   if (browser !== "firefox" && existsSync(activePortFile)) {
     await Bun.file(activePortFile).delete().catch(() => {});
   }
-  let debugPort = browser === "firefox" ? await findFreePort() : 0;
+  // A file from an earlier run of this profile would name a port that is not this browser's.
+  if (browser === "firefox") await Bun.file(join(profileDir, "WebDriverBiDiServer.json")).delete().catch(() => {});
+  let debugPort = 0;
 
   const companionDirs = (options?.companionExtensions ?? [])
     .map((p) => (p.startsWith("/") || /^[A-Za-z]:/.test(p) ? p : join(rootDir, p)))
@@ -612,7 +627,7 @@ export async function launchExtensionBrowser(
           "-no-remote",
           "-new-instance",
           "--remote-debugging-port",
-          String(debugPort),
+          "0",
           ...(options?.windowSize ? ["--width", String(options.windowSize.width), "--height", String(options.windowSize.height)] : []),
           ...(webExt?.openConsole || webExt?.openDevtools ? ["-jsconsole"] : []),
           ...(webExt?.startUrls?.length ? webExt.startUrls : ["about:debugging#/runtime/this-firefox"]),
@@ -647,7 +662,8 @@ export async function launchExtensionBrowser(
   let extensionId: string | undefined;
   let extensionUuid: string | undefined;
 
-  if (browser !== "firefox") {
+  if (browser === "firefox") debugPort = await readFirefoxBidiPort(profileDir, () => proc.exitCode === null, 60_000, () => errorTail);
+  else {
     // A browser starting cold (Edge on a CI runner took more than 3s) writes this file late. Stop waiting if it quit.
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline && proc.exitCode === null) {

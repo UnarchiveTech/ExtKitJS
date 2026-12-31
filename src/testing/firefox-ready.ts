@@ -11,15 +11,20 @@ type Sleep = (ms: number) => Promise<void>;
 const realSleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Starts the test's own BiDi session. Firefox refuses a second session while the first is still ending, and says so with an error, so the
- * command is sent again for up to about ten seconds. The error of the last attempt is thrown when none worked.
+ * Starts the test's own BiDi session. Firefox allows one session at a time, and a busy machine can answer `session.new` late: a short wait would give up on a session
+ * that Firefox goes on to create, and every new `session.new` after that is refused ("Maximum number of active sessions"). So the first answer is waited for up to 30 s,
+ * and before each new try the session of this connection is ended (it fails harmlessly when there is none), so the next `session.new` starts from nothing. The error of the
+ * last attempt is thrown when none worked.
  */
 export async function startBidiSession(client: BidiLike, sleep: Sleep = realSleep): Promise<void> {
+  let first = true;
   await retryAttempts(
     async () => {
-      await client.send("session.new", { capabilities: {} }, 3000);
+      if (!first) await client.send("session.end", {}, 3000).catch(() => undefined);
+      first = false;
+      await client.send("session.new", { capabilities: {} }, 30_000);
       // The session must answer before it counts as started.
-      await client.send("browsingContext.getTree", {}, 3000);
+      await client.send("browsingContext.getTree", {}, 10_000);
     },
     { delaysMs: [100, 150, 250, 400, 600, 800, 1000, 1000, 1000, 1000, 1000, 1000], sleep },
   );

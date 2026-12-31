@@ -21,6 +21,26 @@ test("the session is started again while Firefox still has the previous one, and
   expect(sent.at(-1)).toBe("browsingContext.getTree");
 });
 
+test("a session.new that answers late is waited for 30 s, and the session is ended before the next try", async () => {
+  const sent: Array<[string, number | undefined]> = [];
+  let late = true;
+  await startBidiSession(
+    {
+      send: async (method: string, _params?: Record<string, unknown>, timeoutMs?: number) => {
+        sent.push([method, timeoutMs]);
+        if (method === "session.new" && late) {
+          late = false;
+          throw new Error('WebDriver BiDi request "session.new" timed out after 30000ms');
+        }
+        return {} as never;
+      },
+    },
+    noWait,
+  );
+  expect(sent[0]).toEqual(["session.new", 30_000]);
+  expect(sent.map(([m]) => m)).toEqual(["session.new", "session.end", "session.new", "browsingContext.getTree"]);
+});
+
 test("a session that never starts ends in the last error", async () => {
   await expect(
     startBidiSession({ send: async () => { throw new Error("invalid session id"); } }, noWait),

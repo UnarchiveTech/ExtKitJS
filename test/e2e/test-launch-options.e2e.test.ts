@@ -50,3 +50,21 @@ for (const browser of ["chrome", "firefox"] as const) {
   90_000,
 );
 }
+
+(e2e && findBrowserExecutable("firefox") ? test : test.skip)("firefox: six launches at once each get their own browser", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extkit-e2e-par-"));
+  await Bun.write(join(root, "package.json"), JSON.stringify({ name: "par", version: "1.0.0", private: true }));
+  await Bun.write(
+    join(root, "extkit.config.jsonc"),
+    JSON.stringify({ manifestVersion: 3, manifest: { name: "Par", version: "0.1.0", description: "d", browser_specific_settings: { gecko: { id: "par@test.dev", data_collection_permissions: { required: ["none"] } } } } }),
+  );
+  await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+  await Bun.write(join(root, "entrypoints", "popup", "index.html"), `<!doctype html><title>p</title>`);
+  const exts = await Promise.all(Array.from({ length: 6 }, () => launchTestExtension({ rootDir: root, browser: "firefox", headless: true })));
+  try {
+    for (const ext of exts) expect(await (await ext.openPage("popup")).evaluate(() => document.title)).toBe("p");
+  } finally {
+    await Promise.all(exts.map((e) => e.close()));
+    await rm(root, { recursive: true, force: true });
+  }
+}, 180_000);

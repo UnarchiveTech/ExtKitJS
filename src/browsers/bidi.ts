@@ -10,7 +10,7 @@ export interface BiDiExtensionInstallParams {
 export class WebDriverBiDiClient {
   private ws: WebSocket;
   private nextId = 1;
-  /** Set once `session.new` succeeds on this connection. */
+  /** Set when `session.new` is sent on this connection: a busy Firefox can create the session after the wait for the answer is over, so success is not what counts. */
   private sessionStarted = false;
   private listeners = new Map<string, Set<(params: unknown, sessionId?: string) => void>>();
   private pending = new Map<
@@ -112,7 +112,6 @@ export class WebDriverBiDiClient {
       this.pending.set(id, {
         resolve: (v) => {
           clearTimeout(timer);
-          if (method === "session.new") this.sessionStarted = true;
           resolve(v as T);
         },
         reject: (err) => {
@@ -120,6 +119,7 @@ export class WebDriverBiDiClient {
           reject(err);
         },
       });
+      if (method === "session.new") this.sessionStarted = true;
       this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
   }
