@@ -204,7 +204,7 @@ const ROLES_PAGE = `<!doctype html><title>r</title>
 <main>m</main><aside>a</aside><table><caption>Prices</caption><tr><th>Item</th><td>Tea</td></tr></table><hr>
 <form aria-label="Login form"><select multiple aria-label="Many"><option>x</option></select></form>
 <fieldset disabled id="fs"><input id="locked" aria-label="Locked"></fieldset>
-<script>setTimeout(() => { document.getElementById("fs").disabled = false; }, 600);</script>`;
+<script>setTimeout(() => { document.getElementById("fs").disabled = false; }, 2500);</script>`;
 
 for (const browser of ["chrome", "firefox"] as const) {
   (e2e && findBrowserExecutable(browser) ? test : test.skip)(`${browser}: implicit ARIA roles, and fill waits for a disabled fieldset`, async () => {
@@ -220,6 +220,11 @@ for (const browser of ["chrome", "firefox"] as const) {
     const ext = await launchTestExtension({ rootDir: root, browser, headless: true });
     try {
       const page = await ext.openPage(`http://127.0.0.1:${server.port}/`);
+      // The input is in a disabled fieldset for the first 2.5 s: fill waits instead of writing where a person cannot type.
+      await page.expect("#locked").toBeDisabled();
+      await page.fill("#locked", "abc");
+      await page.expect("#locked").toBeEnabled();
+      await page.expect("#locked").toHaveValue("abc");
       await page.expect({ role: "searchbox", name: "Find things" }).toBeVisible();
       await page.expect({ role: "spinbutton", name: "Days" }).toBeVisible();
       await page.expect({ role: "textbox", name: "Mail" }).toBeVisible();
@@ -235,11 +240,6 @@ for (const browser of ["chrome", "firefox"] as const) {
       await page.expect({ role: "form", name: "Login form" }).toHaveCount(1);
       await page.expect({ role: "listbox", name: "Many" }).toHaveCount(1);
 
-      // The input is in a disabled fieldset for the first 600 ms: fill waits instead of writing where a person cannot type.
-      await page.expect("#locked").toBeDisabled();
-      await page.fill("#locked", "abc");
-      await page.expect("#locked").toBeEnabled();
-      await page.expect("#locked").toHaveValue("abc");
     } finally {
       server.stop(true);
       await ext.close();
