@@ -10,6 +10,7 @@ All notable changes to **ExtKitJS** (`extkitjs`) are documented in this file.
 - `exactOptionalPropertyTypes` is on, so optional properties in the public types now say `| undefined` where they accept it.
 
 ### Added
+- **Testing and CI:** `scripts/adaptive-runner.ts` runs test files in parallel as the machine allows (at most half the CPUs, up to 4, and not while the load average per CPU is over 0.85; `EXTKIT_TEST_JOBS` sets the most); `test:e2e:runner` uses it. CI keeps the bun package cache and the downloaded Firefox between runs, keyed by the lock file and by the install code.
 - **Fixed, Firefox launches on a busy machine:** the test's debugging session is waited for up to 30 s instead of 3 s, and the session of the connection is ended before a new try, so a late answer no longer locks every retry out ("Maximum number of active sessions"). Firefox also chooses its own debugging port now (read from the profile), so launches at the same moment cannot be given the same one.
 - **CI:** a new job `e2e-test-runner` runs the test-runner end-to-end files (page targets, real input, downloads, routes, clock, storage and the rest) in a real Chrome on Linux, macOS and Windows. Firefox cases stay in `e2e-firefox`.
 - **Fixed, dev preview server:** a link inside the build folder that points outside it is refused (403) instead of served, and an `http://[::1]` page origin is allowed like `127.0.0.1` and `localhost`. The architecture, contributing and threat-model docs match the code (output folder, CI jobs, workflow permissions).

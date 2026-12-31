@@ -128,7 +128,7 @@
     "test": "bun test",
     "coverage": "bun run scripts/check-coverage.ts",
     "test:e2e": "EXTKIT_E2E=1 bun test ./test/e2e/chrome.e2e.test.ts",
-    "test:e2e:runner": "EXTKIT_E2E=1 bun test ./test/e2e/test-*.e2e.test.ts ./test/e2e/page-actions.e2e.test.ts ./test/e2e/network-routes.e2e.test.ts ./test/e2e/shadow-css.e2e.test.ts -t '^(?!firefox)' --timeout 120000",
+    "test:e2e:runner": "EXTKIT_E2E=1 bun scripts/adaptive-runner.ts ./test/e2e/test-*.e2e.test.ts ./test/e2e/page-actions.e2e.test.ts ./test/e2e/network-routes.e2e.test.ts ./test/e2e/shadow-css.e2e.test.ts -- -t '^(?!firefox)' --timeout 120000",
     "test:e2e:dev": "EXTKIT_E2E=1 bun test ./test/e2e/dev-reload.e2e.test.ts ./test/e2e/dev-reload-launched.e2e.test.ts",
     "test:e2e:edge": "EXTKIT_E2E=1 E2E_CHROMIUM=edge bun test ./test/e2e/dev-reload-launched.e2e.test.ts",
     "test:e2e:opera": "EXTKIT_E2E=1 E2E_CHROMIUM=opera bun test ./test/e2e/dev-reload-launched.e2e.test.ts",
