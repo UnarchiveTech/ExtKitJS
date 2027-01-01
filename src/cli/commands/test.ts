@@ -22,6 +22,8 @@ export async function runTest(ctx: CliContext): Promise<void> {
   let jobs: number | undefined;
   let browsersList: string[] | undefined;
   let retry: number | undefined;
+  let fileTimeoutSeconds: number | undefined;
+  let loadLimit: number | undefined;
   let label: string | undefined;
   const fingerprintInclude: string[] = [];
   const fingerprintEnv: string[] = [];
@@ -52,6 +54,14 @@ export async function runTest(ctx: CliContext): Promise<void> {
       retry = Number(rest[++i]);
     } else if (arg.startsWith("--retry=")) {
       retry = Number(arg.slice("--retry=".length));
+    } else if (arg === "--file-timeout" && rest[i + 1]) {
+      fileTimeoutSeconds = Number(rest[++i]);
+    } else if (arg.startsWith("--file-timeout=")) {
+      fileTimeoutSeconds = Number(arg.slice("--file-timeout=".length));
+    } else if (arg === "--load-limit" && rest[i + 1]) {
+      loadLimit = Number(rest[++i]);
+    } else if (arg.startsWith("--load-limit=")) {
+      loadLimit = Number(arg.slice("--load-limit=".length));
     } else if (arg === "--label" && rest[i + 1]) {
       label = rest[++i];
     } else if (arg.startsWith("--label=")) {
@@ -96,6 +106,8 @@ export async function runTest(ctx: CliContext): Promise<void> {
   };
   if (parallel) {
     if (jobs !== undefined && !(Number.isInteger(jobs) && jobs > 0)) throw new Error("--jobs takes a whole number of at least 1.");
+    if (fileTimeoutSeconds !== undefined && !(fileTimeoutSeconds >= 0)) throw new Error("--file-timeout takes a number of seconds (0 for no limit).");
+    if (loadLimit !== undefined && !(loadLimit >= 0)) throw new Error("--load-limit takes a number, the load per CPU to stay under (0 turns the check off).");
     if (retry !== undefined && !(Number.isInteger(retry) && retry >= 0)) throw new Error("--retry takes a whole number, 0 or more.");
     // Words that are a file or a folder are used as they are; a glob or a part of a path picks from the test files of the project.
     const all = await findTestFiles(testCwd);
@@ -111,7 +123,7 @@ export async function runTest(ctx: CliContext): Promise<void> {
       files = all.filter((file) => chosen.has(file));
     }
     if (files.length === 0) throw new Error(`No test file in ${testCwd}.`);
-    const result = await runTestFiles({ root: testCwd, files, extra: bunTestArgs, max: jobs ?? defaultMax(cpus().length || 1), serial, failed: failedOnly, skipUnchanged, browsers: browsersList, retry, label, fingerprintInclude, fingerprintEnv, env });
+    const result = await runTestFiles({ root: testCwd, files, extra: bunTestArgs, max: jobs ?? defaultMax(cpus().length || 1), serial, failed: failedOnly, skipUnchanged, browsers: browsersList, retry, fileTimeoutMs: fileTimeoutSeconds === undefined ? undefined : fileTimeoutSeconds * 1000, loadLimit, label, fingerprintInclude, fingerprintEnv, env });
     process.exit(result.code);
   }
   const testGlob = new Bun.Glob("**/*.{test,spec}.{ts,tsx,js,jsx,mts,mjs}");

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findTestFiles, matchesSerial, nextFile, projectFingerprint, readRunState, runTestFiles, selectFiles, writeRunState } from "../src/testing/parallel-runner";
+import { findTestFiles, matchesSerial, mayStart, nextFile, projectFingerprint, readRunState, runTestFiles, selectFiles, writeRunState } from "../src/testing/parallel-runner";
 
 let root = "";
 beforeEach(async () => {
@@ -21,6 +21,25 @@ test("a serial file waits for the other serial file, and the next free file goes
   expect(nextFile(queue, isSerial, { count: 4, serial: 0 }, 4, 0, 8)).toBe(-1); // at the most
   expect(nextFile([], isSerial, { count: 0, serial: 0 }, 4, 0, 8)).toBe(-1);
 });
+
+test("the load limit can be set or turned off", () => {
+  expect(mayStart(2, 4, 16, 8)).toBe(false); // 2 per CPU, over the default
+  expect(mayStart(2, 4, 16, 8, 0)).toBe(true); // check off
+  expect(mayStart(2, 4, 16, 8, 3)).toBe(true);
+  expect(mayStart(4, 4, 0, 8, 0)).toBe(false); // the most at once still holds
+  expect(nextFile(["a"], () => false, { count: 2, serial: 0 }, 4, 16, 8, 0)).toBe(0);
+});
+
+test("a file that runs past the time limit is stopped and counted as failed", async () => {
+  await writeFile(join(root, "hang.test.ts"), `import { test } from "bun:test"; test("hang", async () => { await new Promise((r) => setTimeout(r, 60000)); }, 120000);\n`);
+  const lines: string[] = [];
+  const started = Date.now();
+  const res = await runTestFiles({ root, files: ["hang.test.ts"], fileTimeoutMs: 1500, log: (l) => void lines.push(l) });
+  expect(res.code).toBe(1);
+  expect(res.failed).toEqual(["hang.test.ts"]);
+  expect(Date.now() - started).toBeLessThan(20_000);
+  expect(lines.join("\n")).toContain("Stopped after 2 s");
+}, 60_000);
 
 test("serial patterns are a part of the path or a glob", () => {
   expect(matchesSerial("test/e2e/clipboard.e2e.test.ts", ["clipboard"])).toBe(true);

@@ -16,16 +16,16 @@ export function defaultMax(cpuCount: number, env: Record<string, string | undefi
   return Math.min(4, Math.max(1, Math.floor(cpuCount / 2)));
 }
 
-/** Whether one more file may start now. `load` is the one-minute load average (0 where the system has none, as on Windows). */
-export function mayStart(running: number, max: number, load: number, cpuCount: number): boolean {
+/** Whether one more file may start now. `load` is the one-minute load average (0 where the system has none, as on Windows). `limit` is the load per CPU to stay under; 0 or less turns the check off. */
+export function mayStart(running: number, max: number, load: number, cpuCount: number, limit = LOAD_LIMIT): boolean {
   if (running === 0) return true;
   if (running >= max) return false;
-  return load / cpuCount < LOAD_LIMIT;
+  return limit <= 0 || load / cpuCount < limit;
 }
 
 /** The position in `queue` of the file to start next, or -1 for none: the first one that may start (a serial file only when no other serial file runs). */
-export function nextFile<T>(queue: T[], isSerial: (job: T) => boolean, running: { count: number; serial: number }, max: number, load: number, cpuCount: number): number {
-  if (queue.length === 0 || !mayStart(running.count, max, load, cpuCount)) return -1;
+export function nextFile<T>(queue: T[], isSerial: (job: T) => boolean, running: { count: number; serial: number }, max: number, load: number, cpuCount: number, limit = LOAD_LIMIT): number {
+  if (queue.length === 0 || !mayStart(running.count, max, load, cpuCount, limit)) return -1;
   return queue.findIndex((job) => running.serial === 0 || !isSerial(job));
 }
 
@@ -134,6 +134,10 @@ export interface RunTestFilesOptions {
   fingerprintInclude?: string[] | undefined;
   /** Names of environment variables whose values count in the fingerprint (on top of the browser binaries). */
   fingerprintEnv?: string[] | undefined;
+  /** Stop a file that runs longer than this many milliseconds (its browsers go with it) and count it as failed. Default: no limit. */
+  fileTimeoutMs?: number | undefined;
+  /** Start a file only while the one-minute load average per CPU is under this (default 0.85; 0 turns the check off). */
+  loadLimit?: number | undefined;
   env?: Record<string, string | undefined> | undefined;
   log?: ((line: string) => void) | undefined;
 }
@@ -152,11 +156,16 @@ export function jobKey(file: string, browser?: string, label?: string): string {
   return `${file}${browser ? ` [${browser}]` : ""}${label ? ` #${label}` : ""}`;
 }
 
-async function runFile(root: string, file: string, extra: string[], env: Record<string, string | undefined>): Promise<{ code: number; output: string; ms: number }> {
+async function runFile(root: string, file: string, extra: string[], env: Record<string, string | undefined>, timeoutMs = 0): Promise<{ code: number; output: string; ms: number; timedOut: boolean }> {
   const started = Date.now();
   const proc = Bun.spawn([process.execPath, "test", file, ...extra], { cwd: root, stdout: "pipe", stderr: "pipe", env: env as Record<string, string> });
+  let timedOut = false;
+  // A test process that stops answering would hold the whole run: it is asked to stop (its browsers are stopped with it), and killed if it does not.
+  const timer = timeoutMs > 0 ? setTimeout(() => { timedOut = true; proc.kill("SIGTERM"); setTimeout(() => proc.kill("SIGKILL"), 5000).unref(); }, timeoutMs) : undefined;
   const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
-  return { code: await proc.exited, output: out + err, ms: Date.now() - started };
+  const code = await proc.exited;
+  if (timer) clearTimeout(timer);
+  return { code: timedOut && code === 0 ? 1 : code, output: out + err + (timedOut ? `\n[extkit test] Stopped after ${Math.round(timeoutMs / 1000)} s (the time limit for a file).\n` : ""), ms: Date.now() - started, timedOut };
 }
 
 export async function runTestFiles(options: RunTestFilesOptions): Promise<RunTestFilesResult> {
@@ -186,14 +195,14 @@ export async function runTestFiles(options: RunTestFilesOptions): Promise<RunTes
     const lost: string[] = [];
     const running = new Set<Promise<void>>();
     while (queue.length > 0 || running.size > 0) {
-      const at = nextFile(queue, isSerial, counts, max, loadavg()[0] ?? 0, cpus().length || 1);
+      const at = nextFile(queue, isSerial, counts, max, loadavg()[0] ?? 0, cpus().length || 1, options.loadLimit ?? LOAD_LIMIT);
       if (at >= 0) {
         const job = queue.splice(at, 1)[0]!;
         const serialJob = isSerial(job);
         counts.count++;
         if (serialJob) counts.serial++;
         const jobEnv = job.browser ? { ...env, EXTKIT_TEST_BROWSER: job.browser } : env;
-        const running1: Promise<void> = runFile(root, job.file, extra, jobEnv).then((r) => {
+        const running1: Promise<void> = runFile(root, job.file, extra, jobEnv, options.fileTimeoutMs).then((r) => {
           running.delete(running1);
           counts.count--;
           if (serialJob) counts.serial--;

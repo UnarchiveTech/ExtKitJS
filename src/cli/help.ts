@@ -202,6 +202,8 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
       ["--jobs N", "With --parallel: the most files at once (EXTKIT_TEST_JOBS does the same)"],
       ["--serial PATTERN", "With --parallel: files that match (a glob, or a part of the path) never run at the same time as each other, for tests that share the clipboard. Repeat it for more patterns"],
       ["--browsers chrome,firefox", "With --parallel: run every file once per browser, all under one limit of files at once; each pair keeps its own result"],
+      ["--file-timeout SECONDS", "With --parallel: stop a file that runs longer (its browsers go with it) and count it as failed. Default: no limit"],
+      ["--load-limit N", "With --parallel: start a file only while the load average per CPU is under N (default 0.85; 0 turns the check off, so the run uses --jobs files at once whatever else the machine does)"],
       ["--retry N", "With --parallel: run the files that failed again, alone, up to N times; only the last result of a file counts"],
       ["--label NAME", "With --parallel: a name that is part of the key of each result, for runs that differ in a way the project cannot show"],
       ["--fingerprint DIR", "With --changed: count this folder (.output, dist) in the fingerprint though it is left out by default. Repeat for more"],
