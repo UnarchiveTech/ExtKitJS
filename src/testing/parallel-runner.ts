@@ -24,9 +24,9 @@ export function mayStart(running: number, max: number, load: number, cpuCount: n
 }
 
 /** The position in `queue` of the file to start next, or -1 for none: the first one that may start (a serial file only when no other serial file runs). */
-export function nextFile(queue: string[], isSerial: (file: string) => boolean, running: { count: number; serial: number }, max: number, load: number, cpuCount: number): number {
+export function nextFile<T>(queue: T[], isSerial: (job: T) => boolean, running: { count: number; serial: number }, max: number, load: number, cpuCount: number): number {
   if (queue.length === 0 || !mayStart(running.count, max, load, cpuCount)) return -1;
-  return queue.findIndex((file) => running.serial === 0 || !isSerial(file));
+  return queue.findIndex((job) => running.serial === 0 || !isSerial(job));
 }
 
 /** Whether a file is one of the serial ones: a pattern with `*`, `?` or `{` is a glob on the path; any other is a part of the path. */
@@ -35,6 +35,8 @@ export function matchesSerial(file: string, patterns: string[]): boolean {
   return patterns.some((pattern) => (/[*?{]/.test(pattern) ? new Bun.Glob(pattern).match(path) || new Bun.Glob(pattern).match(path.split("/").pop() ?? path) : path.includes(pattern)));
 }
 
+const DEFAULT_ENV_NAMES = ["EXTKIT_CHROMIUM_BINARY", "EXTKIT_GECKO_BINARY", "EXTKIT_SAFARI_BINARY"];
+
 const IGNORED = new Set(["node_modules", "dist", ".extkit", ".git", ".extension", ".output", ".wxt", "coverage"]);
 
 /**
@@ -42,13 +44,15 @@ const IGNORED = new Set(["node_modules", "dist", ".extkit", ".git", ".extension"
  * when a file last passed, nothing that the test could have read (its own file, a helper, the extension's sources, the config, the lock file) has changed. It is not finer than that:
  * a change to any file in the project makes every file run again.
  */
-export async function projectFingerprint(root: string): Promise<string> {
+export async function projectFingerprint(root: string, extra: { include?: string[] | undefined; env?: Record<string, string | undefined> | undefined; envNames?: string[] | undefined } = {}): Promise<string> {
   const hasher = new Bun.CryptoHasher("sha1");
-  const walk = async (dir: string): Promise<void> => {
+  // What the environment says that changes what a test does (which browser binary) is part of the print, by name and value.
+  for (const name of extra.envNames ?? DEFAULT_ENV_NAMES) hasher.update(`env:${name}=${(extra.env ?? process.env)[name] ?? ""}\n`);
+  const walk = async (dir: string, forced = false): Promise<void> => {
     const entries = (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
       if (entry.isDirectory()) {
-        if (!IGNORED.has(entry.name)) await walk(join(dir, entry.name));
+        if (forced || !IGNORED.has(entry.name)) await walk(join(dir, entry.name), forced);
       } else if (entry.isFile()) {
         const path = join(dir, entry.name);
         const info = await stat(path);
@@ -59,6 +63,16 @@ export async function projectFingerprint(root: string): Promise<string> {
     }
   };
   await walk(root);
+  // Folders that are left out above (a build's output, `.output` or `dist`) count when the run asks for them: a different build of the same sources is then noticed.
+  for (const folder of extra.include ?? []) {
+    const path = join(root, folder);
+    if (!existsSync(path)) {
+      hasher.update(`missing:${folder}\n`);
+      continue;
+    }
+    hasher.update(`include:${folder}\n`);
+    await walk(path, true);
+  }
   return hasher.digest("hex");
 }
 
@@ -110,6 +124,16 @@ export interface RunTestFilesOptions {
   failed?: boolean | undefined;
   /** Skip a file that passed in the last run when nothing in the project has changed since. */
   skipUnchanged?: boolean | undefined;
+  /** Run every file once per browser (`EXTKIT_TEST_BROWSER` is set for each), all of them under the one limit of files at once. Each pair has its own state. */
+  browsers?: string[] | undefined;
+  /** Rerun the files that failed, alone, up to this many times (default 0). Only the last result of a file counts. */
+  retry?: number | undefined;
+  /** A name for this run that is part of the key of each result, so runs that differ in a way the project cannot show (a flag, an environment) do not share state. */
+  label?: string | undefined;
+  /** Folders (relative to `root`) that count in the fingerprint even though they are left out by default, such as `.output` or `dist`. */
+  fingerprintInclude?: string[] | undefined;
+  /** Names of environment variables whose values count in the fingerprint (on top of the browser binaries). */
+  fingerprintEnv?: string[] | undefined;
   env?: Record<string, string | undefined> | undefined;
   log?: ((line: string) => void) | undefined;
 }
@@ -117,9 +141,15 @@ export interface RunTestFilesOptions {
 export interface RunTestFilesResult {
   /** 0 when every file that ran passed. */
   code: number;
+  /** What ran, as `file` or, with several browsers, `file [browser]`. */
   ran: string[];
   failed: string[];
   skipped: string[];
+}
+
+/** The key of a result in the state: the file, the browser when there are several, and the label of the run. */
+export function jobKey(file: string, browser?: string, label?: string): string {
+  return `${file}${browser ? ` [${browser}]` : ""}${label ? ` #${label}` : ""}`;
 }
 
 async function runFile(root: string, file: string, extra: string[], env: Record<string, string | undefined>): Promise<{ code: number; output: string; ms: number }> {
@@ -136,40 +166,58 @@ export async function runTestFiles(options: RunTestFilesOptions): Promise<RunTes
   const max = Math.max(1, options.max ?? defaultMax(cpus().length || 1));
   const serial = options.serial ?? [];
   const env = { ...process.env, ...options.env };
-  const fingerprint = await projectFingerprint(root);
+  const browsers = options.browsers && options.browsers.length > 0 ? options.browsers : [undefined];
+  const fingerprint = await projectFingerprint(root, { include: options.fingerprintInclude, env, envNames: [...DEFAULT_ENV_NAMES, ...(options.fingerprintEnv ?? [])] });
   const state = await readRunState(root);
-  const { run, skipped } = selectFiles(options.files, state, fingerprint, options);
-  if (options.failed && run.length === 0) log(skipped.length === options.files.length && Object.values(state.files).every((f) => f.passed) ? "No file failed in the last run." : "No file to run.");
+  // One job per file and browser; the key is what the state is kept under.
+  interface Job { file: string; browser: string | undefined; key: string }
+  const jobs: Job[] = options.files.flatMap((file) => browsers.map((browser) => ({ file, browser, key: jobKey(file, browser, options.label) })));
+  const selected = selectFiles(jobs.map((j) => j.key), state, fingerprint, options);
+  const wanted = new Set(selected.run);
+  const skipped = selected.skipped;
+  if (options.failed && wanted.size === 0) log(Object.values(state.files).every((s) => s.passed) ? "No file failed in the last run." : "No file to run.");
   if (skipped.length > 0) log(`Skipped ${skipped.length} file${skipped.length === 1 ? "" : "s"}: ${options.failed ? "they did not fail last time" : "they passed and nothing in the project has changed since"}.`);
 
-  const queue = [...run];
-  const running = new Set<Promise<void>>();
+  let queue = jobs.filter((j) => wanted.has(j.key));
+  const isSerial = (job: Job) => matchesSerial(job.file, serial);
   const counts = { count: 0, serial: 0 };
-  const failed: string[] = [];
   const ran: string[] = [];
-  while (queue.length > 0 || running.size > 0) {
-    const at = nextFile(queue, (f) => matchesSerial(f, serial), counts, max, loadavg()[0] ?? 0, cpus().length || 1);
-    if (at >= 0) {
-      const file = queue.splice(at, 1)[0]!;
-      const isSerial = matchesSerial(file, serial);
-      counts.count++;
-      if (isSerial) counts.serial++;
-      const job: Promise<void> = runFile(root, file, extra, env).then((r) => {
-        running.delete(job);
-        counts.count--;
-        if (isSerial) counts.serial--;
-        ran.push(file);
-        if (r.code !== 0) failed.push(file);
-        state.files[file] = { passed: r.code === 0, fingerprint, at: new Date().toISOString() };
-        log(`\n=== ${r.code === 0 ? "pass" : "FAIL"} ${file} (${(r.ms / 1000).toFixed(1)} s)`);
-        log(r.code === 0 ? r.output.split("\n").filter((l) => /^ *\d+ (pass|fail|skip)/.test(l)).join("\n") : r.output);
-      });
-      running.add(job);
-      // The load average moves slowly; leave it a moment to show the file just started before looking again.
-      await Bun.sleep(1500);
-      continue;
+  const runQueue = async (): Promise<string[]> => {
+    const lost: string[] = [];
+    const running = new Set<Promise<void>>();
+    while (queue.length > 0 || running.size > 0) {
+      const at = nextFile(queue, isSerial, counts, max, loadavg()[0] ?? 0, cpus().length || 1);
+      if (at >= 0) {
+        const job = queue.splice(at, 1)[0]!;
+        const serialJob = isSerial(job);
+        counts.count++;
+        if (serialJob) counts.serial++;
+        const jobEnv = job.browser ? { ...env, EXTKIT_TEST_BROWSER: job.browser } : env;
+        const running1: Promise<void> = runFile(root, job.file, extra, jobEnv).then((r) => {
+          running.delete(running1);
+          counts.count--;
+          if (serialJob) counts.serial--;
+          if (!ran.includes(job.key)) ran.push(job.key);
+          if (r.code !== 0) lost.push(job.key);
+          state.files[job.key] = { passed: r.code === 0, fingerprint, at: new Date().toISOString() };
+          log(`\n=== ${r.code === 0 ? "pass" : "FAIL"} ${job.key} (${(r.ms / 1000).toFixed(1)} s)`);
+          log(r.code === 0 ? r.output.split("\n").filter((l) => /^ *\d+ (pass|fail|skip)/.test(l)).join("\n") : r.output);
+        });
+        running.add(running1);
+        // The load average moves slowly; leave it a moment to show the file just started before looking again.
+        await Bun.sleep(1500);
+        continue;
+      }
+      await Promise.race([...running, Bun.sleep(500)]);
     }
-    await Promise.race([...running, Bun.sleep(500)]);
+    return lost;
+  };
+  let failed = await runQueue();
+  for (let attempt = 1; attempt <= (options.retry ?? 0) && failed.length > 0; attempt++) {
+    log(`\nRunning ${failed.length} failed file${failed.length === 1 ? "" : "s"} again (${attempt} of ${options.retry}).`);
+    const again = new Set(failed);
+    queue = jobs.filter((j) => again.has(j.key));
+    failed = await runQueue();
   }
   if (ran.length > 0) await writeRunState(root, state);
   log(`\n${ran.length - failed.length} of ${ran.length} files passed${skipped.length ? `, ${skipped.length} skipped` : ""}, up to ${max} at a time.`);

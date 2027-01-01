@@ -284,6 +284,13 @@ extkit test --failed                                      # only the files that 
 extkit test --changed                                     # skip the files that passed when nothing in the project has changed since
 ```
 
+```bash
+extkit test --parallel --browsers chrome,firefox --retry 1   # each file once per browser, one limit for all, failed ones again alone
+extkit test --changed --browsers chrome,firefox --fingerprint .output --fingerprint-env MY_FLAG
+```
+
+`--browsers` runs every file once per browser (`EXTKIT_TEST_BROWSER` is set for each), under the one limit of files at once, and each file-and-browser pair has its own result (`test/a.test.ts [firefox]`), so a pass in Chrome never skips Firefox. `--retry N` runs the files that failed again, alone, up to N times, and only the last result counts. `--label NAME` is added to the key of every result, for runs that differ in a way the project cannot show. For `--changed`, the values of `EXTKIT_CHROMIUM_BINARY`, `EXTKIT_GECKO_BINARY` and `EXTKIT_SAFARI_BINARY` are part of the fingerprint, `--fingerprint-env NAME` adds more, and `--fingerprint DIR` counts a folder that is left out by default (`.output`, `dist`), so a different build of the same sources is noticed. Leave a folder out if your tests write into it, or every run will look changed.
+
 `--serial` takes a part of the path or a glob and can be repeated. The result of each file is kept in `.extkit/test-runs.json`. `--changed` is coarse on purpose: it hashes every file of the project except `node_modules`, `dist`, `.extkit`, `.git` and the like, so any change to any file runs everything again, and it never skips a file because of a guess about what it imports.
 
 ### Narrow widths in Firefox

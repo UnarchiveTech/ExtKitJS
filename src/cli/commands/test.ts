@@ -20,6 +20,11 @@ export async function runTest(ctx: CliContext): Promise<void> {
   let failedOnly = false;
   let skipUnchanged = false;
   let jobs: number | undefined;
+  let browsersList: string[] | undefined;
+  let retry: number | undefined;
+  let label: string | undefined;
+  const fingerprintInclude: string[] = [];
+  const fingerprintEnv: string[] = [];
   const serial: string[] = [];
   const parallelFiles: string[] = [];
   let afterDash = false;
@@ -39,6 +44,26 @@ export async function runTest(ctx: CliContext): Promise<void> {
       jobs = Number(rest[++i]);
     } else if (arg.startsWith("--jobs=")) {
       jobs = Number(arg.slice("--jobs=".length));
+    } else if (arg === "--browsers" && rest[i + 1]) {
+      browsersList = rest[++i]!.split(",").map((b) => b.trim()).filter(Boolean);
+    } else if (arg.startsWith("--browsers=")) {
+      browsersList = arg.slice("--browsers=".length).split(",").map((b) => b.trim()).filter(Boolean);
+    } else if (arg === "--retry" && rest[i + 1]) {
+      retry = Number(rest[++i]);
+    } else if (arg.startsWith("--retry=")) {
+      retry = Number(arg.slice("--retry=".length));
+    } else if (arg === "--label" && rest[i + 1]) {
+      label = rest[++i];
+    } else if (arg.startsWith("--label=")) {
+      label = arg.slice("--label=".length);
+    } else if (arg === "--fingerprint" && rest[i + 1]) {
+      fingerprintInclude.push(rest[++i]!);
+    } else if (arg.startsWith("--fingerprint=")) {
+      fingerprintInclude.push(arg.slice("--fingerprint=".length));
+    } else if (arg === "--fingerprint-env" && rest[i + 1]) {
+      fingerprintEnv.push(rest[++i]!);
+    } else if (arg.startsWith("--fingerprint-env=")) {
+      fingerprintEnv.push(arg.slice("--fingerprint-env=".length));
     } else if (arg === "--serial" && rest[i + 1]) {
       serial.push(rest[++i]!);
     } else if (arg.startsWith("--serial=")) {
@@ -71,6 +96,7 @@ export async function runTest(ctx: CliContext): Promise<void> {
   };
   if (parallel) {
     if (jobs !== undefined && !(Number.isInteger(jobs) && jobs > 0)) throw new Error("--jobs takes a whole number of at least 1.");
+    if (retry !== undefined && !(Number.isInteger(retry) && retry >= 0)) throw new Error("--retry takes a whole number, 0 or more.");
     // Words that are a file or a folder are used as they are; a glob or a part of a path picks from the test files of the project.
     const all = await findTestFiles(testCwd);
     let files = all;
@@ -85,7 +111,7 @@ export async function runTest(ctx: CliContext): Promise<void> {
       files = all.filter((file) => chosen.has(file));
     }
     if (files.length === 0) throw new Error(`No test file in ${testCwd}.`);
-    const result = await runTestFiles({ root: testCwd, files, extra: bunTestArgs, max: jobs ?? defaultMax(cpus().length || 1), serial, failed: failedOnly, skipUnchanged, env });
+    const result = await runTestFiles({ root: testCwd, files, extra: bunTestArgs, max: jobs ?? defaultMax(cpus().length || 1), serial, failed: failedOnly, skipUnchanged, browsers: browsersList, retry, label, fingerprintInclude, fingerprintEnv, env });
     process.exit(result.code);
   }
   const testGlob = new Bun.Glob("**/*.{test,spec}.{ts,tsx,js,jsx,mts,mjs}");

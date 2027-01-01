@@ -94,3 +94,43 @@ test("files run as their own bun test; --failed reruns only the one that failed;
   const afterChange = await runTestFiles({ root, files: ["ok.test.ts", "bad.test.ts"], skipUnchanged: true, log });
   expect(afterChange.ran.sort()).toEqual(["bad.test.ts", "ok.test.ts"]);
 }, 60_000);
+
+test("the fingerprint counts an included folder and the named environment values", async () => {
+  await writeFile(join(root, "a.ts"), "1");
+  await mkdir(join(root, ".output"), { recursive: true });
+  await writeFile(join(root, ".output", "bundle.js"), "one");
+  const plain = await projectFingerprint(root);
+  expect(await projectFingerprint(root, { include: [".output"] })).not.toBe(plain);
+  const built = await projectFingerprint(root, { include: [".output"] });
+  await writeFile(join(root, ".output", "bundle.js"), "two");
+  expect(await projectFingerprint(root)).toBe(plain); // left out by default
+  expect(await projectFingerprint(root, { include: [".output"] })).not.toBe(built);
+  const env = await projectFingerprint(root, { env: { EXTKIT_GECKO_BINARY: "/a" } });
+  expect(await projectFingerprint(root, { env: { EXTKIT_GECKO_BINARY: "/b" } })).not.toBe(env);
+  expect(await projectFingerprint(root, { env: { MY_FLAG: "1" }, envNames: ["MY_FLAG"] })).not.toBe(await projectFingerprint(root, { env: { MY_FLAG: "2" }, envNames: ["MY_FLAG"] }));
+});
+
+test("each file runs once per browser with the browser set, and a pass in one does not skip the other", async () => {
+  await writeFile(join(root, "b.test.ts"), `import { test, expect } from "bun:test"; test("b", () => expect(process.env.EXTKIT_TEST_BROWSER).not.toBe("firefox"));\n`);
+  const log = () => undefined;
+  const first = await runTestFiles({ root, files: ["b.test.ts"], browsers: ["chrome", "firefox"], max: 2, log });
+  expect(first.ran.sort()).toEqual(["b.test.ts [chrome]", "b.test.ts [firefox]"]);
+  expect(first.failed).toEqual(["b.test.ts [firefox]"]);
+  const changed = await runTestFiles({ root, files: ["b.test.ts"], browsers: ["chrome", "firefox"], skipUnchanged: true, log });
+  expect(changed.skipped).toEqual(["b.test.ts [chrome]"]);
+  expect(changed.ran).toEqual(["b.test.ts [firefox]"]);
+  const labelled = await runTestFiles({ root, files: ["b.test.ts"], browsers: ["chrome"], skipUnchanged: true, label: "other", log });
+  expect(labelled.ran).toEqual(["b.test.ts [chrome] #other"]); // another label, another state
+}, 60_000);
+
+test("failed files run again alone, and only the last result counts", async () => {
+  await writeFile(join(root, "flaky.test.ts"), `import { test, expect } from "bun:test"; import { existsSync, writeFileSync } from "node:fs";
+test("flaky", () => { const m = "seen"; if (!existsSync(m)) { writeFileSync(m, "1"); throw new Error("first time"); } expect(1).toBe(1); });\n`);
+  await writeFile(join(root, "ok.test.ts"), `import { test, expect } from "bun:test"; test("ok", () => expect(1).toBe(1));\n`);
+  const lines: string[] = [];
+  const res = await runTestFiles({ root, files: ["flaky.test.ts", "ok.test.ts"], max: 2, retry: 1, log: (l) => void lines.push(l) });
+  expect(res.code).toBe(0);
+  expect(res.failed).toEqual([]);
+  expect(lines.join("\n")).toContain("Running 1 failed file again (1 of 1)");
+  expect((await readRunState(root)).files["flaky.test.ts"]?.passed).toBe(true);
+}, 60_000);
