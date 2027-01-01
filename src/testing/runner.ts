@@ -11,7 +11,8 @@ import { deserializeBidiValue, deserializeCdpResult, type BidiRemoteValue } from
 import { ChromeNetworkMocker } from "./chrome-network";
 import { FirefoxBackgroundMocker } from "./firefox-background-network";
 import { FirefoxNetworkMocker } from "./firefox-network";
-import { RouteTable, type RouteHandle, type RouteHandler, type RoutePattern } from "./network-routes";
+import { buildResponse, matcher, RouteTable, type RouteHandle, type RouteHandler, type RoutePattern, type RouteRequest, type RouteResponse } from "./network-routes";
+import { FileOverrides, listFiles } from "./file-overrides";
 import { inBackground } from "./firefox-background";
 import { BACKGROUND_READY_EXPRESSION, declaresBackgroundPage, startBidiSession, waitForBackground, waitForExtensionUuid } from "./firefox-ready";
 import { createPageActions, FILE_INPUT_MARK, markFileInput, runPageAction, type PageActionOptions, type PageTarget, type TestPageActions } from "./page-actions";
@@ -885,12 +886,47 @@ async function launchTestExtensionInner(
     mockerOn = undefined;
     await mocker?.disable();
   };
+  // Firefox: the extension's own files cannot be watched or answered per request, so a route that names them replaces the files in the build folder (see file-overrides.ts).
+  const fileOverrides = targetBrowser === "firefox" ? new FileOverrides(build.outDir) : undefined;
+  openCleanups.push(() => fileOverrides?.restoreAll());
+  const overrideExtensionFiles = async (pattern: RoutePattern, handler: RouteHandler, named: string): Promise<Array<() => Promise<void>>> => {
+    if (!fileOverrides) return [];
+    // A glob must name the extension's address to touch its files (`*` alone is for web requests); a RegExp is tested against the full address, as for any route.
+    const spec = typeof pattern === "string" || pattern instanceof RegExp ? { url: pattern } : pattern;
+    const byName = typeof spec.url === "string" ? spec.url.startsWith("moz-extension:") : true;
+    if (!byName) return [];
+    const uuid = launched.extensionUuid;
+    if (!uuid) throw new Error("[extkit test] Firefox has not told the test the address of the extension, so its files cannot be routed.");
+    const matches = matcher(pattern);
+    const undo: Array<() => Promise<void>> = [];
+    let found = 0;
+    for (const rel of listFiles(build.outDir)) {
+      if (rel === "manifest.json" || rel === TEST_BRIDGE_PAGE) continue;
+      const url = `moz-extension://${uuid}/${rel}`;
+      const request: RouteRequest = { url, method: "GET", headers: {} };
+      if (!matches(request)) continue;
+      found++;
+      const result = typeof handler === "function" ? await handler(request) : handler;
+      if (result === undefined || result === "continue") continue;
+      const gone = result === "abort" || (typeof result === "object" && "abort" in result) || ((result as RouteResponse).status ?? 200) >= 400;
+      undo.push(await fileOverrides.apply(rel, gone ? null : buildResponse(result as RouteResponse).body));
+    }
+    if (found === 0 && named.startsWith("moz-extension:")) {
+      throw new Error(`[extkit test] No file of the extension matches ${named}. The files are the ones in ${build.outDir}, at moz-extension://${uuid}/<path>.`);
+    }
+    return undo;
+  };
   const route = async (pattern: RoutePattern, handler: RouteHandler): Promise<RouteHandle> => {
     const named = typeof pattern === "string" ? pattern : pattern instanceof RegExp ? "" : typeof pattern.url === "string" ? pattern.url : "";
+    const undoFiles = await overrideExtensionFiles(pattern, handler, named);
+    // A glob that names the extension only has files to answer: there is nothing to intercept on the network.
     if (targetBrowser === "firefox" && named.startsWith("moz-extension:")) {
-      throw new Error(
-        `[extkit test] Firefox does not report requests for the extension's own files (${named}) to WebDriver BiDi, so a route cannot see or answer them. Route a web address instead, or test the file in Chrome.`,
-      );
+      return {
+        requests: [],
+        unroute: () => {
+          for (const undo of undoFiles) void undo();
+        },
+      };
     }
     const handle = routes.add(pattern, handler);
     try {
@@ -903,12 +939,14 @@ async function launchTestExtensionInner(
       requests: handle.requests,
       unroute: () => {
         handle.unroute();
+        for (const undo of undoFiles) void undo();
         if (routes.size === 0) void turnOff();
       },
     };
   };
   const unrouteAll = async () => {
     routes.clear();
+    await fileOverrides?.restoreAll();
     await turnOff();
   };
   openCleanups.push(async () => {

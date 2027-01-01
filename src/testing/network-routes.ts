@@ -74,7 +74,7 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp("^" + glob.replace(GLOB_SPECIALS, "\\$&").replace(/\*/g, ".*") + "$", "s");
 }
 
-function matcher(pattern: RoutePattern): (request: RouteRequest) => boolean {
+export function matcher(pattern: RoutePattern): (request: RouteRequest) => boolean {
   const spec = typeof pattern === "string" || pattern instanceof RegExp ? { url: pattern } : pattern;
   const urlTest = typeof spec.url === "string" ? globToRegExp(spec.url) : spec.url;
   const method = "method" in spec && spec.method ? spec.method.toUpperCase() : undefined;

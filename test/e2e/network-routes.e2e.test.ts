@@ -190,3 +190,38 @@ firefox("Firefox: ext.route answers requests of pages", async () => {
     await ext?.close();
   }
 }, 120_000);
+
+(enabled && findBrowserExecutable("firefox") ? test : test.skip)("firefox: a route on the extension's own files replaces them until it is removed", async () => {
+  const root = await project();
+  await Bun.write(join(root, "public", "chunks", "a.js"), `window.__chunk = "original";\n`);
+  await Bun.write(join(root, "public", "host.html"), `<!doctype html><title>host</title><script src="chunks/a.js"></script>`);
+  const ext = await launchTestExtension({ rootDir: root, browser: "firefox", headless: true });
+  try {
+    const page = await ext.openPage("host.html");
+    const chunk = () => page.evaluate<string | undefined>(() => (window as unknown as { __chunk?: string }).__chunk);
+    expect(await chunk()).toBe("original");
+
+    const answered = await ext.route("moz-extension://*/chunks/*.js", { body: `window.__chunk = "mocked";` });
+    await page.reload();
+    expect(await chunk()).toBe("mocked");
+    expect(answered.requests).toEqual([]); // Firefox does not tell a test about these requests
+
+    const blocked = await ext.route(/chunks\/a\.js$/, "abort");
+    await page.reload();
+    expect(await chunk()).toBeUndefined();
+    blocked.unroute();
+    await page.reload();
+    expect(await chunk()).toBe("mocked"); // the route below is back
+
+    answered.unroute();
+    await page.reload();
+    expect(await chunk()).toBe("original");
+
+    await expect(ext.route("moz-extension://*/chunks/nothing.js", { body: "x" })).rejects.toThrow("No file of the extension matches");
+    await ext.route("moz-extension://*/chunks/a.js", { body: `window.__chunk = "left on";` });
+  } finally {
+    await ext.close();
+  }
+  // Closing puts the file back in the build folder.
+  expect(await Bun.file(join(root, "dist", "firefox-mv3", "chunks", "a.js")).text().catch(() => "n/a")).not.toContain("left on");
+}, 120_000);
