@@ -26,6 +26,13 @@ Bun.serve({
     if (url.pathname === "/session/S1/title") return reply("A title");
     if (url.pathname === "/session/S1/screenshot") return reply("cG5n");
     if (url.pathname === "/session/S1/execute/sync") return reply(++scriptCalls > readyAfter);
+    if (url.pathname === "/session/S1/execute/async") {
+      // Runs the script as the browser would, with the arguments and then the callback: enough for expressions, not for a page (there is none).
+      const { script, args } = body as { script: string; args: unknown[] };
+      const value = await new Promise((resolve) => new Function(script)(...args, resolve));
+      return reply(value);
+    }
+    if (url.pathname === "/session/S1/actions") return reply(null);
     if (req.method === "DELETE") return reply(null);
     return new Response(JSON.stringify({ value: { error: "unknown command", message: url.pathname } }), { status: 404 });
   },

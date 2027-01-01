@@ -130,3 +130,17 @@ test("the instructions name the site, and a page that is not an address still gi
   expect(accessInstructions("https://app.example.com/x")).toContain("on app.example.com");
   expect(accessInstructions("not a url")).toContain("on not a url");
 });
+
+macOnly("the handle has a page with the shared actions, and it runs scripts through the driver", async () => {
+  const { dir, driver, log } = await setup();
+  const safari = await launchSafariExtension({ rootDir: dir, safaridriverPath: driver, extkitCommand: CLI, attended: false });
+  try {
+    expect(await safari.page.evaluate("6 * 7")).toBe(42);
+    await safari.page.keyboard.press("Enter");
+    const lines = (await readFile(log, "utf8")).split("\n");
+    expect(lines.some((l) => l.startsWith("POST /session/S1/execute/async"))).toBe(true);
+    expect(lines.some((l) => l.startsWith("POST /session/S1/actions"))).toBe(true);
+  } finally {
+    await safari.close();
+  }
+});

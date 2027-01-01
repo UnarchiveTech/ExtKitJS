@@ -1,6 +1,8 @@
 // Moving a test page to another address or document, and waiting until the new document is there. Done from inside the page (`location`), so it is the
 // same in Chrome and Firefox: the old document is marked, and the move is over when a document without the mark answers.
 
+import { sleep } from "./sleep";
+
 type Evaluate = <T>(fn: string | ((...args: never[]) => T), ...args: unknown[]) => Promise<T>;
 
 export interface NavigationOptions {
@@ -34,7 +36,7 @@ export function createNavigation(evaluate: Evaluate, resolve: (urlOrPage: string
     const deadline = Date.now() + timeoutMs;
     while (!(await done())) {
       if (Date.now() >= deadline) throw new Error(`[extkit test] ${what} did not finish within ${timeoutMs} ms.`);
-      await Bun.sleep(50);
+      await sleep(50);
     }
   };
   const move = async (code: string, what: string, timeoutMs: number) => {
@@ -77,7 +79,7 @@ export function createNavigation(evaluate: Evaluate, resolve: (urlOrPage: string
         last = await read().catch(() => last);
         if (last && matches(last)) return last;
         if (Date.now() >= deadline) throw new Error(`[extkit test] The page's address is ${last || "unknown"}, and it never matched ${String(url)} within ${timeoutMs} ms.`);
-        await Bun.sleep(50);
+        await sleep(50);
       }
     },
   };

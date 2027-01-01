@@ -40,6 +40,7 @@ export type PageTarget =
     };
 
 import { createExpect, type PageAssertions, type PageExpectOptions } from "./page-expect";
+import { sleep } from "./sleep";
 import type { TestKeyboard, TestMouse } from "./real-input";
 
 export interface PageActionOptions {
@@ -716,7 +717,7 @@ export function createPageActions(
           // A choice between several elements, or a wrong kind of element, will not change by waiting.
           const final = error instanceof Error && /found \d+ elements|not a |is a </.test(error.message);
           if (final || Date.now() >= deadline) throw error instanceof Error ? new Error(error.message.replace(/ within 0 ms\.| after 0 ms\./, ` within ${timeoutMs} ms.`)) : error;
-          await Bun.sleep(100);
+          await sleep(100);
         }
       }
     }

@@ -2,6 +2,7 @@
 // and `value`. The page answers one `inspect` call per try (see `runPageAction`); the comparing is done here.
 
 import type { InspectedTarget, PageTarget } from "./page-actions";
+import { sleep } from "./sleep";
 
 type Matcher = string | RegExp;
 
@@ -73,7 +74,7 @@ export function createExpect(inspect: Inspect, describeTarget: (target: PageTarg
           if (Date.now() >= deadline) {
             throw new Error(`[extkit test] Expected ${describeTarget(target)} ${negate ? "not " : ""}${expectation}, but ${negate ? "it did" : `it was ${last}`} (after ${timeoutMs} ms).`);
           }
-          await Bun.sleep(50);
+          await sleep(50);
         }
       };
       const first = (seen: InspectedTarget) => seen.items[0]!;

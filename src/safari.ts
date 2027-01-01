@@ -11,7 +11,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
+import { createSafariPage, type SafariPage } from "./safari-page";
 import { buildForBrowser } from "./util/chrome-launch";
+
+export type { SafariPage } from "./safari-page";
 
 export interface SafariExtensionOptions {
   /** Project folder. Default: `EXTKIT_ROOT_DIR` or the current folder. */
@@ -61,6 +64,11 @@ export interface SafariExtension {
   url(): Promise<string>;
   /** A PNG of the page, as base64. */
   screenshot(): Promise<string>;
+  /**
+   * The page of the automation window, with the actions of a page from `launchTestExtension` in Chrome and Firefox: `click`, `fill`, `press`, `text`, `expect(...)`, the real `mouse`
+   * and `keyboard`, `goto`, `reload`, `evaluate`, `screenshot`. Not here: request routes, page events, a fake clock (Safari offers no protocol for them).
+   */
+  page: SafariPage;
   /**
    * Opens `url` and waits until `ready` is true. When it is not (the extension has no access to the site yet), the instructions for the
    * person at the machine are printed once and the page is looked at again every second until the person has done it, or the timeout.
@@ -203,6 +211,7 @@ export async function launchSafariExtension(options: SafariExtensionOptions = {}
       sessionId: id,
       navigate: async (url) => void (await http.request("POST", `/session/${id}/url`, { url })),
       execute,
+      page: createSafariPage((method, path, body, timeoutMs) => http.request(method, `/session/${id}${path}`, body, timeoutMs)),
       title: () => http.request<string>("GET", `/session/${id}/title`),
       url: () => http.request<string>("GET", `/session/${id}/url`),
       screenshot: () => http.request<string>("GET", `/session/${id}/screenshot`),

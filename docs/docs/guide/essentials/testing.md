@@ -689,6 +689,18 @@ expect(await safari.execute("return document.title")).toBe("My page");
 await safari.close();                                    // ends the session, stops the driver, quits the Safari window
 ```
 
+### The same page actions as in Chrome and Firefox
+
+`safari.page` has the actions of a page from `launchTestExtension`: `click`, `fill`, `press`, `focus`, `select`, `check`, `text`, `value`, `find`, `count`, `waitFor`, `expect(...)`, `frame`, the real `mouse` and `keyboard` (WebDriver Actions), `goto` (a full address), `reload`, `goBack`, `goForward`, `waitForURL`, `evaluate` and `screenshot`. The actions are the same function that runs inside the page in the other browsers, so a target such as `{ role: "button", name: "Save" }` means the same thing.
+
+```ts
+await safari.waitForAccess({ url: "http://127.0.0.1:4000/", ready: "document.documentElement.dataset.cs === 'ran'" });
+await safari.page.click({ role: "button", name: "Save" });
+await safari.page.expect("#status").toHaveText("Saved");
+```
+
+The way in is `launchSafariExtension` and `safari.page`, not `launchTestExtension` and `openPage`, so a test file that runs on all three browsers needs a small switch at the top that picks the page. What is not in Safari: `ext.route`, page events (console, errors), the fake clock, init scripts, downloads, storage and permissions helpers, `pierce`, full-page screenshots, and the extension's own pages by name (`"popup"`), because Safari gives the extension a new address in every session. This part is tested against a stand-in for `safaridriver`; it has not been run in a real Safari yet, so the real pointer and keyboard in particular are unconfirmed.
+
 **One step needs a person.** Safari asks for the extension's access to a website in its own window, and a test cannot answer (browsers are not scripted that way, and Safari keeps the answer for the extension's id, which is new in every session). So `waitForAccess` opens the page, and when the extension is not working on it yet, it **prints what to do in Safari and waits**:
 
 ```text
@@ -707,6 +719,11 @@ It looks at the page every second, loads it again now and then, and carries on a
 **Status: unproven.** We ran this on Safari 27.3 three times. The install works and the printed text appears, but nobody has yet got the extension working on a page: in the automation window the toolbar button with the puzzle piece and a warning sign opens only Safari's automation menu (Continue, Stop, Turn Off Automation), and the page loaded without the content script running. Whether the extension can be switched on from Safari > Settings > Extensions for an automation session is not confirmed, so `waitForAccess` may never succeed. Until someone confirms a way, use this helper to check that an extension installs, not to test what it does.
 
 What it does and does not give you: `navigate`, `execute`, `title`, `url` and `screenshot` on the page; the driver's address and session id for a WebDriver client of your own. It does **not** open the extension's own pages (popup, options): Safari's address for them has an id that `safaridriver` does not return. A content script can read it (`browser.runtime.getURL("")`), and that is how a test can reach them once it has access. There is no network mocking in Safari. Only the install, the printed steps and the closing were run for real; the wording of the steps in Safari's own window has not been confirmed by someone clicking through it, so tell us where it differs.
+
+### WebDriver BiDi in Safari is not usable yet
+
+`safaridriver` in Safari 27.3 has a `--bidi` option, and the helper does not use it: it drives Safari with classic WebDriver, which is what installs the extension, runs scripts and takes screenshots. The BiDi side was tried on 1 January 2027 (macOS, Safari 27.3). A session made over HTTP cannot be reached from the BiDi address (`invalid session id`). A session made by BiDi itself (`session.new`) answers `session.new`, `session.subscribe`, `session.end` and, in some runs, `browsingContext.getTree`, and then sends no reply at all to `script.evaluate`, `browsingContext.navigate`, a screenshot, input, `network.addIntercept`, `webExtension.install` or even a command that does not exist. Safari reports `safari:experimentalWebSocketUrl: false`, so it is an unfinished feature in that release. Until that changes, Safari has no request mocking (`ext.route`), no shared real-input backend and no page events as Chrome and Firefox have, and extkit does not try to use BiDi there. This page is checked again with each new Safari release.
+
 
 ## Testing a Svelte UI
 

@@ -2,7 +2,7 @@
 
 Chrome, Firefox and Safari each have an MCP server that lets an AI agent drive a real browser: open pages, read the console and network, take screenshots. They work next to ExtKit's own [MCP server](/guide/essentials/mcp-server). ExtKit builds the extension; the browser server loads it and shows what happened.
 
-This page is what was tried with ExtKit, not a promise about every version. Checked on 23 December 2026 with Chrome DevTools MCP 1.17.0, Firefox MCP 0.11.2 (`@mozilla/firefox-devtools-mcp`) and the server in Safari 27.3.
+This page is what was tried with ExtKit, not a promise about every version. Checked on 23 December 2026 with Chrome DevTools MCP 1.17.0, Firefox MCP 0.11.2 (`@mozilla/firefox-devtools-mcp`) and the server in Safari 27.3 (the Safari tools were tried again on 1 January 2027).
 
 | Browser | Server | Loads your extension | Reload after a rebuild |
 | --- | --- | --- | --- |
@@ -118,6 +118,29 @@ Safari 27 and later has a server built in. Turn it on under **Safari → Setting
 ```
 
 It offers 17 tools for tabs, page content, the console, the network, screenshots and running JavaScript. None of them loads or inspects a Safari web extension. A Safari extension still goes through the Xcode converter first; see [Safari](/guide/essentials/safari). Use this server to test the pages your extension talks to.
+
+All 17 were called in a real Safari 27.3 session on 1 January 2027 (macOS), against a small local page, and worked as described here. Most answer in under 2 seconds; `get_network_request` took about 5.
+
+| Tool | Use |
+| --- | --- |
+| `list_tabs`, `create_tab`, `switch_tab`, `close_tab` | Tabs by handle (`page-<uuid>`; use the whole handle). `create_tab` and `switch_tab` make that tab the one that the other tools act on. `list_tabs` starts empty and shows every tab as `active: false`. |
+| `navigate_to_url` | Opens the address (it makes the first tab by itself), waits for the load and returns the page content. |
+| `wait_for_navigation`, `page_info` | `wait_for_navigation` waits for a load (30 s by default) and returns the final URL and title; it waits only for a load that has already started, so called before the load begins it returns at once. `page_info` gives the current URL and title. |
+| `get_page_content` | Reads the page with WebKit's text extraction. The default `textTree` format lists what can be acted on with a number: `input uid=60 label=Name`, `button uid=61 'Load data'`. Also `markdown`, `text`, `json`, `html`, `plainText`; `region: "entire_page"` for more than the visible part. |
+| `page_interactions` | A batch of `click`, `type` (`replaceAll`, `pressReturn`), `keyPress`, `scroll`, `selectText`, `selectMenuItem`, `hover`, `highlightText`. Each step targets a `node` (a UID), a `text` to find on the page, or a `point`. Answers with a diff of what changed. |
+| `evaluate_javascript` | Runs a function body in the page; `return` the value. `$uid(60)` is the element with that UID. |
+| `list_network_requests`, `get_network_request` | Requests with method, status, type, size and who started them; filter by method, status range and part of the URL. The detail call adds request and response headers and a text response body. |
+| `browser_console_messages` | The console since the page loaded, until cleared (it clears by default). |
+| `browser_dialogs` | `list` shows the open dialog's message, `respond` accepts it (`inputText` answers a `prompt`), `dismiss` cancels it. An open dialog blocks the page's scripts, so open one from a timer or a click, not in the script that you are running. |
+| `screenshot` | Saves a PNG (`savePath`, `full_page`) and returns the path. Its `node` option does nothing yet. |
+| `set_viewport_size`, `set_emulated_media` | Window size; `print` or `screen` media (empty clears it). |
+
+Things to know:
+
+- **The network log starts at your first `list_network_requests`, and it needs a tab.** Called with no tab open it fails with "No active browsing context". Requests made before that call are not in it. Open a tab, then call it once before you load or click anything whose requests you want to see (tried: a fetch made after the first call was listed; the same fetch with no call before it was not).
+- **UIDs change.** They are numbered for each page load and each session (62 in one run, 60 in the next), so read them from `get_page_content` each time; a UID from an earlier read fails with "stale uid".
+- **It cannot mock or change requests**, and it cannot tell which tab is in front.
+- It needs **Allow remote automation and external agents** on. Started from a tool that runs in a sandbox, Safari did not answer the request for a session (the same server worked from a Terminal window); the cause was not pinned down, so start it from your own Terminal or an MCP client that runs in your desktop session.
 
 ## Keep it safe
 
