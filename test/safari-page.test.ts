@@ -44,28 +44,36 @@ test("evaluate throws what the page's code threw, whether at once or later", asy
   expect(await page.evaluate("({ value: 1 })")).toEqual({ value: 1 });
 });
 
+test("evaluate runs a list of statements when the text is not one expression", async () => {
+  const { request } = fakeSession();
+  const page = createSafariPage(request);
+  expect(await page.evaluate("globalThis.__safariPageTry = 1; globalThis.__safariPageTry += 1")).toBeNull();
+  expect((globalThis as { __safariPageTry?: number }).__safariPageTry).toBe(2);
+  // A function is never tried twice, and a real error in an expression is not turned into something else.
+  await expect(page.evaluate("nothingIsDefinedHere")).rejects.toThrow();
+});
+
 test("the real mouse sends WebDriver pointer actions", async () => {
   const { request, sent } = fakeSession();
   const page = createSafariPage(request);
   await page.mouse.click(10.4, 20.6);
-  const click = sent.find((s) => s.path === "/actions")!.body as { actions: Array<{ type: string; parameters: unknown; actions: Array<{ type: string; x?: number; y?: number }> }> };
+  const click = sent.find((s) => s.method === "POST" && s.path === "/actions")!.body as { actions: Array<{ type: string; parameters: unknown; actions: Array<{ type: string; x?: number; y?: number }> }> };
   expect(click.actions[0]?.type).toBe("pointer");
   expect(click.actions[0]?.parameters).toEqual({ pointerType: "mouse" });
   expect(click.actions[0]?.actions.map((a) => a.type)).toEqual(["pointerMove", "pointerDown", "pointerUp"]);
   expect(click.actions[0]?.actions[0]).toMatchObject({ x: 10, y: 21 });
 });
 
-test("the real keyboard sends WebDriver key actions, with the code of a named key", async () => {
+test("the real keyboard sends WebDriver key actions, Enter as the Return code that Safari acts on", async () => {
   const { request, sent } = fakeSession();
   const page = createSafariPage(request);
   await page.keyboard.press("Enter");
   await page.keyboard.type("a");
-  const keys = sent.filter((s) => s.path === "/actions").map((s) => (s.body as { actions: Array<{ type: string; actions: Array<{ type: string; value: string }> }> }).actions[0]!.actions[0]!);
-  expect(keys).toEqual([
-    { type: "keyDown", value: "\uE007" },
-    { type: "keyUp", value: "\uE007" },
-    { type: "keyDown", value: "a" },
-    { type: "keyUp", value: "a" },
+  const calls = sent.filter((s) => s.method === "POST" && s.path === "/actions").map((s) => (s.body as { actions: Array<{ actions: Array<{ type: string; value: string }> }> }).actions[0]!.actions);
+  expect(calls).toEqual([
+    [{ type: "keyDown", value: "\uE006" }, { type: "keyUp", value: "\uE006" }],
+    [{ type: "keyDown", value: "a" }],
+    [{ type: "keyUp", value: "a" }],
   ]);
 });
 
@@ -88,4 +96,19 @@ test("a screenshot is the PNG that the driver sent, written to a file on request
     await rm(dir, { recursive: true, force: true });
   }
   await expect(page.screenshot({ fullPage: true })).rejects.toThrow("full-page");
+});
+
+test("a key combination is one call, so Safari releases its modifier", async () => {
+  const { request, sent } = fakeSession();
+  const page = createSafariPage(request);
+  await page.keyboard.press("Shift+A");
+  const calls = sent.filter((s) => s.path === "/actions");
+  expect(calls.map((c) => c.method)).toEqual(["POST"]);
+  const sequence = (calls[0]!.body as { actions: Array<{ actions: Array<{ type: string; value: string }> }> }).actions[0]!.actions;
+  expect(sequence).toEqual([
+    { type: "keyDown", value: "\uE008" },
+    { type: "keyDown", value: "A" },
+    { type: "keyUp", value: "A" },
+    { type: "keyUp", value: "\uE008" },
+  ]);
 });
