@@ -693,6 +693,25 @@ expect(await safari.execute("return document.title")).toBe("My page");
 await safari.close();                                    // ends the session, stops the driver, quits the Safari window
 ```
 
+### One test file on all three: `launchTestExtension({ browser: "safari" })`
+
+`launchTestExtension` takes `browser: "safari"` (or `EXTKIT_TEST_BROWSER=safari`) and gives the same handle as in Chrome and Firefox, so a test file that opens a web page and uses the page actions runs on all three:
+
+```ts
+const ext = await launchTestExtension({ browser: "safari", outDir: "dist/safari-mv3", safari: { attended: true } });
+const page = await ext.openPage("http://127.0.0.1:4000/");
+await ext.waitForContentScript(page, "#my-widget");     // Safari: waits for the person to allow the extension, see below
+await page.click({ role: "button", name: "Save" });
+await page.expect("#status").toHaveText("Saved");
+await ext.close();
+```
+
+What works, tried in a real Safari 27.3 on 1 January 2027: `openPage` with a full address (the first page is the session's window, the next ones are tabs, and a call on a page switches to its tab), all the page actions, the real mouse and keyboard, `page.on("console" | "pageerror")` (only what happens after the first listener, as elsewhere), `waitForPage` for a tab that a link opens, `pages()`, `bringToFront`, `waitForFunction`, right click, screenshots and `close`. `outDir` installs the folder as it is (it is not copied, and no helper page is written into it).
+
+What is refused, each with a message that says so: `openPage("popup")` (give a full address; Safari's address for the extension changes in every session), `ext.route`, `ext.storage`, `ext.permissions`, `ext.clipboard`, `ext.serviceWorker`, `addInitScript`, `installClock` and `page.clock`, `stopBackground`, `waitForDownload`, `saveTrace`, `page.cdp`, `setColorScheme`, `setReducedMotion`, `setForcedColors`, `setInputFiles`, `setViewportSize` and `evaluateWithUserGesture`. `headless: true` is an error: Safari always opens a window. `ext.safari` is the helper underneath (`webdriver(...)` sends any WebDriver command).
+
+**The access.** Safari asks a person to allow the extension on a website, and a test cannot. `waitForContentScript` is where that shows: if the content script does not appear, and `safari.attended` is true (the default when there is a terminal), it prints what to do in Safari once and waits up to `safari.accessTimeoutMs` (180 s), loading the page again now and then. With nobody at the machine it stops at once with the instructions as the error, so a CI runner fails with a clear message. A test that only uses a page and not the extension's content script does not need the access.
+
 ### Test what you ship: `outDir`
 
 `launchSafariExtension({ outDir: "dist/safari-mv3" })` installs that folder as it is and builds nothing, so the test runs the files that the users get. The folder must hold a `manifest.json`; without `outDir` the project is built for Safari first.

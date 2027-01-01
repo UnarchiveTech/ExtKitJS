@@ -6,6 +6,8 @@ const port = Number(process.argv[process.argv.indexOf("-p") + 1]);
 const readyAfter = Number(process.env.FAKE_READY_AFTER ?? 0);
 const log = (line: string) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, line + "\n");
 let scriptCalls = 0;
+const windows = ["W1"];
+let closed = 0;
 /** The "Safari" of the session: a process that outlives the driver, as the real one does, whose id goes in the capabilities. */
 const safari = process.env.FAKE_SAFARI_PID_FILE ? Bun.spawn(["sleep", "60"], { stdio: ["ignore", "ignore", "ignore"] }) : undefined;
 if (safari && process.env.FAKE_SAFARI_PID_FILE) appendFileSync(process.env.FAKE_SAFARI_PID_FILE, String(safari.pid));
@@ -33,6 +35,12 @@ Bun.serve({
       return reply(value);
     }
     if (url.pathname === "/session/S1/actions") return reply(null);
+    // Windows: the first is W1, every new tab is the next one, and closing one removes it.
+    if (url.pathname === "/session/S1/window/handles") return reply(windows);
+    if (url.pathname === "/session/S1/window/new") { const handle = "W" + (windows.length + 1 + closed); windows.push(handle); return reply({ handle, type: "tab" }); }
+    if (url.pathname === "/session/S1/window" && req.method === "POST") return reply(null);
+    if (url.pathname === "/session/S1/window" && req.method === "DELETE") { windows.pop(); closed++; return reply(windows); }
+    if (url.pathname === "/session/S1/window") return reply("W1");
     if (req.method === "DELETE") return reply(null);
     return new Response(JSON.stringify({ value: { error: "unknown command", message: url.pathname } }), { status: 404 });
   },

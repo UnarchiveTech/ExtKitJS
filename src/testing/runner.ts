@@ -25,6 +25,7 @@ import { startVirtualDisplay, type VirtualDisplay } from "./virtual-display";
 import { createClipboardHelpers, type TestExtensionClipboard } from "./clipboard-helpers";
 import { grantHostPermissions } from "./host-permissions";
 import { createNavigation, type TestPageNavigation } from "./page-navigation";
+import type { SafariExtension } from "../safari";
 import { createPageEvents, type TestPageEvents } from "./page-events";
 import { createPageClock, fakeClockSource, type FakeClockOptions, type PageClock } from "./fake-clock";
 import { PAGE_TRACE_SOURCE, TraceRecorder, writeTrace, type PagePull } from "./trace";
@@ -51,6 +52,21 @@ const PAGE_SHORTHANDS = new Set<string>([
 
 export interface LaunchTestExtensionOptions {
   rootDir?: string;
+  /**
+   * Safari (`browser: "safari"`) only: how the driver and the automation window are started, and what to do when the extension has no access to a site yet. `attended`
+   * says that a person is at the Mac and can allow it when asked (default: true when there is a terminal); otherwise a page that needs the access fails with the
+   * instructions. `accessTimeoutMs` is how long to wait for that person (default 180000).
+   */
+  safari?:
+    | {
+        technologyPreview?: boolean | undefined;
+        safaridriverPath?: string | undefined;
+        attended?: boolean | undefined;
+        accessTimeoutMs?: number | undefined;
+        say?: ((text: string) => void) | undefined;
+        extkitCommand?: string[] | undefined;
+      }
+    | undefined;
   /**
    * Chrome: grant the site permissions the extension asks for only when needed (`optional_host_permissions`, host patterns in `optional_permissions`) when it is installed,
    * instead of at a prompt the test cannot answer. It is done on a throwaway copy of the build: `<all_urls>` and the like move to `host_permissions`. The
@@ -178,6 +194,8 @@ async function finishScreenshot(png: Uint8Array, path: string | undefined): Prom
 export interface TestExtensionHandle {
   browser: BrowserTarget;
   outDir: string;
+  /** Safari only: the helper under the handle (`webdriver`, `driverUrl`, `page` of the first window). */
+  safari?: SafariExtension | undefined;
   extensionId?: string | undefined;
   debugPort?: number;
   browserPid?: number | undefined;
@@ -629,6 +647,10 @@ async function launchTestExtensionInner(
   const rootDir = options.rootDir ?? process.env.EXTKIT_ROOT_DIR ?? process.cwd();
   const envBrowser = process.env.EXTKIT_TEST_BROWSER as BrowserTarget | undefined;
   const targetBrowser = options.browser ?? envBrowser ?? "chrome";
+  if (targetBrowser === "safari") {
+    const { launchSafariTestExtension } = await import("./safari-runner");
+    return launchSafariTestExtension(options, rootDir);
+  }
   if (targetBrowser === "ladybird") throw new Error(`[extkit test] Ladybird can be started with "extkit dev --open -b ladybird", but extkit cannot drive it yet, so this command does not support it.`);
 
   // A prebuilt folder is copied, so the helper page and the browser's changes stay out of the folder that ships.

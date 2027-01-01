@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import { createSafariPage, type SafariPage } from "./safari-page";
+import { createSafariPage, type SafariPage, type SafariRequest } from "./safari-page";
 import { buildForBrowser } from "./util/chrome-launch";
 
 export type { SafariPage } from "./safari-page";
@@ -62,6 +62,8 @@ export interface SafariExtension {
   /** The driver's address, for a WebDriver client of your own: `http://127.0.0.1:<port>`, and the session id. */
   driverUrl: string;
   sessionId: string;
+  /** Sends a WebDriver command of the session (`webdriver("GET", "/window/handles")`) and gives its `value`. */
+  webdriver: SafariRequest;
   /** Opens an address in the automation window and waits for it to load. */
   navigate(url: string): Promise<void>;
   /** Runs JavaScript in the page and returns its value. The script is a function body: `return document.title`. */
@@ -221,6 +223,7 @@ export async function launchSafariExtension(options: SafariExtensionOptions = {}
       sessionId: id,
       navigate: async (url) => void (await http.request("POST", `/session/${id}/url`, { url })),
       execute,
+      webdriver: (method, path, body, timeoutMs) => http.request(method, `/session/${id}${path}`, body, timeoutMs),
       page: createSafariPage((method, path, body, timeoutMs) => http.request(method, `/session/${id}${path}`, body, timeoutMs)),
       title: () => http.request<string>("GET", `/session/${id}/title`),
       url: () => http.request<string>("GET", `/session/${id}/url`),
