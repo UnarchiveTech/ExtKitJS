@@ -205,6 +205,7 @@ export {
   type TestExtensionHandle,
   type TestExtensionPage,
 } from "./testing/runner";
+export { runTestFiles, type RunTestFilesOptions, type RunTestFilesResult } from "./testing/parallel-runner";
 export type { PageActionOptions, PageTarget, TestPageActions, TextPattern } from "./testing/page-actions";
 export type { PageAssertions, PageExpectOptions } from "./testing/page-expect";
 export type { MouseButton, TestKeyboard, TestMouse } from "./testing/real-input";

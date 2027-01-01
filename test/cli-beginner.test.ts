@@ -145,8 +145,11 @@ test("help for a command that does not exist suggests one and exits 2", async ()
 
 test("every flag the command help documents is one the parser accepts", async () => {
   const { COMMAND_DETAILS } = await import("../src/cli/help");
-  const source = await Bun.file(join(import.meta.dir, "..", "src", "cli", "flags.ts")).text();
+  const flagsSource = await Bun.file(join(import.meta.dir, "..", "src", "cli", "flags.ts")).text();
+  // `extkit test` reads its own flags (the rest go to bun test).
+  const testSource = await Bun.file(join(import.meta.dir, "..", "src", "cli", "commands", "test.ts")).text();
   for (const [command, detail] of Object.entries(COMMAND_DETAILS)) {
+    const source = command === "test" ? flagsSource + testSource : flagsSource;
     for (const [flag] of detail.options) {
       for (const name of flag.match(/--[a-z0-9-]+/g) ?? []) {
         expect(source.includes(`"${name}"`) || source.includes(`"${name}=`), `${command}: ${name} is not a flag the parser knows`).toBe(true);

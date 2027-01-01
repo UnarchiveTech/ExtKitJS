@@ -196,8 +196,15 @@ export const COMMAND_DETAILS: Record<string, { options: Array<[flag: string, wha
     examples: ["extkit migrate --from wxt", "extkit migrate --from plasmo --write"],
   },
   test: {
-    options: [["[bun-test-args...]", "Everything else is passed to bun test"]],
-    examples: ["extkit test", "extkit test --watch"],
+    options: [
+      ["[bun-test-args...]", "Everything else is passed to bun test"],
+      ["--parallel", "Run each test file as its own bun test, several at once as the machine allows (half the CPUs, at most 4, and not while it is busy). Words before -- are files, folders or globs; options for bun test go after --"],
+      ["--jobs N", "With --parallel: the most files at once (EXTKIT_TEST_JOBS does the same)"],
+      ["--serial PATTERN", "With --parallel: files that match (a glob, or a part of the path) never run at the same time as each other, for tests that share the clipboard. Repeat it for more patterns"],
+      ["--failed", "Run only the files that failed in the last --parallel run (implies --parallel)"],
+      ["--changed", "Skip the files that passed in the last --parallel run when nothing in the project has changed since (implies --parallel)"],
+    ],
+    examples: ["extkit test", "extkit test --watch", "extkit test --parallel --serial clipboard -- --timeout 60000", "extkit test --failed"],
   },
 };
 

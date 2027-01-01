@@ -160,6 +160,7 @@
     "runDoctor",
     "runExtension",
     "runSmokeCheck",
+    "runTestFiles",
     "saveProjectDefaults",
     "scaffoldDiagnosticProbeExtension",
     "scopePluginToPasses",

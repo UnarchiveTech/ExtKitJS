@@ -272,6 +272,24 @@ Firefox opens the sidebar of an extension with a `sidebar_action` as it installs
 
 Browsers that a test starts do not outlive it: they are stopped when `close()` runs, when a launch fails, and when the test process exits or is stopped with Ctrl-C or `kill` (a `kill -9` of the process itself cannot be caught, and leaves them).
 
+### Many test files at once: `extkit test --parallel`
+
+`extkit test --parallel` runs every test file as its own `bun test` process, several at once: half the CPUs, at most 4 (`--jobs N` or `EXTKIT_TEST_JOBS` set the most), and a new file starts only while the machine is not busy (the one-minute load average per CPU under 0.85), so a shared runner or a second suite gets fewer browsers instead of launches that time out. One file always runs. The library form is `runTestFiles({ root, files, extra, max, serial, failed, skipUnchanged })` from `extkitjs`.
+
+```bash
+extkit test --parallel                                    # every test file of the project
+extkit test --parallel test/e2e --serial clipboard        # a folder; files that match never run together (they share the clipboard)
+extkit test --parallel -- --timeout 120000 -t "^login"    # the words after -- go to every bun test
+extkit test --failed                                      # only the files that failed in the last parallel run
+extkit test --changed                                     # skip the files that passed when nothing in the project has changed since
+```
+
+`--serial` takes a part of the path or a glob and can be repeated. The result of each file is kept in `.extkit/test-runs.json`. `--changed` is coarse on purpose: it hashes every file of the project except `node_modules`, `dist`, `.extkit`, `.git` and the like, so any change to any file runs everything again, and it never skips a file because of a guess about what it imports.
+
+### Narrow widths in Firefox
+
+A Firefox window cannot be made narrower than about 500 pixels. `page.setViewportSize(360, 640)` therefore fixes the size of the element that shows the page (from the browser's own context), and the page reports 360x640 as its viewport, with or without `closeSidebar`. A later call with a width of 500 or more sets the window again and takes the fixed size away.
+
 Browsers that share a display share its clipboard and focus, so tests run in parallel on one Linux machine can read what another test copied. `launchTestExtension({ isolatedDisplay: true })` starts that browser on a virtual display of its own (Xvfb, `apt install xvfb`; `{ size: "1920x1080" }` sets the screen, default 1280x1024) and stops it with the browser. It is for runs with a window: with `headless` there is no display to share. Other systems say it needs Linux.
 
 ### Choosing files, the colour scheme and downloads

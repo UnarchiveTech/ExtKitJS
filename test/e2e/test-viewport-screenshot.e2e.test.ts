@@ -38,13 +38,11 @@ for (const browser of ["chrome", "firefox"] as const) {
         const page = await ext.openPage("popup");
         await page.setViewportSize(520, 300);
         expect(await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe("520x300");
-        // Below about 500 pixels wide, Chrome (emulated) can, and Firefox (a real window) says it cannot.
-        if (browser === "chrome") {
-          await page.setViewportSize(360, 640);
-          expect(await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe("360x640");
-        } else {
-          await expect(page.setViewportSize(360, 640)).rejects.toThrow("smaller than about 500");
-        }
+        // Below about 500 pixels wide a Firefox window cannot go, so the size is put on the element that shows the page; either way the page reports it.
+        await page.setViewportSize(360, 640);
+        expect(await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe("360x640");
+        await page.setViewportSize(320, 480);
+        expect(await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe("320x480");
         await page.setViewportSize(640, 480);
         expect(await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe("640x480");
 

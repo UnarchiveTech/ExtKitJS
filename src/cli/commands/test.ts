@@ -2,6 +2,8 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
+import { cpus } from "node:os";
+import { defaultMax, findTestFiles, runTestFiles } from "../../testing/parallel-runner";
 import type { CliContext } from "./context";
 
 export async function runTest(ctx: CliContext): Promise<void> {
@@ -12,9 +14,36 @@ export async function runTest(ctx: CliContext): Promise<void> {
   let testGeckoBinary: string | undefined;
   let testCwd = process.cwd();
   const rest = rawArgs.slice(1);
+  // `--parallel` (and `--failed`, `--changed`, which imply it) runs the test files as separate `bun test` processes, as many at once as the machine can take. The words before
+  // `--` are then files or folders, and the ones after it are options for every `bun test`.
+  let parallel = false;
+  let failedOnly = false;
+  let skipUnchanged = false;
+  let jobs: number | undefined;
+  const serial: string[] = [];
+  const parallelFiles: string[] = [];
+  let afterDash = false;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
-    if ((arg === "--browser" || arg === "-b") && rest[i + 1]) {
+    if (afterDash) {
+      bunTestArgs.push(arg);
+    } else if (arg === "--") {
+      afterDash = true;
+    } else if (arg === "--parallel") {
+      parallel = true;
+    } else if (arg === "--failed") {
+      parallel = failedOnly = true;
+    } else if (arg === "--changed") {
+      parallel = skipUnchanged = true;
+    } else if (arg === "--jobs" && rest[i + 1]) {
+      jobs = Number(rest[++i]);
+    } else if (arg.startsWith("--jobs=")) {
+      jobs = Number(arg.slice("--jobs=".length));
+    } else if (arg === "--serial" && rest[i + 1]) {
+      serial.push(rest[++i]!);
+    } else if (arg.startsWith("--serial=")) {
+      serial.push(arg.slice("--serial=".length));
+    } else if ((arg === "--browser" || arg === "-b") && rest[i + 1]) {
       testBrowser = rest[++i] as typeof browser;
     } else if (arg.startsWith("--browser=")) {
       testBrowser = arg.slice("--browser=".length) as typeof browser;
@@ -28,9 +57,36 @@ export async function runTest(ctx: CliContext): Promise<void> {
       testGeckoBinary = arg.slice("--gecko-binary=".length);
     } else if (!arg.startsWith("-") && i === 0 && existsSync(resolve(arg)) && statSync(resolve(arg)).isDirectory()) {
       testCwd = resolve(arg);
+    } else if (!arg.startsWith("-") && (parallel || rest.some((a) => a === "--parallel" || a === "--failed" || a === "--changed"))) {
+      parallelFiles.push(arg);
     } else {
       bunTestArgs.push(arg);
     }
+  }
+  const env = {
+    EXTKIT_ROOT_DIR: testCwd,
+    ...(testBrowser ? { EXTKIT_TEST_BROWSER: testBrowser } : {}),
+    ...(testChromiumBinary ? { EXTKIT_CHROMIUM_BINARY: resolve(testChromiumBinary) } : {}),
+    ...(testGeckoBinary ? { EXTKIT_GECKO_BINARY: resolve(testGeckoBinary) } : {}),
+  };
+  if (parallel) {
+    if (jobs !== undefined && !(Number.isInteger(jobs) && jobs > 0)) throw new Error("--jobs takes a whole number of at least 1.");
+    // Words that are a file or a folder are used as they are; a glob or a part of a path picks from the test files of the project.
+    const all = await findTestFiles(testCwd);
+    let files = all;
+    if (parallelFiles.length > 0) {
+      const chosen = new Set<string>();
+      for (const word of parallelFiles) {
+        const path = word.replace(/^\.\//, "").replaceAll("\\", "/");
+        const matches = all.filter((file) => file === path || file.startsWith(path.replace(/\/$/, "") + "/") || (/[*?{]/.test(path) ? new Bun.Glob(path).match(file) : file.includes(path)));
+        if (matches.length === 0) throw new Error(`No test file matches "${word}".`);
+        for (const m of matches) chosen.add(m);
+      }
+      files = all.filter((file) => chosen.has(file));
+    }
+    if (files.length === 0) throw new Error(`No test file in ${testCwd}.`);
+    const result = await runTestFiles({ root: testCwd, files, extra: bunTestArgs, max: jobs ?? defaultMax(cpus().length || 1), serial, failed: failedOnly, skipUnchanged, env });
+    process.exit(result.code);
   }
   const testGlob = new Bun.Glob("**/*.{test,spec}.{ts,tsx,js,jsx,mts,mjs}");
   let hasTestFile = false;
@@ -75,13 +131,7 @@ test("extension boots and service worker evaluates", async () => {
     cwd: testCwd,
     stdout: "inherit",
     stderr: "inherit",
-    env: {
-      ...process.env,
-      EXTKIT_ROOT_DIR: testCwd,
-      ...(testBrowser ? { EXTKIT_TEST_BROWSER: testBrowser } : {}),
-      ...(testChromiumBinary ? { EXTKIT_CHROMIUM_BINARY: resolve(testChromiumBinary) } : {}),
-      ...(testGeckoBinary ? { EXTKIT_GECKO_BINARY: resolve(testGeckoBinary) } : {}),
-    },
+    env: { ...process.env, ...env },
   });
   process.exit(await proc.exited);
 }

@@ -73,6 +73,47 @@ export async function selectFirefoxTab(bidi: Bidi, mark: (name: string) => Promi
   }
 }
 
+/**
+ * The expression that fixes the size of the browser element of the tab whose page has `window.name` equal to `marker` (or frees it, with `size` null). Firefox will not make a
+ * window narrower than about 500 pixels, but the element that shows the page can be any size inside it, which is what the page then reports as its viewport.
+ */
+export function constrainTabExpression(marker: string, size: { width: number; height: number } | null): string {
+  return `(() => {
+  const size = ${JSON.stringify(size)};
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    for (const tab of win.gBrowser.tabs) {
+      const context = tab.linkedBrowser.browsingContext;
+      if (!context || context.name !== ${JSON.stringify(marker)}) continue;
+      const style = tab.linkedBrowser.style;
+      for (const name of ["width", "height", "min-width", "min-height", "max-width", "max-height", "flex"]) style.removeProperty(name);
+      if (size) {
+        style.setProperty("flex", "none", "important");
+        for (const name of ["width", "min-width", "max-width"]) style.setProperty(name, size.width + "px", "important");
+        for (const name of ["height", "min-height", "max-height"]) style.setProperty(name, size.height + "px", "important");
+      }
+      return true;
+    }
+  }
+  return false;
+})()`;
+}
+
+/** Sets (or, with null, removes) the fixed size of the page's browser element, from the browser's own context. True when the page's tab was found. */
+export async function constrainFirefoxTab(bidi: Bidi, mark: (name: string) => Promise<void>, unmark: () => Promise<void>, size: { width: number; height: number } | null): Promise<boolean> {
+  const marker = `extkit-size-${Math.random().toString(36).slice(2)}`;
+  await mark(marker);
+  try {
+    const tree = await bidi.send<{ contexts?: Array<{ context?: string }> }>("browsingContext.getTree", { "moz:scope": "chrome" });
+    const context = tree.contexts?.[0]?.context;
+    if (!context) return false;
+    const res = await bidi.send<{ result?: { value?: boolean }; exceptionDetails?: { text?: string } }>("script.evaluate", { expression: constrainTabExpression(marker, size), target: { context }, awaitPromise: false });
+    if (res.exceptionDetails) throw new Error(`[extkit test] Could not set the size of the page: ${res.exceptionDetails.text ?? "unknown error"}`);
+    return res.result?.value === true;
+  } finally {
+    await unmark();
+  }
+}
+
 /** The expression that closes the sidebar in every browser window, in the browser's own context. True when a window had one open. */
 export const CLOSE_SIDEBAR_EXPRESSION = `(() => {
   let closed = false;

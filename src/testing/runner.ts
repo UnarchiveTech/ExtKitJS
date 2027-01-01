@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { WebDriverBiDiClient } from "../browsers/bidi";
 import { launchExtensionBrowser } from "../browsers/browser";
-import { closeFirefoxSidebar, selectFirefoxTab, stopFirefoxBackground } from "./firefox-system";
+import { closeFirefoxSidebar, constrainFirefoxTab, selectFirefoxTab, stopFirefoxBackground } from "./firefox-system";
 import { buildExtension } from "../build";
 import type { BrowserTarget } from "../types";
 import { deserializeBidiValue, deserializeCdpResult, type BidiRemoteValue } from "./bidi-values";
@@ -29,6 +29,9 @@ import type { SafariExtension } from "../safari";
 import { createPageEvents, type TestPageEvents } from "./page-events";
 import { createPageClock, fakeClockSource, type FakeClockOptions, type PageClock } from "./fake-clock";
 import { PAGE_TRACE_SOURCE, TraceRecorder, writeTrace, type PagePull } from "./trace";
+
+/** Firefox will not make a window narrower than this many pixels (about); a narrower viewport is made by fixing the size of the element that shows the page. */
+const FIREFOX_MIN_WINDOW_WIDTH = 500;
 
 /** The blank page `ext.storage` runs in, written next to the manifest while a test runs. */
 const TEST_BRIDGE_PAGE = "extkit-test-bridge.html";
@@ -1226,6 +1229,7 @@ async function launchTestExtensionInner(
         return outcome.v as T;
       };
       const events = createPageEvents(evaluate as never);
+    let viewportConstrained = false;
     const bringToFront = async () => {
       try {
         await bidi.send("browsingContext.activate", { context });
@@ -1314,6 +1318,38 @@ async function launchTestExtensionInner(
           if (!win) throw new Error("[extkit test] Firefox has no window to resize.");
           const setWindow = (w: number, h: number) => bidi.send("browser.setClientWindowState", { clientWindow: win, state: "normal", width: w, height: h });
           const read = () => evaluate<{ w: number; h: number; ow: number; oh: number }>(() => ({ w: window.innerWidth, h: window.innerHeight, ow: window.outerWidth, oh: window.outerHeight }));
+          // Firefox will not make a window narrower than about 500 pixels, but the element that shows the page can be any size inside the window: it is fixed to this size from the
+          // browser's own context, and the page reports it as its viewport. A size set that way is taken off again before the window is resized.
+          const constrain = (size: { width: number; height: number } | null) =>
+            constrainFirefoxTab(
+              bidi,
+              async (name) => {
+                previousName = await evaluate<string>("window.name");
+                await evaluate(`window.name = ${JSON.stringify(name)}`);
+              },
+              async () => void (await evaluate(`window.name = ${JSON.stringify(previousName)}`)),
+              size,
+            );
+          let previousName = "";
+          const settle = async (): Promise<boolean> => {
+            for (const until = Date.now() + 1500; Date.now() < until; await Bun.sleep(25)) {
+              const inner = await read();
+              if (inner.w === width && inner.h === height) return true;
+            }
+            return false;
+          };
+          if (viewportConstrained) {
+            await constrain(null);
+            viewportConstrained = false;
+          }
+          if (width < FIREFOX_MIN_WINDOW_WIDTH) {
+            if (await constrain({ width, height })) {
+              viewportConstrained = true;
+              if (await settle()) return;
+            }
+            const got = await evaluate<string>(() => `${window.innerWidth}x${window.innerHeight}`);
+            throw new Error(`[extkit test] Firefox made the viewport ${got}, not ${width}x${height}, even with the page's own element set to that size.`);
+          }
           await setWindow(width, height);
           for (let attempt = 0; attempt < 3; attempt++) {
             // Firefox reports a new window size a moment after it was set, so the first read can still be the old one: look again until it is this size
