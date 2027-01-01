@@ -72,3 +72,28 @@ export async function selectFirefoxTab(bidi: Bidi, mark: (name: string) => Promi
     await unmark();
   }
 }
+
+/** The expression that closes the sidebar in every browser window, in the browser's own context. True when a window had one open. */
+export const CLOSE_SIDEBAR_EXPRESSION = `(() => {
+  let closed = false;
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    const sidebar = win.SidebarController ?? win.SidebarUI;
+    if (sidebar && sidebar.isOpen) {
+      sidebar.hide();
+      closed = true;
+    }
+  }
+  return closed;
+})()`;
+
+/**
+ * Firefox opens the sidebar of an extension that has one (`sidebar_action`) as it installs, which puts an extra extension page in every test run. The sidebar is closed
+ * from the browser's own context, as soon as the test can talk to the browser.
+ */
+export async function closeFirefoxSidebar(bidi: Bidi): Promise<boolean> {
+  const tree = await bidi.send<{ contexts?: Array<{ context?: string }> }>("browsingContext.getTree", { "moz:scope": "chrome" });
+  const context = tree.contexts?.[0]?.context;
+  if (!context) return false;
+  const res = await bidi.send<{ result?: { value?: boolean } }>("script.evaluate", { expression: CLOSE_SIDEBAR_EXPRESSION, target: { context }, awaitPromise: false });
+  return res.result?.value === true;
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { stopBackgroundExpression, stopFirefoxBackground, selectFirefoxTab, selectTabExpression } from "../src/testing/firefox-system";
+import { stopBackgroundExpression, stopFirefoxBackground, selectFirefoxTab, selectTabExpression, CLOSE_SIDEBAR_EXPRESSION, closeFirefoxSidebar } from "../src/testing/firefox-system";
 
 test("the stop script names the extension, asks again until Firefox says stopped, and is plain JavaScript", () => {
   const source = stopBackgroundExpression('a"b@test.dev', 4000);
@@ -46,4 +46,17 @@ test("selecting a tab marks the page, asks the browser's own context for it, and
   expect(calls[0]).toEqual(["browsingContext.getTree", { "moz:scope": "chrome" }]);
   expect(calls[1]![1]).toMatchObject({ target: { context: "chrome-window" } });
   expect(String(calls[1]![1]!["expression"])).toContain(names[0]!);
+});
+
+test("the sidebar is closed from the browser's own context, and the answer says whether one was open", async () => {
+  expect(() => new Function(CLOSE_SIDEBAR_EXPRESSION)).not.toThrow();
+  const calls: string[] = [];
+  const bidi = {
+    send: async (method: string, params?: Record<string, unknown>) => {
+      calls.push(method + (params?.["moz:scope"] ? ":chrome" : ""));
+      return method === "browsingContext.getTree" ? { contexts: [{ context: "w" }] } : { result: { value: true } };
+    },
+  };
+  expect(await closeFirefoxSidebar(bidi as never)).toBe(true);
+  expect(calls).toEqual(["browsingContext.getTree:chrome", "script.evaluate"]);
 });

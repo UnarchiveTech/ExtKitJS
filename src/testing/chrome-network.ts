@@ -43,6 +43,12 @@ export class ChromeNetworkMocker {
         // A tab that was blank and has now navigated to an address worth intercepting.
         if (!this.sessions.has(info.targetId)) void this.attach(info);
       }),
+      // A tab that a page opens is held by the browser until its first request can be intercepted: attached by hand after the event, the tab could already be
+      // loading its address from the network (and stay on about:blank for as long as that takes) when a busy machine was slow to answer.
+      client.onEvent("Target.attachedToTarget", (params) => {
+        const p = params as { sessionId: string; targetInfo: TargetInfo; waitingForDebugger?: boolean };
+        void this.attachedAutomatically(p.sessionId, p.targetInfo, p.waitingForDebugger === true);
+      }),
       client.onEvent("Target.detachedFromTarget", (params) => {
         const { sessionId } = params as { sessionId: string };
         for (const [targetId, id] of this.sessions) if (id === sessionId) this.sessions.delete(targetId);
@@ -50,8 +56,31 @@ export class ChromeNetworkMocker {
       client.onEvent("Fetch.requestPaused", (params, sessionId) => void this.paused(params as PausedEvent, sessionId)),
     );
     await client.send("Target.setDiscoverTargets", { discover: true });
+    await client.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: "page" }, { exclude: true }] }).catch(() => {});
     const { targetInfos } = await client.send<{ targetInfos: TargetInfo[] }>("Target.getTargets");
     await Promise.all(targetInfos.map((info) => this.attach(info)));
+  }
+
+  /** A target the browser attached us to: intercepted first, and let go on only then. Whatever happens, a target that waits is let go. */
+  private async attachedAutomatically(sessionId: string, info: TargetInfo, waiting: boolean): Promise<void> {
+    const client = this.client;
+    if (!client) return;
+    try {
+      const running = this.attaching.get(info.targetId);
+      if (running) await running; // attached by hand at the same moment: that session does the work
+      if (this.active && interesting(info) && !this.sessions.has(info.targetId)) {
+        const work = (async () => {
+          await client.send("Fetch.enable", { patterns: [{ urlPattern: "http://*" }, { urlPattern: "https://*" }, { urlPattern: "chrome-extension://*" }] }, 5000, sessionId);
+          this.sessions.set(info.targetId, sessionId);
+        })().finally(() => this.attaching.delete(info.targetId));
+        this.attaching.set(info.targetId, work);
+        await work;
+      }
+    } catch {
+      /* the target went away */
+    } finally {
+      if (waiting) await client.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => {});
+    }
   }
 
   /** Attaches to a tab that the runner has just created, and waits until requests of it are being intercepted. */

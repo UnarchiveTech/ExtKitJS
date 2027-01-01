@@ -68,3 +68,36 @@ for (const browser of ["chrome", "firefox"] as const) {
     await rm(root, { recursive: true, force: true });
   }
 }, 180_000);
+
+(e2e && findBrowserExecutable("firefox") ? test : test.skip)("firefox: closeSidebar launches with a sidebar extension and leaves no sidebar page (headless Firefox may not open one at all)", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extkit-e2e-side-"));
+  await Bun.write(join(root, "package.json"), JSON.stringify({ name: "sd", version: "1.0.0", private: true }));
+  await Bun.write(
+    join(root, "extkit.config.jsonc"),
+    JSON.stringify({
+      manifestVersion: 3,
+      manifest: {
+        name: "Sd",
+        version: "0.1.0",
+        description: "d",
+        sidebar_action: { default_panel: "sidebar/index.html", default_title: "S" },
+        browser_specific_settings: { gecko: { id: "sd@test.dev", data_collection_permissions: { required: ["none"] } } },
+      },
+    }),
+  );
+  await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+  await Bun.write(join(root, "entrypoints", "popup", "index.html"), `<!doctype html><title>p</title>`);
+  await Bun.write(join(root, "public", "sidebar", "index.html"), `<!doctype html><title>side</title><body>side</body>`);
+  const sidebarOpen = async (ext: Awaited<ReturnType<typeof launchTestExtension>>) => (await ext.pages()).some((p) => p.url.includes("sidebar/index.html"));
+  try {
+    const closed = await launchTestExtension({ rootDir: root, browser: "firefox", headless: true, closeSidebar: true });
+    try {
+      await Bun.sleep(500);
+      expect(await sidebarOpen(closed)).toBe(false);
+    } finally {
+      await closed.close();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 120_000);

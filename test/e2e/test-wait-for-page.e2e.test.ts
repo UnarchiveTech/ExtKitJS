@@ -72,3 +72,26 @@ document.getElementById("two")!.onclick = () => { api.tabs.create({ url: api.run
   const built = JSON.parse(await Bun.file(join(root, "dist", "chrome-mv3", "manifest.json")).text());
   expect(built.optional_host_permissions).toEqual(["http://127.0.0.1/*"]);
 }, 180_000);
+
+(e2e && findBrowserExecutable("chrome") ? test : test.skip)("chrome: a tab opened by a page gets its first request answered by ext.route, every time", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extkit-e2e-popup-"));
+  roots.push(root);
+  await Bun.write(join(root, "package.json"), JSON.stringify({ name: "pp", version: "1.0.0", private: true }));
+  await Bun.write(join(root, "extkit.config.jsonc"), JSON.stringify({ manifestVersion: 3, manifest: { name: "Pp", version: "0.1.0", description: "d" } }));
+  await Bun.write(join(root, "entrypoints", "background.ts"), `export default { main() {} };\n`);
+  await Bun.write(join(root, "entrypoints", "popup", "index.html"), `<!doctype html><title>p</title><button id="go">Open shop</button><script src="./main.ts" type="module"></script>`);
+  await Bun.write(join(root, "entrypoints", "popup", "main.ts"), `document.getElementById("go")!.onclick = () => { window.open("https://shop.example.test/item"); };\n`);
+  const ext = await launchTestExtension({ rootDir: root, browser: "chrome", headless: true });
+  try {
+    await ext.route("https://shop.example.test/*", { status: 200, headers: { "content-type": "text/html" }, body: "<!doctype html><title>shop</title><h1>Shop</h1>" });
+    const popup = await ext.openPage("popup");
+    for (let i = 0; i < 8; i++) {
+      // A tab that is not answered by the route would sit on about:blank or fail to load, and this would time out.
+      const shop = await ext.waitForPage(() => popup.click("#go"), { url: /shop\.example\.test/, timeoutMs: 6000 });
+      await shop.expect("h1").toHaveText("Shop");
+      await shop.close();
+    }
+  } finally {
+    await ext.close();
+  }
+}, 120_000);

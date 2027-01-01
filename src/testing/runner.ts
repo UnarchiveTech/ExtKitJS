@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { WebDriverBiDiClient } from "../browsers/bidi";
 import { launchExtensionBrowser } from "../browsers/browser";
-import { selectFirefoxTab, stopFirefoxBackground } from "./firefox-system";
+import { closeFirefoxSidebar, selectFirefoxTab, stopFirefoxBackground } from "./firefox-system";
 import { buildExtension } from "../build";
 import type { BrowserTarget } from "../types";
 import { deserializeBidiValue, deserializeCdpResult, type BidiRemoteValue } from "./bidi-values";
@@ -78,6 +78,11 @@ export interface LaunchTestExtensionOptions {
    * have no display to share.
    */
   isolatedDisplay?: boolean | { size?: string } | undefined;
+  /**
+   * Firefox only: close the sidebar that Firefox opens when it installs an extension with a `sidebar_action`, so that page is not alive during the test (it can write
+   * to storage the test is using). Default: `false` (the sidebar is left as Firefox opens it).
+   */
+  closeSidebar?: boolean | undefined;
   /** The size of the first window in pixels, for tests of layout. */
   windowSize?: { width: number; height: number } | undefined;
   /** The colour scheme pages see in `prefers-color-scheme` from the start, in both browsers. Change it later, for one page, with `page.setColorScheme`. Default: the system's. */
@@ -1032,6 +1037,7 @@ async function launchTestExtensionInner(
         throw new Error("[extkit test] Firefox did not accept the extension, so there is nothing to test. Run again with EXTKIT_DEBUG=1 and read .extkit/browser.log.");
       }
       launched.extensionUuid ??= await waitForExtensionUuid(bidi, launched.extensionId);
+      if (options.closeSidebar) await closeFirefoxSidebar(bidi).catch(() => false);
     } catch (err) {
       return abandon(err);
     }
