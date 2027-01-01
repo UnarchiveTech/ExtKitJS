@@ -53,15 +53,16 @@ export interface TestPageActions {
   find(target: PageTarget): Promise<boolean>;
   /** How many elements match now. */
   count(target: PageTarget): Promise<number>;
-  /** Waits until an element matches (`state: "visible"`, the default) or none does (`"hidden"`). */
-  waitFor(target: PageTarget, options?: PageActionOptions & { state?: "visible" | "hidden" }): Promise<void>;
+  /** Waits until an element matches (`state: "visible"`, the default), none does (`"hidden"`), or the element has stopped moving (`"stable"`: a slide-in or a scroll that has finished; it is also scrolled into view). */
+  waitFor(target: PageTarget, options?: PageActionOptions & { state?: "visible" | "hidden" | "stable" }): Promise<void>;
   /**
    * Waits for the element, then clicks it. By default the click is made by the page (`el.click()`), which fires its handlers whatever is on top of the
    * element. With `real: true` the browser's own pointer is moved to the element's centre and pressed, `:hover` and focus behave as for a person, and an
    * element that something covers is an error that names what covers it (instead of a click that lands on the cover and seems to have worked).
    * A target that finds several elements is an error that lists them: narrow it, or pick one with `nth`.
+   * `button: "right"` (the context menu) or `"middle"` is always a real click, whether or not `real` is set.
    */
-  click(target: PageTarget, options?: PageActionOptions & { real?: boolean }): Promise<void>;
+  click(target: PageTarget, options?: PageActionOptions & { real?: boolean; button?: "left" | "middle" | "right" }): Promise<void>;
   /** Waits for the element, scrolls it into view and moves the real pointer onto it (`:hover`, `mouseover`, tooltips and menus follow). */
   hover(target: PageTarget, options?: PageActionOptions): Promise<void>;
   /** Waits for the element, scrolls it into view, and gives its box in CSS pixels from the top left of the viewport (what `mouse` takes). */
@@ -727,15 +728,19 @@ export function createPageActions(
   const actions: PageActionsInternals = {
     find: async (target) => (await run("find", target, {})) as boolean,
     count: async (target) => (await run("count", target, {})) as number,
-    waitFor: async (target, options) => void (await run("waitFor", target, { state: options?.state ?? "visible" }, options?.timeoutMs)),
+    waitFor: async (target, options) => {
+      // A stable element is one the same check as a real click's finds: it holds still and is in view.
+      if (options?.state === "stable") return void (await run("box", target, {}, options?.timeoutMs));
+      await run("waitFor", target, { state: options?.state ?? "visible" }, options?.timeoutMs);
+    },
     click: async (target, options) => {
-      if (!options?.real) return void (await run("click", target, {}, options?.timeoutMs));
-      const box = (await run("box", target, { free: true }, options.timeoutMs)) as { x: number; y: number; width: number; height: number; blocker: string };
+      if (!options?.real && (options?.button ?? "left") === "left") return void (await run("click", target, {}, options?.timeoutMs));
+      const box = (await run("box", target, { free: true }, options?.timeoutMs)) as { x: number; y: number; width: number; height: number; blocker: string };
       // A person cannot click what is covered, and the click would land on the cover and look as if it had worked. Say what is in the way instead.
       if (box.blocker) {
         throw new Error(`[extkit test] A real click on ${typeof target === "string" ? target : encodeTarget(target)} would not reach it: at its centre there is ${box.blocker}. Remove what covers it, scroll it clear, or use click(target) without \`real\` to click it from the page.`);
       }
-      await input.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await input.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: options?.button ?? "left" });
     },
     hover: async (target, options) => {
       const box = (await run("box", target, {}, options?.timeoutMs)) as { x: number; y: number; width: number; height: number; blocker: string };

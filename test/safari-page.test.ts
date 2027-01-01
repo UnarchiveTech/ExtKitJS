@@ -112,3 +112,14 @@ test("a key combination is one call, so Safari releases its modifier", async () 
     { type: "keyUp", value: "\uE008" },
   ]);
 });
+
+test("waitForFunction runs the function again until it is truthy, with arguments, and says the last error when the time runs out", async () => {
+  const { request } = fakeSession();
+  const page = createSafariPage(request);
+  (globalThis as { __waitTries?: number }).__waitTries = 0;
+  const value = await page.waitForFunction(() => { const g = globalThis as { __waitTries?: number }; g.__waitTries = (g.__waitTries ?? 0) + 1; return g.__waitTries >= 3 ? "ready" : ""; }, { pollMs: 5 });
+  expect(value).toBe("ready");
+  expect(await page.waitForFunction((a: number, b: number) => a + b, { args: [1, 2] })).toBe(3);
+  await expect(page.waitForFunction("nothingIsDefinedHere", { timeoutMs: 100, pollMs: 10 })).rejects.toThrow(/did not give a truthy value within 100 ms.*nothingIsDefinedHere/);
+  await expect(page.waitForFunction(() => 0, { timeoutMs: 50, pollMs: 10 })).rejects.toThrow("did not give a truthy value");
+});

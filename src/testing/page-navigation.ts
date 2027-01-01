@@ -10,7 +10,26 @@ export interface NavigationOptions {
   timeoutMs?: number;
 }
 
+export interface WaitForFunctionOptions {
+  /** How long to wait, in milliseconds. Default: 4000. */
+  timeoutMs?: number;
+  /** How often the function is run, in milliseconds. Default: 50. */
+  pollMs?: number;
+  /** Arguments for the function (JSON-able). */
+  args?: unknown[];
+}
+
 export interface TestPageNavigation {
+  /**
+   * Runs the function (or expression) in the page again and again until it gives something truthy, and resolves with that value. A run that throws counts as "not yet"
+   * (the page may be between documents, or the thing it looks at is not there yet); the last error is in the message if the time runs out.
+   *
+   * ```ts
+   * await page.waitForFunction(() => document.querySelectorAll("li").length >= 3);
+   * const id = await page.waitForFunction((prefix: string) => document.body.dataset.id?.startsWith(prefix), { args: ["job-"] });
+   * ```
+   */
+  waitForFunction<T>(fnOrExpr: string | ((...args: never[]) => T), options?: WaitForFunctionOptions): Promise<NonNullable<Awaited<T>>>;
   /** The address the page shows now (`page.url` is the one it was opened at). */
   currentUrl(): Promise<string>;
   /** Reloads the page and resolves once the new document has loaded. */
@@ -46,6 +65,21 @@ export function createNavigation(evaluate: Evaluate, resolve: (urlOrPage: string
     await until(fresh, what, timeoutMs);
   };
   return {
+    waitForFunction: async <T>(fnOrExpr: string | ((...args: never[]) => T), options?: WaitForFunctionOptions) => {
+      const timeoutMs = options?.timeoutMs ?? 4000;
+      const deadline = Date.now() + timeoutMs;
+      let lastError = "";
+      for (;;) {
+        try {
+          const value = await evaluate<T>(fnOrExpr, ...(options?.args ?? []));
+          if (value) return value as NonNullable<Awaited<T>>;
+        } catch (error) {
+          lastError = error instanceof Error ? error.message : String(error);
+        }
+        if (Date.now() >= deadline) throw new Error(`[extkit test] waitForFunction: the function did not give a truthy value within ${timeoutMs} ms.${lastError ? ` The last error was: ${lastError}` : ""}`);
+        await sleep(options?.pollMs ?? 50);
+      }
+    },
     currentUrl: read,
     reload: (options) => move("location.reload()", "The reload", options?.timeoutMs ?? 15_000),
     goto: async (urlOrPage, options) => {

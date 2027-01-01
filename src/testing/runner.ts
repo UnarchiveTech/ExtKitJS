@@ -1291,11 +1291,16 @@ async function launchTestExtensionInner(
           const win = (clientWindows.find((w) => w.active) ?? clientWindows[0])?.clientWindow;
           if (!win) throw new Error("[extkit test] Firefox has no window to resize.");
           const setWindow = (w: number, h: number) => bidi.send("browser.setClientWindowState", { clientWindow: win, state: "normal", width: w, height: h });
+          const read = () => evaluate<{ w: number; h: number; ow: number; oh: number }>(() => ({ w: window.innerWidth, h: window.innerHeight, ow: window.outerWidth, oh: window.outerHeight }));
           await setWindow(width, height);
           for (let attempt = 0; attempt < 3; attempt++) {
-            const inner = await evaluate<{ w: number; h: number; ow: number; oh: number }>(
-              () => ({ w: window.innerWidth, h: window.innerHeight, ow: window.outerWidth, oh: window.outerHeight }),
-            );
+            // Firefox reports a new window size a moment after it was set, so the first read can still be the old one: look again until it is this size
+            // (or 600 ms have passed) before working out how much the frame takes.
+            let inner = await read();
+            for (const until = Date.now() + 600; !(inner.w === width && inner.h === height) && Date.now() < until; ) {
+              await Bun.sleep(25);
+              inner = await read();
+            }
             if (inner.w === width && inner.h === height) return;
             await setWindow(inner.ow + (width - inner.w), inner.oh + (height - inner.h));
           }

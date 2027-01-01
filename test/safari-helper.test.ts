@@ -144,3 +144,25 @@ macOnly("the handle has a page with the shared actions, and it runs scripts thro
     await safari.close();
   }
 });
+
+macOnly("outDir installs a build that exists as it is, and builds nothing", async () => {
+  const { driver, log } = await setup();
+  const built = await mkdtemp(join(tmpdir(), "extkit-safari-built-"));
+  roots.push(built);
+  await writeFile(join(built, "manifest.json"), "{}");
+  // A command that would fail the test if the helper ran it.
+  const safari = await launchSafariExtension({ outDir: built, safaridriverPath: driver, extkitCommand: ["false"], attended: false });
+  try {
+    expect(safari.outDir).toBe(built);
+    expect((await readFile(log, "utf8")).includes(`POST /session/S1/webextension ${JSON.stringify({ type: "path", path: built })}`)).toBe(true);
+  } finally {
+    await safari.close();
+  }
+});
+
+macOnly("outDir without a manifest is refused with what it should be", async () => {
+  const { driver } = await setup();
+  const empty = await mkdtemp(join(tmpdir(), "extkit-safari-empty-"));
+  roots.push(empty);
+  await expect(launchSafariExtension({ outDir: empty, safaridriverPath: driver, extkitCommand: ["false"], attended: false })).rejects.toThrow("no manifest.json");
+});

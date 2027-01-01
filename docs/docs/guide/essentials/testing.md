@@ -165,6 +165,9 @@ await page.click({ role: "button", name: "Save" });
 expect(await page.text("#status")).toBe("Saved Ada");
 await page.press("Enter", { label: "Your name" });                  // Enter in a field submits its form
 await page.waitFor({ text: "Done" });                                // or { state: "hidden" } to wait for it to go away
+await page.waitFor("#panel", { state: "stable" });                   // a slide-in or a scroll has finished: it holds still and is in view
+await page.click({ text: "Row 2" }, { button: "right" });            // the context menu: a real click with the right button
+await page.waitForFunction(() => document.querySelectorAll("li").length >= 3); // run again until it is truthy; gives the value
 ```
 
 A target is a CSS selector, or what a person sees: `{ label }` (a `<label>`, `aria-label` or `aria-labelledby`), `{ text }` (the innermost element that shows it), `{ role, name }` (an explicit role or the one the tag implies: `button`, `link`, `textbox`, `checkbox`, `radio`, `combobox`, `heading`, ...), and `{ testId }` (`data-testid`). Text and label match a part of the text, ignoring case; add `exact: true` for the whole text. Only visible elements match unless the target says `hidden: true`. `click`, `fill`, `select`, `check` and `press` wait up to `timeoutMs` (default 4,000 ms) for the element to be there and enabled, and the error says what was looked for: `No visible element matched {"role":"button","name":"Save"} within 4000 ms`. Also `find` (is there one now), `count`, `text` and `value`. `evaluate` is still there for anything else.
@@ -192,6 +195,7 @@ await page.reload();                         // resolves once the new document h
 await page.goto("options");                  // an address, or a page of the extension (`popup`, `options`, `options/index.html`)
 await page.goBack();  await page.goForward();
 await page.waitForURL(/options\/index\.html$/);   // a string (the whole address), a RegExp or a function
+await page.waitForFunction((p: string) => document.body.dataset.id?.startsWith(p), { args: ["job-"], timeoutMs: 8000 }); // a throw counts as "not yet"
 await page.currentUrl();                     // `page.url` is where it was opened
 
 const off = page.on("console", (m) => console.log(m.type, m.text));   // log, info, warn, error, debug
@@ -688,6 +692,10 @@ await safari.waitForAccess({ url: "http://127.0.0.1:4000/", ready: "document.doc
 expect(await safari.execute("return document.title")).toBe("My page");
 await safari.close();                                    // ends the session, stops the driver, quits the Safari window
 ```
+
+### Test what you ship: `outDir`
+
+`launchSafariExtension({ outDir: "dist/safari-mv3" })` installs that folder as it is and builds nothing, so the test runs the files that the users get. The folder must hold a `manifest.json`; without `outDir` the project is built for Safari first.
 
 ### The same page actions as in Chrome and Firefox
 

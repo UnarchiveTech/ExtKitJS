@@ -9,6 +9,8 @@
 // Like `extkitjs/playwright`, this file runs on Node and on Bun (it is its own entry point, `extkitjs/safari`), so it uses no Bun API
 // and builds by running the extkit CLI. Keep it that way: do not import build code here.
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { createSafariPage, type SafariPage } from "./safari-page";
@@ -17,6 +19,11 @@ import { buildForBrowser } from "./util/chrome-launch";
 export type { SafariPage } from "./safari-page";
 
 export interface SafariExtensionOptions {
+  /**
+   * Install this folder as it is, and build nothing: the unpacked Safari build you ship (for example `dist/safari-mv3`), so the test runs what the users get. It must
+   * hold a `manifest.json`. Default: the project is built for Safari first.
+   */
+  outDir?: string | undefined;
   /** Project folder. Default: `EXTKIT_ROOT_DIR` or the current folder. */
   rootDir?: string | undefined;
   /** Use Safari Technology Preview's driver. Default: false. */
@@ -156,11 +163,14 @@ class WebDriverHttp {
  * Allow Remote Automation).
  */
 export async function launchSafariExtension(options: SafariExtensionOptions = {}): Promise<SafariExtension> {
-  const outDir = await buildForBrowser(
-    "safari",
-    options.rootDir ?? process.env.EXTKIT_ROOT_DIR ?? process.cwd(),
-    options.extkitCommand ?? [process.execPath, fileURLToPath(new URL("../bin/extkit.mjs", import.meta.url))],
-  );
+  const outDir = options.outDir
+    ? resolve(options.outDir)
+    : await buildForBrowser(
+        "safari",
+        options.rootDir ?? process.env.EXTKIT_ROOT_DIR ?? process.cwd(),
+        options.extkitCommand ?? [process.execPath, fileURLToPath(new URL("../bin/extkit.mjs", import.meta.url))],
+      );
+  if (options.outDir && !existsSync(join(outDir, "manifest.json"))) throw new Error(`[extkit test] ${outDir} has no manifest.json: \`outDir\` is the unpacked extension folder to install (for example dist/safari-mv3).`);
   const driverPath =
     options.safaridriverPath ??
     (options.technologyPreview ? "/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver" : "/usr/bin/safaridriver");
